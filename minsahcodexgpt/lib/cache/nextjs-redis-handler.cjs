@@ -2,20 +2,34 @@
  * lib/cache/nextjs-redis-handler.cjs
  *
  * Shared Next.js 16 ISR & Data Cache Handler backed by Redis (REDIS_CACHE_URL || REDIS_URL).
- * Keeps cache & revalidateTag() 100% synchronized across multiple Dokploy/Traefik replicas,
- * scoped by Next.js BUILD_ID so stale chunks from older deployments are never served.
+ * Uses Node v8 structured serialization so Map (segmentData) and Buffer (rscData)
+ * survive Redis round-trips intact across Dokploy replicas.
  */
 
 const fs = require('fs');
 const path = require('path');
+const v8 = require('v8');
 const Redis = require('ioredis');
 
 const BASE_KEY_PREFIX = 'next16:cache:';
 const BASE_TAG_PREFIX = 'next16:tag:';
+const SERIAL_PREFIX = 'v8:';
 const DEFAULT_TTL_SECONDS = 60 * 60 * 24; // 24h fallback TTL
 
 let sharedClient = null;
 const memoryFallback = new Map();
+
+function serializeEntry(entry) {
+  return SERIAL_PREFIX + v8.serialize(entry).toString('base64');
+}
+
+function deserializeEntry(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith(SERIAL_PREFIX)) {
+    // Ignore legacy/corrupt JSON entries so Next.js cleanly regenerates them
+    return null;
+  }
+  return v8.deserialize(Buffer.from(raw.slice(SERIAL_PREFIX.length), 'base64'));
+}
 
 function resolveBuildId(options) {
   const candidates = [];
@@ -82,7 +96,7 @@ module.exports = class NextRedisCacheHandler {
     try {
       const raw = await client.get(this.keyPrefix + key);
       if (!raw) return null;
-      return JSON.parse(raw);
+      return deserializeEntry(raw);
     } catch {
       return memoryFallback.get(key) ?? null;
     }
@@ -110,8 +124,9 @@ module.exports = class NextRedisCacheHandler {
         : DEFAULT_TTL_SECONDS;
 
     try {
+      const encoded = serializeEntry(entry);
       const pipeline = client.pipeline();
-      pipeline.setex(this.keyPrefix + key, ttl, JSON.stringify(entry));
+      pipeline.setex(this.keyPrefix + key, ttl, encoded);
       for (const tag of entry.tags) {
         pipeline.sadd(this.tagPrefix + tag, key);
         pipeline.expire(this.tagPrefix + tag, Math.max(ttl, DEFAULT_TTL_SECONDS));
