@@ -14,6 +14,7 @@ import {
 import { generateDailyOrderNumber } from '@/lib/order-number';
 import { enqueueOrderTelegramNotification } from '@/lib/queue/orderTelegramQueue';
 import { readOrderAttribution } from '@/lib/tracking/order-attribution';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import { buildOrderTrackingExclusionData } from '@/lib/tracking/traffic-filter';
 import { resolveOrderDeliveryAccounting } from '@/lib/order-delivery-accounting';
 import { normalizeBangladeshPhoneNumber } from '@/lib/phone';
@@ -415,6 +416,12 @@ export async function POST(request: NextRequest) {
       );
 
       return createdOrder;
+    });
+
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_created',
+      source: 'buy_now_checkout',
     });
 
     const affectedProductIds = orderItems.map((item) => item.productId).filter(Boolean);

@@ -4,6 +4,7 @@ import { verifyAdminAccessToken } from '@/lib/auth/jwt';
 import { Prisma } from '@/generated/prisma/client';
 import { enqueueGa4Refund } from '@/lib/queue/metaCapiQueue';
 import { dispatchMetaCapiRefundWithFallback } from '@/lib/tracking/meta-capi-refund';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics';
 import { clawbackLoyaltyPointsForReturn } from '@/lib/loyalty';
 
@@ -255,6 +256,15 @@ export async function PATCH(request: NextRequest) {
           } catch (error) {
             console.error('Return completed Meta Refund dispatch failed:', error);
           }
+        }
+        if (!returnRequest.order.isTest) {
+          void captureOrderLifecycleToPostHog({
+            orderId,
+            event: 'order_refunded',
+            source: 'return_completed_bulk',
+            customRefundAmount: Number(returnRequest.refundAmount) || undefined,
+            dedupSuffix: `return-${returnRequest.id}`,
+          });
         }
       }
     }

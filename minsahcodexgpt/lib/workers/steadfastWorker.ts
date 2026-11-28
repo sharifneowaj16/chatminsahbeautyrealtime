@@ -27,6 +27,7 @@ import {
 } from '@/lib/steadfast/client';
 import prisma from '@/lib/prisma';
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import {
   awardLoyaltyPointsForOrder,
   clawbackLoyaltyPointsForOrder,
@@ -119,6 +120,20 @@ async function syncAllActiveShipments() {
             }
           });
 
+          if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+            void captureOrderLifecycleToPostHog({
+              orderId: order.id,
+              event: 'order_delivered',
+              source: 'steadfast_worker_sync_all',
+            });
+          } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+            void captureOrderLifecycleToPostHog({
+              orderId: order.id,
+              event: 'order_cancelled',
+              source: 'steadfast_worker_sync_all',
+            });
+          }
+
           updated++;
         } catch (err) {
           errors++;
@@ -195,6 +210,19 @@ async function syncSingleOrder(orderId: string) {
       await clawbackLoyaltyPointsForOrder(tx, order, { previousStatus: order.status, forceClawback: true });
     }
   });
+  if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_delivered',
+      source: 'steadfast_worker_sync_order',
+    });
+  } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_cancelled',
+      source: 'steadfast_worker_sync_order',
+    });
+  }
   console.log(
     `[SteadfastWorker] Synced ${order.orderNumber}: ${newSteadfastStatus}`
   );

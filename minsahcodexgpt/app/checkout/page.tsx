@@ -1258,6 +1258,7 @@ function CheckoutContent() {
             {/* Step 1: Delivery Information with Smooth Floating Labels & Searchable Selects */}
             <section
               aria-labelledby="delivery-heading"
+              data-ph-mask="true"
               className="rounded-3xl border border-[#EFE7DE] bg-white p-6 shadow-sm sm:p-8"
               ref={dropdownRef}
             >

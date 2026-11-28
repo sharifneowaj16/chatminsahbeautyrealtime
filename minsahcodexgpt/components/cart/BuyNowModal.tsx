@@ -1300,7 +1300,7 @@ export default function BuyNowModal({
               </div>
             </section>
 
-            <section className="rounded-3xl border border-minsah-border-default bg-minsah-surface-panel p-4">
+            <section data-ph-mask="true" className="rounded-3xl border border-minsah-border-default bg-minsah-surface-panel p-4">
               <div className="mb-4 flex items-center justify-between gap-3">
                 <h3 className="text-sm font-bold uppercase tracking-[0.18em] text-minsah-text-muted">
                   Delivery Location

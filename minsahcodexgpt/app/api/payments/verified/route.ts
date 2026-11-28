@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { enqueueGa4Purchase, enqueueTikTokPurchase } from '@/lib/queue/metaCapiQueue';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import { createMetaPurchaseOutboxInTransaction } from '@/lib/meta/capi/purchase-outbox';
 import { requestMetaOutboxDispatch } from '@/lib/meta/capi/dispatcher';
 import type { MetaOutboxDb } from '@/lib/meta/capi/outbox-repository';
@@ -506,6 +507,14 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Online paid GA4 Purchase queue enqueue failed:', error);
     ga4PurchaseQueueError = 'PAYMENT_RECORDED_GA4_PURCHASE_QUEUE_FAILED';
+  }
+
+  if (!order.isTest && shouldAttributeSearchConversion) {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_confirmed',
+      source: 'online_paid_verified',
+    });
   }
 
   let tiktokPurchaseJobId: string | undefined;

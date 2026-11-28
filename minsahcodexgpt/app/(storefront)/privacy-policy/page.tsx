@@ -91,8 +91,9 @@ export default function PrivacyPolicyPage() {
             <p className="mt-3">
               We may use first-party cookies and privacy-safe tracking technologies to understand
               website performance, improve checkout, measure advertising results, and prevent abuse.
-              These may include Meta Pixel, Meta Conversions API, Google Analytics 4, and Microsoft
-              Clarity. Meta Conversions API and GA4 Measurement Protocol events are sent from our
+              These may include Meta Pixel, Meta Conversions API, Google Analytics 4, PostHog
+              (product analytics, masked session replay, and error tracking), and Microsoft
+              Clarity. Meta Conversions API, GA4 Measurement Protocol, and PostHog server events are sent from our
               server for order measurement, but raw email and phone values are not sent to ads
               platforms; where customer match data is used, it is normalized and hashed before
               being sent.
@@ -103,7 +104,7 @@ export default function PrivacyPolicyPage() {
               <li>Session recording and heatmap tools must be configured to mask sensitive fields such as password, phone, email, and delivery address inputs.</li>
               <li>Non-essential analytics and advertising processing is fail-closed: an unknown, missing, outdated, denied, or withdrawn consent state is not treated as permission.</li>
               <li>When you grant consent, we record the consent decision and policy version so the decision can be audited. You may withdraw consent through the website cookie settings; withdrawal stops future non-essential tracking.</li>
-              <li>If you decline or withdraw, Meta Pixel, GA4 browser tags, Clarity, Hotjar, and similar non-essential tags are not loaded, and restricted server-side advertising events are suppressed.</li>
+              <li>If you decline or withdraw, Meta Pixel, GA4 browser tags, PostHog, Clarity, Hotjar, and similar non-essential tags are not loaded, and restricted server-side advertising events are suppressed.</li>
               <li>Staff, test, internal, and obvious bot traffic may be excluded from analytics and advertising audiences to keep reports accurate.</li>
               <li>You can control cookies through the website cookie settings and your browser settings. Some essential cookies are required for checkout, security, and account login.</li>
             </ul>

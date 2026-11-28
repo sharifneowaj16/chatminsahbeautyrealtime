@@ -499,6 +499,8 @@
     "next": "^16.4.6",
     "next-auth": "4.24.15",
     "pg": "8.20.0",
+    "posthog-js": "^1.455.4",
+    "posthog-node": "^6.2.0",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",

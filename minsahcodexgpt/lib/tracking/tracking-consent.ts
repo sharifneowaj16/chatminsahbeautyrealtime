@@ -140,6 +140,20 @@ export function clearNonEssentialTrackingStorage() {
     for (const key of NON_ESSENTIAL_TRACKING_STORAGE_KEYS) {
       window.localStorage.removeItem(key);
     }
+    if (typeof document !== 'undefined') {
+      for (const part of document.cookie.split(';')) {
+        const name = part.split('=')[0]?.trim();
+        if (name && /^ph_[^=]+_posthog$/.test(name)) {
+          expireCookie(name);
+        }
+      }
+    }
+    for (let i = window.localStorage.length - 1; i >= 0; i -= 1) {
+      const k = window.localStorage.key(i);
+      if (k && /^ph_.*_posthog$/.test(k)) {
+        window.localStorage.removeItem(k);
+      }
+    }
   } catch {
     // Storage may be unavailable in hardened/private browser contexts.
   }

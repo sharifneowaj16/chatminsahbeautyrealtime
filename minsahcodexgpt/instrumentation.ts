@@ -1,3 +1,5 @@
+import type { Instrumentation } from 'next';
+
 /**
  * instrumentation.ts (project root — next to next.config.ts)
  *
@@ -31,6 +33,9 @@ export async function register() {
     './lib/tracking/meta-content-id-server'
   );
   validateMetaCatalogIdentityEnvironment();
+
+  const { getPostHogServer } = await import('./lib/tracking/posthog-server');
+  getPostHogServer();
 
   if (process.env.DISABLE_EMBEDDED_WORKERS === 'true') {
     console.log('[instrumentation] Embedded workers disabled by DISABLE_EMBEDDED_WORKERS=true');
@@ -137,3 +142,31 @@ export async function register() {
     }
   }
 }
+
+export const onRequestError: Instrumentation.onRequestError = async (
+  err,
+  request,
+  context
+) => {
+  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  try {
+    const {
+      captureServerPostHogException,
+      extractPostHogIdentityFromHeaders,
+    } = await import('./lib/tracking/posthog-server');
+
+    const { distinctId, sessionId, optedOut } = extractPostHogIdentityFromHeaders(request.headers);
+    if (optedOut) return;
+
+    await captureServerPostHogException(err, distinctId, {
+      $current_url: request.path,
+      ...(sessionId ? { $session_id: sessionId } : {}),
+      http_method: request.method,
+      router_kind: context.routerKind,
+      route_path: context.routePath,
+      route_type: context.routeType,
+    });
+  } catch {
+    // Error tracking must never interrupt Next.js error handling.
+  }
+};

@@ -12,6 +12,7 @@ import {
 } from '@/lib/tracking/tracking-consent';
 import { resolveTrackingDecision } from '@/lib/privacy/consent-resolver';
 import { TRACKING_SCHEMA_VERSION } from '@/lib/tracking/meta-schema';
+import { extractPostHogIdentityFromHeaders } from '@/lib/tracking/posthog-server';
 import {
   cleanTikTokAttributionValue,
   TIKTOK_CLICK_ID_COOKIE,
@@ -195,6 +196,9 @@ export function readOrderAttribution(
         userId: options.userId,
       })
     : undefined;
+  const posthogIdentity = nonEssentialTrackingAllowed
+    ? extractPostHogIdentityFromHeaders(request.headers)
+    : {};
   const firstLandingUrl = nonEssentialTrackingAllowed
     ? sanitizeTrackingUrl(readDecodedCookie(request, FIRST_LANDING_URL_COOKIE))
     : undefined;
@@ -222,6 +226,8 @@ export function readOrderAttribution(
       ? parseGaClientId(readCookie(request, '_ga'))
       : undefined,
     gaSessionId: nonEssentialTrackingAllowed ? readGaSessionId(request) : undefined,
+    posthogDistinctId: posthogIdentity.optedOut ? undefined : posthogIdentity.distinctId,
+    posthogSessionId: posthogIdentity.optedOut ? undefined : posthogIdentity.sessionId,
     utmSource: nonEssentialTrackingAllowed
       ? cleanAttributionValue(attribution.utm_source)
       : undefined,

@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { mapSteadfastStatusToOrderStatus } from '@/lib/steadfast/client'
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics'
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events'
 import { extractBearerToken, secureCompareText } from '@/lib/security/request-secret'
 import { isPrismaUniqueConstraintError } from '@/lib/prisma-errors'
 import { calculateCourierSendAccounting, toJsonInput } from '@/lib/courier-send-accounting'
@@ -364,6 +365,20 @@ export async function POST(request: NextRequest) {
       },
     })
   })
+
+  if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_delivered',
+      source: 'steadfast_delivered',
+    });
+  } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_cancelled',
+      source: 'steadfast_return',
+    });
+  }
 
   if (mappedStatus === 'CANCELLED' && order.metaPurchaseSent && !order.isTest) {
     try {

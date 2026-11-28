@@ -238,11 +238,12 @@ function createSecureResponse(response: NextResponse): NextResponse {
     response.headers.set(
       'Content-Security-Policy',
       "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.tiktok.com; " +
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.tiktok.com https://*.posthog.com; " +
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       `img-src 'self' data: https: blob: http://${minioHost}:9000 https://${minioHost} https://analytics.tiktok.com; ` +
       "font-src 'self' https://fonts.gstatic.com; " +
-      `connect-src 'self' https://www.google-analytics.com https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com wss: http://${minioHost}:9000; ` +
+      `connect-src 'self' https://www.google-analytics.com https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com https://*.posthog.com wss: http://${minioHost}:9000; ` +
+      "worker-src 'self' blob: data:; " +
       "frame-src 'self' https://www.facebook.com; " +
       "frame-ancestors 'none'; " +
       "base-uri 'self'; " +
@@ -271,7 +272,7 @@ function handleCors(request: NextRequest, response: NextResponse): NextResponse 
   }
 
   response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-POSTHOG-DISTINCT-ID, X-POSTHOG-SESSION-ID');
   response.headers.set('Access-Control-Allow-Credentials', 'true');
   response.headers.set('Access-Control-Max-Age', '86400');
 

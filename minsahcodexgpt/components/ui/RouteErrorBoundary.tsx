@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
+import { capturePostHogException } from '@/lib/tracking/posthog-client';
 
 type RouteErrorBoundaryProps = {
   error: Error & { digest?: string };
@@ -30,7 +31,14 @@ export function RouteErrorBoundary({
 }: RouteErrorBoundaryProps) {
   useEffect(() => {
     console.error('Route error boundary captured an error', error);
-  }, [error]);
+    if (backHref !== '/admin') {
+      capturePostHogException(error, {
+        digest: error.digest,
+        boundary: 'RouteErrorBoundary',
+        back_href: backHref,
+      });
+    }
+  }, [error, backHref]);
 
   const Container = landmark;
 

@@ -8,6 +8,7 @@ import {
   enqueueTikTokPurchase,
 } from "@/lib/queue/metaCapiQueue";
 import { dispatchMetaCapiRefundWithFallback } from "@/lib/tracking/meta-capi-refund";
+import { captureOrderLifecycleToPostHog } from "@/lib/tracking/posthog-order-events";
 import {
   recordProductLifecycleTransitionInTransaction,
 } from "@/lib/analytics/product-metrics";
@@ -614,6 +615,35 @@ export async function PATCH(
       } catch (error) {
         console.error('Admin Meta Refund dispatch failed:', error);
       }
+    }
+
+    if (shouldQueueCodPurchase) {
+      void captureOrderLifecycleToPostHog({
+        orderId: existing.id,
+        event: "order_confirmed",
+        source: "cod_phone_confirmed_admin",
+      });
+    }
+    if (existing.status !== "DELIVERED" && updated.status === "DELIVERED") {
+      void captureOrderLifecycleToPostHog({
+        orderId: existing.id,
+        event: "order_delivered",
+        source: "admin_order_delivered",
+      });
+    }
+    if (existing.status !== "CANCELLED" && updated.status === "CANCELLED") {
+      void captureOrderLifecycleToPostHog({
+        orderId: existing.id,
+        event: "order_cancelled",
+        source: "admin_order_cancelled",
+      });
+    }
+    if (shouldQueueGa4Refund || (existing.status !== "REFUNDED" && updated.status === "REFUNDED")) {
+      void captureOrderLifecycleToPostHog({
+        orderId: existing.id,
+        event: "order_refunded",
+        source: "admin_order_refunded",
+      });
     }
 
     return NextResponse.json({

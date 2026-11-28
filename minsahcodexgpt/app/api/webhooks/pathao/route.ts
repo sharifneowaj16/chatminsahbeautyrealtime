@@ -6,6 +6,7 @@ import { getPathaoWebhookIntegrationSecret } from '@/lib/pathao-webhook';
 import { secureCompareText } from '@/lib/security/request-secret';
 import { isPrismaUniqueConstraintError } from '@/lib/prisma-errors';
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import {
   calculateCourierSendAccounting,
   extractCourierResponseCharge,
@@ -260,6 +261,20 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
       },
     });
   });
+
+  if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_delivered',
+      source: 'pathao_delivered',
+    });
+  } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_cancelled',
+      source: 'pathao_return',
+    });
+  }
 
   if (mappedStatus === 'CANCELLED' && order.metaPurchaseSent && !order.isTest) {
     try {

@@ -35,7 +35,7 @@ export default function CheckoutDispatchCard({
       </div>
 
       {/* Recipient Details */}
-      <div className="flex flex-col gap-1">
+      <div data-ph-mask="true" className="flex flex-col gap-1">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[14px] font-bold text-[#181C1A]">
             {address.fullName || 'Valued Customer'}

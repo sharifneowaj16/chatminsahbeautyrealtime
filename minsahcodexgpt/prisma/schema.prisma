@@ -997,6 +997,10 @@ model Order {
   gaRefundSent         Boolean   @default(false)
   gaRefundSentAt       DateTime?
 
+  // PostHog Cloud attribution & session stitching
+  posthogDistinctId    String?
+  posthogSessionId     String?
+
   // TikTok attribution / future Events API Purchase data
   tiktokClickId              String?
   tiktokTtp                  String?
@@ -1107,6 +1111,7 @@ model Order {
   @@index([externalId])
   @@index([anonymousVisitorId])
   @@index([gaClientId])
+  @@index([posthogDistinctId])
   @@index([gaPurchaseSent])
   @@index([gaPurchaseProcessingAt])
   @@index([tiktokClickId])

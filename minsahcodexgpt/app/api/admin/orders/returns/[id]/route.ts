@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { verifyAdminAccessToken } from '@/lib/auth/jwt';
 import { clawbackLoyaltyPointsForReturn } from '@/lib/loyalty';
 import { dispatchMetaCapiRefundWithFallback } from '@/lib/tracking/meta-capi-refund';
+import { enqueueGa4Refund } from '@/lib/queue/metaCapiQueue';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 
 // PATCH /api/admin/orders/returns/[id] - Approve, reject, or update return status
 export async function PATCH(
@@ -93,6 +95,23 @@ export async function PATCH(
           source: 'return_received',
           customRefundAmount: Number(updated.refundAmount) || undefined,
         }).catch((err) => console.error('Return Meta CAPI refund dispatch failed:', err));
+      }
+
+      if (!existing.order?.isTest && !existing.order?.gaRefundSent) {
+        await enqueueGa4Refund(
+          { orderId: existing.orderId, source: 'return_completed' },
+          { jobId: `return_completed:ga4_refund:${existing.orderId}:${Date.now()}` }
+        ).catch((err) => console.error('Return GA4 refund enqueue failed:', err));
+      }
+
+      if (!existing.order?.isTest) {
+        void captureOrderLifecycleToPostHog({
+          orderId: existing.orderId,
+          event: 'order_refunded',
+          source: 'return_completed_single',
+          customRefundAmount: Number(updated.refundAmount) || undefined,
+          dedupSuffix: `return-${updated.id}`,
+        });
       }
     }
 

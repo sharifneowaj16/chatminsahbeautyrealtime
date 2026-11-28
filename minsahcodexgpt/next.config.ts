@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   cacheHandler: path.join(__dirname, "lib/cache/nextjs-redis-handler.cjs"),
   cacheMaxMemorySize: 0,
   outputFileTracingRoot: path.join(__dirname),
-  serverExternalPackages: ["bullmq", "ioredis", "minio"],
+  serverExternalPackages: ["bullmq", "ioredis", "minio", "posthog-node"],
   devIndicators: false,
   transpilePackages: [
     "@headlessui/react",

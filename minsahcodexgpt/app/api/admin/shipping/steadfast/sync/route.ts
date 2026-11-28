@@ -16,6 +16,7 @@ import {
   SteadfastError,
 } from '@/lib/steadfast/client';
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import {
   awardLoyaltyPointsForOrder,
   clawbackLoyaltyPointsForOrder,
@@ -81,6 +82,20 @@ export async function POST(request: NextRequest) {
           await clawbackLoyaltyPointsForOrder(tx, order, { previousStatus: order.status, forceClawback: true });
         }
       });
+
+      if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+        void captureOrderLifecycleToPostHog({
+          orderId: order.id,
+          event: 'order_delivered',
+          source: 'steadfast_admin_sync_single',
+        });
+      } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+        void captureOrderLifecycleToPostHog({
+          orderId: order.id,
+          event: 'order_cancelled',
+          source: 'steadfast_admin_sync_single',
+        });
+      }
 
       return NextResponse.json({
         success: true,
@@ -158,6 +173,19 @@ export async function POST(request: NextRequest) {
           await clawbackLoyaltyPointsForOrder(tx, order, { previousStatus: order.status, forceClawback: true });
         }
       });
+      if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+        void captureOrderLifecycleToPostHog({
+          orderId: order.id,
+          event: 'order_delivered',
+          source: 'steadfast_admin_sync_batch',
+        });
+      } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+        void captureOrderLifecycleToPostHog({
+          orderId: order.id,
+          event: 'order_cancelled',
+          source: 'steadfast_admin_sync_batch',
+        });
+      }
       updated++;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

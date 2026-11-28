@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { verifyAdminAccessToken } from '@/lib/auth/jwt';
 import { Prisma, PaymentRefundStatus } from '@/generated/prisma/client';
 import { dispatchMetaCapiRefundWithFallback } from '@/lib/tracking/meta-capi-refund';
+import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 
 export const dynamic = 'force-dynamic';
 
@@ -272,6 +273,15 @@ export async function POST(request: NextRequest) {
           customRefundAmount: Number(refundAmountNum),
         }).catch((err) => console.error('Admin manual refund Meta CAPI dispatch failed:', err));
       }
+      if (parentOrder && !parentOrder.isTest) {
+        void captureOrderLifecycleToPostHog({
+          orderId: parentOrder.id,
+          event: 'order_refunded',
+          source: 'admin_manual_refund_post',
+          customRefundAmount: Number(refundAmountNum),
+          dedupSuffix: `refund-${createdRefund.id}`,
+        });
+      }
     }
 
     return NextResponse.json({
@@ -391,6 +401,15 @@ export async function PATCH(request: NextRequest) {
           source: 'admin_order_status_refunded',
           customRefundAmount: Number(existing.amount),
         }).catch((err) => console.error('Admin manual refund PATCH Meta CAPI dispatch failed:', err));
+      }
+      if (parentOrder && !parentOrder.isTest) {
+        void captureOrderLifecycleToPostHog({
+          orderId: parentOrder.id,
+          event: 'order_refunded',
+          source: 'admin_manual_refund_patch',
+          customRefundAmount: Number(existing.amount),
+          dedupSuffix: `refund-${existing.id}`,
+        });
       }
     }
 

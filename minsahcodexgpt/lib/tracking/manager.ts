@@ -12,6 +12,7 @@ import { dispatchMetaBrowserEvent } from '@/lib/meta/browser/client';
 import { recordMetaDebugDiagnostic } from '@/lib/meta/browser/debug-store';
 import { metaBrowserDebug } from '@/lib/meta/browser/diagnostics';
 import type { MetaBrowserEventName } from '@/lib/meta/browser/types';
+import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
 
 export type TrackingDispatchOptions = {
   /** Generated once at the user-action boundary and reused by Pixel + CAPI. */
@@ -531,6 +532,7 @@ class TrackingManager {
     if (this.config.mixpanel.enabled) {
       this.trackMixpanel(event, enrichedData);
     }
+    this.trackPostHog(event, enrichedData);
 
     this.sendToServer(event, enrichedData);
   }
@@ -695,6 +697,47 @@ class TrackingManager {
   /**
    * Track on Mixpanel
    */
+  private trackPostHog(event: TrackingEvent, data?: TrackingEventData): void {
+    if (typeof window === 'undefined') return;
+    // PageView is handled automatically by PostHog history_change; Purchase is server-only.
+    if (event === 'PageView' || event === 'Purchase') return;
+
+    const eventMap: Partial<Record<TrackingEvent, string>> = {
+      ViewContent: 'product_viewed',
+      Search: 'products_searched',
+      AddToCart: 'product_added_to_cart',
+      ViewCart: 'cart_viewed',
+      AddToWishlist: 'product_added_to_wishlist',
+      InitiateCheckout: 'checkout_started',
+      AddShippingInfo: 'checkout_shipping_info_added',
+      AddPaymentInfo: 'checkout_payment_info_added',
+      Lead: 'lead_submitted',
+      CompleteRegistration: 'user_signed_up',
+      Contact: 'contact_submitted',
+      Subscribe: 'subscribed',
+    };
+    const phEvent = eventMap[event];
+    if (!phEvent) return;
+
+    const value = toFiniteNumber(data?.value);
+    const contentIds = getContentIds(data);
+    capturePostHogEvent(phEvent, {
+      ...(value !== undefined ? { value, currency: data?.currency || 'BDT' } : {}),
+      ...(contentIds.length > 0 ? { content_ids: contentIds, product_id: contentIds[0] } : {}),
+      ...(data?.content_name ? { product_name: data.content_name } : {}),
+      ...(data?.content_category ? { category: data.content_category } : {}),
+      ...(data?.num_items !== undefined ? { num_items: data.num_items } : {}),
+      ...(data?.search_term || data?.search_string ? { search_term: data.search_term || data.search_string } : {}),
+      ...(data?.shipping_tier ? { shipping_tier: data.shipping_tier } : {}),
+      ...(data?.payment_type ? { payment_type: data.payment_type } : {}),
+      ...(data?.checkout_step ? { checkout_step: data.checkout_step } : {}),
+      ...(data?.variant_name ? { variant_name: data.variant_name } : {}),
+      ...(data?.source ? { utm_source: data.source } : {}),
+      ...(data?.medium ? { utm_medium: data.medium } : {}),
+      ...(data?.campaign ? { utm_campaign: data.campaign } : {}),
+    });
+  }
+
   private trackMixpanel(event: TrackingEvent, data?: TrackingEventData): void {
     if (typeof window === 'undefined' || !window.mixpanel) return;
 

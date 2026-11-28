@@ -26,6 +26,7 @@ const MicrosoftPixel = dynamic(() => import('./MicrosoftPixel'), { ssr: false })
 const HotjarPixel = dynamic(() => import('./HotjarPixel'), { ssr: false });
 const ClarityPixel = dynamic(() => import('./ClarityPixel'), { ssr: false });
 const MixpanelPixel = dynamic(() => import('./MixpanelPixel'), { ssr: false });
+const PostHogProvider = dynamic(() => import('./PostHogProvider'), { ssr: false });
 
 type IdleTrackingWindow = Window & {
   requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
@@ -71,6 +72,11 @@ const BUILD_TIME_GA4_ID =
 
 const GA_ENABLED_FLAG = process.env.NEXT_PUBLIC_GA_ENABLED;
 
+const BUILD_TIME_POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY || '';
+const BUILD_TIME_POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+const POSTHOG_ENABLED_FLAG = process.env.NEXT_PUBLIC_POSTHOG_ENABLED;
+const POSTHOG_REPLAY_ENABLED_FLAG = process.env.NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED;
+
 export default function AllPixels() {
   const [trackingAllowed, setTrackingAllowed] = useState(false);
   const [blockReason, setBlockReason] = useState<string | null>('CLIENT_NOT_READY');
@@ -78,6 +84,17 @@ export default function AllPixels() {
   const [runtimeGa4, setRuntimeGa4] = useState<{ enabled: boolean; measurementId: string }>({
     enabled: GA_ENABLED_FLAG !== 'false' && Boolean(BUILD_TIME_GA4_ID),
     measurementId: BUILD_TIME_GA4_ID,
+  });
+  const [runtimePostHog, setRuntimePostHog] = useState<{
+    enabled: boolean;
+    key: string;
+    host: string;
+    replayEnabled: boolean;
+  }>({
+    enabled: POSTHOG_ENABLED_FLAG !== 'false' && Boolean(BUILD_TIME_POSTHOG_KEY),
+    key: BUILD_TIME_POSTHOG_KEY,
+    host: BUILD_TIME_POSTHOG_HOST,
+    replayEnabled: POSTHOG_REPLAY_ENABLED_FLAG !== 'false',
   });
 
   useEffect(() => {
@@ -131,6 +148,32 @@ export default function AllPixels() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    fetch('/api/tracking/posthog-config', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        const enabled =
+          data.enabled === true &&
+          typeof data.key === 'string' &&
+          Boolean(data.key.trim());
+        setRuntimePostHog({
+          enabled,
+          key: enabled ? data.key.trim() : '',
+          host:
+            typeof data.host === 'string' && data.host.trim()
+              ? data.host.trim()
+              : 'https://us.i.posthog.com',
+          replayEnabled: data.replayEnabled !== false,
+        });
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const facebookPixelId = runtimeFbPixelId;
   const facebookPixelEnabled =
     META_PIXEL_ENABLED_FLAG === 'true' ||
@@ -169,6 +212,14 @@ export default function AllPixels() {
           <MetaEventBridge />
           {config.facebook.enabled && config.facebook.pixelId && <MetaPixelProvider pixelId={config.facebook.pixelId} enabled />}
           {config.google.enabled && config.google.measurementId && <GoogleAnalytics measurementId={config.google.measurementId} enabled />}
+          {runtimePostHog.enabled && runtimePostHog.key && (
+            <PostHogProvider
+              apiKey={runtimePostHog.key}
+              apiHost={runtimePostHog.host}
+              replayEnabled={runtimePostHog.replayEnabled}
+              enabled
+            />
+          )}
           {gtmEnabled && <GoogleTagManager tagManagerId={config.google.tagManagerId} enabled />}
           {config.tiktok.enabled && config.tiktok.pixelId && <><TikTokPixel pixelId={config.tiktok.pixelId} enabled /><TikTokRouteTracker /></>}
           {config.snapchat.enabled && config.snapchat.pixelId && <SnapchatPixel pixelId={config.snapchat.pixelId} enabled />}

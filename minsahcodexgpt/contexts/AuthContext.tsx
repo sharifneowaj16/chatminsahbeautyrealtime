@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { SessionProvider, useSession, signIn, signOut } from 'next-auth/react';
 import { trackCompleteRegistrationEvent } from '@/lib/tracking/events';
+import { identifyPostHogUser, resetPostHogUser } from '@/lib/tracking/posthog-client';
 import { sanitizeRedirectPath } from '@/lib/auth/redirect';
 
 export interface User {
@@ -177,6 +178,12 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
     };
   }, [status, sessionUserId, sessionRevoked, fetchUserProfile]);
 
+  useEffect(() => {
+    if (user?.id) {
+      identifyPostHogUser(user.id);
+    }
+  }, [user?.id]);
+
   const login = useCallback(
     async (identifier: string, password: string): Promise<{ success: boolean; error?: string }> => {
       setLoading(true);
@@ -273,6 +280,7 @@ function AuthProviderContent({ children }: { children: React.ReactNode }) {
         console.error('NextAuth signOut error:', err);
       });
     } finally {
+      resetPostHogUser();
       setUser(null);
       setLoading(false);
       signingOutRef.current = false;

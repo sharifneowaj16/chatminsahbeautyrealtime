@@ -7,6 +7,7 @@ import { resolveOrCreateGuestCheckoutUser } from "@/lib/auth/guest-checkout-user
 import { generateDailyOrderNumber } from "@/lib/order-number";
 import { enqueueOrderTelegramNotification } from "@/lib/queue/orderTelegramQueue";
 import { readOrderAttribution } from "@/lib/tracking/order-attribution";
+import { captureOrderLifecycleToPostHog } from "@/lib/tracking/posthog-order-events";
 import { snapshotOrderAttributionInTransaction, type AttributionDb } from "@/lib/attribution/repository";
 import { buildOrderTrackingExclusionData } from "@/lib/tracking/traffic-filter";
 import { resolveOrderDeliveryAccounting } from "@/lib/order-delivery-accounting";
@@ -1115,6 +1116,12 @@ export async function POST(request: NextRequest) {
       }
 
       return newOrder;
+    });
+
+    void captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: "order_created",
+      source: "storefront_checkout",
     });
 
     // Trigger event-driven Meta Catalog sync for ordered product IDs (debounced 60s, cache invalidated immediately)

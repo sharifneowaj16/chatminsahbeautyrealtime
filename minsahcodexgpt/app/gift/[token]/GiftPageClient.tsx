@@ -215,7 +215,7 @@ export default function GiftPageClient({ data }: { data: GiftData }) {
           ) : null}
 
           {!isSendGift && prefilledAddress ? (
-            <section className="mb-6 w-full rounded-2xl bg-minsah-surface-soft p-4">
+            <section data-ph-mask="true" className="mb-6 w-full rounded-2xl bg-minsah-surface-soft p-4">
               <h2 className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-wide text-minsah-text-primary">
                 <MapPin className="h-4 w-4" aria-hidden="true" /> Delivery Address
               </h2>
@@ -301,7 +301,7 @@ export default function GiftPageClient({ data }: { data: GiftData }) {
         </section>
 
         {isSendGift ? (
-          <section className="minsah-panel space-y-4 p-4">
+          <section data-ph-mask="true" className="minsah-panel space-y-4 p-4">
             <h2 className="flex items-center gap-2 text-sm font-black text-minsah-text-primary">
               <MapPin className="h-4 w-4" /> Your Address
             </h2>
@@ -358,7 +358,7 @@ export default function GiftPageClient({ data }: { data: GiftData }) {
                 <h2 className="mb-3 flex items-center gap-2 text-sm font-black text-minsah-text-primary">
                   <MapPin className="h-4 w-4" /> Delivery Address
                 </h2>
-                <div className="rounded-xl bg-minsah-surface-soft p-3">
+                <div data-ph-mask="true" className="rounded-xl bg-minsah-surface-soft p-3">
                   <p className="text-sm font-black text-minsah-text-primary">{prefilledAddress.name}</p>
                   <p className="text-xs text-minsah-text-muted">{prefilledAddress.phone}</p>
                   <p className="text-xs text-minsah-text-muted">{prefilledAddress.street}, {prefilledAddress.city}</p>
@@ -370,7 +370,7 @@ export default function GiftPageClient({ data }: { data: GiftData }) {
             ) : null}
 
             {!session?.user ? (
-              <section className="minsah-panel space-y-4 p-4">
+              <section data-ph-mask="true" className="minsah-panel space-y-4 p-4">
                 <h2 className="flex items-center gap-2 text-sm font-black text-minsah-text-primary">
                   <User className="h-4 w-4" /> Your Information
                 </h2>
@@ -396,7 +396,7 @@ export default function GiftPageClient({ data }: { data: GiftData }) {
               </section>
             ) : (
               <Alert tone="success" icon={<Check className="h-5 w-5" />}>
-                You are paying as <strong>{session.user.name}</strong>.
+                You are paying as <strong data-ph-mask="true">{session.user.name}</strong>.
               </Alert>
             )}
           </>
