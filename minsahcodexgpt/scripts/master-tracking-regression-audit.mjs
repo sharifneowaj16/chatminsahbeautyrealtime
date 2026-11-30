@@ -175,13 +175,22 @@ expect('GA4 Purchase skips test/internal stored orders', includesAll(ga4, [
   'classifyStoredOrderTraffic(order)',
   '!traffic.allowed',
 ]));
-expect('GA4 Purchase carries enriched attribution params', includesAll(ga4, [
+expect('GA4 Purchase carries enriched attribution params within official 100-char & 25-param MP limits', includesAll(ga4, [
   'buildGa4AttributionParams',
-  'utm_term: order.utmTerm',
-  'offer_version: order.offerVersion',
-  'ab_variant: order.abVariant',
-  'attribution_coupon_code: order.attributionCouponCode',
-]));
+  's.slice(0, 100)',
+  'capGa4Param(order.utmSource)',
+  'capGa4Param(order.utmMedium)',
+  'capGa4Param(order.utmCampaign)',
+  'capGa4Param(order.utmTerm)',
+  'capGa4Param(order.offerVersion)',
+  'capGa4Param(order.abVariant)',
+  'coupon: capGa4Param(order.couponCode)',
+  'engagement_time_msec: 1',
+]) && !ga4.includes('campaign_source_url: order.campaignSourceUrl'));
+expect('GA4 Purchase/Refund enforces 24h session_id window and 72h timestamp_micros clamp',
+  (ga4.match(/<= 24 \* 60 \* 60 \* 1000/g) ?? []).length >= 2 &&
+  (ga4.match(/71 \* 60 \* 60 \* 1000/g) ?? []).length >= 2
+);
 expect('Browser GA4 guard blocks direct purchase events', includesAll(read('lib/tracking/pixels/ga4PurchaseGuardScript.ts'), [
   "eventName === 'purchase'",
   'mb_ga4_purchase_blocked',
@@ -224,8 +233,14 @@ expect('Browser attribution captures rich UTM/ad/offer params and avoids payment
   "'free_delivery_threshold'",
   "'landing_offer'",
   "'campaign_source_url'",
+  'CAMPAIGN_TOUCH_KEYS',
+  'incoming.campaign_source_url ?? sanitizeUrl(window.location.href)',
   'isPaymentReturnPath(window.location.pathname)',
 ]));
+expect('PostHog JS/Node integration aligns with tracing_headers, $session_id, and v6 exception API',
+  includesAll(read('lib/tracking/posthog-client.ts'), ['tracing_headers: buildTracingHosts()', "person_profiles: 'identified_only'"]) &&
+  includesAll(read('lib/tracking/posthog-server.ts'), ['x-posthog-distinct-id', 'x-posthog-session-id', 'client.captureExceptionImmediate(error, {'])
+);
 const orderAttribution = read('lib/tracking/order-attribution.ts');
 expect('Server attribution saves enriched fields and keeps URL coupon separate from applied coupon', includesAll(orderAttribution, [
   'utmTerm: nonEssentialTrackingAllowed',

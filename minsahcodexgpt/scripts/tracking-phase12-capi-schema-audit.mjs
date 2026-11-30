@@ -70,7 +70,18 @@ expect(
   'SDK adapter preserves pre-hashed queue matching data without raw PII persistence',
   adapter.includes('setEmails(emails)') &&
     adapter.includes('setPhones(phones)') &&
-    adapter.includes('setExternalIds(externalIds)')
+    adapter.includes('setExternalIds(externalIds)') &&
+    adapter.includes('setFirstNames(firstNames)') &&
+    adapter.includes('setLastNames(lastNames)') &&
+    adapter.includes('setClientIpAddress(input.client_ip_address)') &&
+    adapter.includes('setClientUserAgent(input.client_user_agent)') &&
+    adapter.includes('setFbc(input.fbc)') &&
+    adapter.includes('setFbp(input.fbp)')
+);
+expect(
+  'SDK adapter requires event_source_url for website CAPI events',
+  /action_source:\s*'website';\s*event_source_url:\s*string;/.test(adapter) &&
+    adapter.includes('event.setEventSourceUrl(input.event_source_url)')
 );
 expect(
   'SDK adapter preserves extended catalog/variant content properties',
@@ -129,6 +140,16 @@ expect(
   'Public route still records schema and safe matching summaries',
   publicCapiRoute.includes('withMetaSchemaVersion(') &&
     publicCapiRoute.includes('withMetaSafePayloadSchema({')
+);
+expect(
+  'Public route sends website CAPI event_time (Unix s), event_source_url, and hashed user_data',
+  publicCapiRoute.includes("action_source: 'website'") &&
+    publicCapiRoute.includes('event_time: eventTime') &&
+    publicCapiRoute.includes('event_source_url: getMetaEventSourceUrl(') &&
+    publicCapiRoute.includes('hashPiiEmail') &&
+    publicCapiRoute.includes('hashPiiPhone') &&
+    publicCapiRoute.includes('hashNormalizedPii(externalId)') &&
+    publicCapiRoute.includes('hashPiiText')
 );
 
 const queue = read('lib/queue/metaCapiQueue.ts');
@@ -191,6 +212,13 @@ expect(
     purchaseSender.includes('markMetaPurchaseSent') &&
     purchaseSender.includes('releaseMetaPurchaseClaim')
 );
+expect(
+  'COD and online Purchase enforce Meta 7-day event_time window and website source URL',
+  count(purchaseSender, /isFutureEventTime\(eventTime\)/g) >= 2 &&
+    count(purchaseSender, /isOlderThanSevenDays\(eventTime\)/g) >= 2 &&
+    count(purchaseSender, /action_source:\s*'website'/g) >= 2 &&
+    count(purchaseSender, /getSafePurchaseEventSourceUrl\(/g) >= 2
+);
 
 const browserPixel = read('lib/tracking/pixels/FacebookPixel.tsx');
 const paymentComplete = read('app/checkout/payment-complete/page.tsx');
@@ -199,7 +227,9 @@ expect(
   'Browser Pixel still sends eventID for Browser/Server deduplication',
   browserPixel.includes("eventName: 'PageView'") &&
     browserPixel.includes('dispatchMetaBrowserEvent(pageViewEvent)') &&
-    read('lib/meta/browser/client.ts').includes('{ eventID: event.eventId }')
+    /fbq\?\.\(\s*trackCommand,\s*event\.eventName,\s*event\.payload,\s*\{\s*eventID:\s*event\.eventId,?\s*\}\s*\)/.test(
+      read('lib/meta/browser/client.ts')
+    )
 );
 expect(
   'Browser Purchase still uses Purchase-{orderId}',
@@ -221,7 +251,7 @@ for (const relativeDir of ['app', 'lib']) {
       continue;
     }
     if (!/\.(ts|tsx|js|jsx)$/.test(current)) continue;
-    const relative = path.relative(root, current);
+    const relative = path.relative(root, current).replace(/\\/g, '/');
     if (relative === 'lib/tracking/meta-business-sdk.ts') continue;
     const text = fs.readFileSync(current, 'utf8');
     if (/graph\.facebook\.com\/[^\s"'`]+\/events/.test(text)) directCapiFiles.push(relative);

@@ -20,7 +20,7 @@ const LAST_NON_GATEWAY_REFERRER_COOKIE = 'mb_last_non_gateway_referrer';
 const VISITOR_MAX_AGE_SECONDS = 60 * 60 * 24 * 180;
 const FBC_MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
 const FBP_MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
-const ATTRIBUTION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+const ATTRIBUTION_MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
 const TIKTOK_CLICK_ID_MAX_AGE_SECONDS = resolveTikTokClickIdMaxAgeSeconds(process.env.NEXT_PUBLIC_TIKTOK_CLICK_ID_MAX_AGE_DAYS);
 const ATTRIBUTION_PARAMS = ['utm_source','utm_medium','utm_campaign','utm_content','utm_term','campaign_id','adset_id','ad_id','placement','offer_version','ab_variant','coupon_code','free_delivery_threshold','landing_offer','campaign_source_url'] as const;
 const SENSITIVE_URL_PARAMS = ['bpt','token','access_token','signature','sig','email','phone','mobile','msisdn','secret','auth','session','nonce'];
@@ -69,11 +69,54 @@ function captureTikTokClickId(searchParams: URLSearchParams) {
   if (!ttclid || getCookieValue(TIKTOK_CLICK_ID_COOKIE)) return;
   setCookie(TIKTOK_CLICK_ID_COOKIE, ttclid, TIKTOK_CLICK_ID_MAX_AGE_SECONDS);
 }
+const CAMPAIGN_TOUCH_KEYS: readonly AttributionParam[] = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'campaign_id',
+  'adset_id',
+  'ad_id',
+  'placement',
+  'campaign_source_url',
+];
+
+function parseStoredAttributionCookie(): Record<string, string> {
+  let raw = getCookieValue(ATTRIBUTION_COOKIE);
+  if (!raw) return {};
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const result: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (typeof v === 'string' && v.trim()) result[k] = v.trim();
+        }
+        return result;
+      }
+      return {};
+    } catch {
+      try {
+        const decoded = decodeURIComponent(raw);
+        if (decoded === raw) break;
+        raw = decoded;
+      } catch {
+        break;
+      }
+    }
+  }
+  return {};
+}
+
 function captureFbcFromFbclid(searchParams: URLSearchParams) {
   if (!hasCurrentExplicitGrant()) return;
-  const fbclid = searchParams.get('fbclid')?.trim();
-  if (!fbclid || getCookieValue('_fbc')) return;
-  setCookie('_fbc', `fb.1.${Date.now()}.${fbclid.slice(0, 500)}`, FBC_MAX_AGE_SECONDS);
+  const fbclid = searchParams.get('fbclid')?.trim()?.slice(0, 500);
+  if (!fbclid) return;
+  const existingFbc = getCookieValue('_fbc');
+  const existingFbclid = existingFbc?.split('.').slice(3).join('.');
+  if (existingFbclid === fbclid) return;
+  setCookie('_fbc', `fb.1.${Date.now()}.${fbclid}`, FBC_MAX_AGE_SECONDS);
 }
 function normalizeAttributionValue(param: AttributionParam, value: string | null) {
   const trimmed = value?.trim();
@@ -83,21 +126,35 @@ function normalizeAttributionValue(param: AttributionParam, value: string | null
 }
 function captureAttribution(searchParams: URLSearchParams) {
   if (!hasCurrentExplicitGrant()) return;
-  const attribution = ATTRIBUTION_PARAMS.reduce<Record<AttributionParam, string | undefined>>((acc, param) => {
-    const value = normalizeAttributionValue(param, searchParams.get(param)); if (value) acc[param] = value; return acc;
-  }, {} as Record<AttributionParam, string | undefined>);
-  if (Object.values(attribution).some(Boolean)) {
-    attribution.campaign_source_url = attribution.campaign_source_url ?? sanitizeUrl(window.location.href);
-    setCookie(ATTRIBUTION_COOKIE, JSON.stringify(attribution), ATTRIBUTION_MAX_AGE_SECONDS);
+  const incoming = ATTRIBUTION_PARAMS.reduce<Record<string, string>>((acc, param) => {
+    const value = normalizeAttributionValue(param, searchParams.get(param));
+    if (value) acc[param] = value;
+    return acc;
+  }, {});
+  if (Object.keys(incoming).length === 0) return;
+
+  const existing = parseStoredAttributionCookie();
+  const isNewCampaignTouch = Boolean(
+    incoming.utm_source || incoming.utm_campaign || incoming.campaign_id
+  );
+  const merged: Record<string, string> = { ...existing };
+  if (isNewCampaignTouch) {
+    for (const key of CAMPAIGN_TOUCH_KEYS) {
+      delete merged[key];
+    }
   }
+  Object.assign(merged, incoming);
+  if (isNewCampaignTouch || !merged.campaign_source_url) {
+    const sourceUrl = incoming.campaign_source_url ?? sanitizeUrl(window.location.href);
+    if (sourceUrl) merged.campaign_source_url = sourceUrl;
+  }
+  setCookie(ATTRIBUTION_COOKIE, JSON.stringify(merged), ATTRIBUTION_MAX_AGE_SECONDS);
 }
 async function syncFirstPartyAttribution(searchParams: URLSearchParams, visitorId?: string) {
   if (!hasCurrentExplicitGrant()) return;
   const sessionId = ensureAttributionSessionId();
   if (!sessionId && !visitorId) return;
-  let stored: Record<string, string> = {};
-  const raw = getCookieValue(ATTRIBUTION_COOKIE);
-  if (raw) { try { const parsed: unknown = JSON.parse(raw); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) stored = parsed as Record<string, string>; } catch { stored = {}; } }
+  const stored = parseStoredAttributionCookie();
   const value = (name: string) => searchParams.get(name)?.trim() || stored[name];
   try {
     await fetch('/api/attribution/capture', {

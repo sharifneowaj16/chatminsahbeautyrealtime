@@ -98,6 +98,7 @@ function buildGa4AttributionParams(order: Ga4AttributionOrder) {
     ...(capGa4Param(order.utmMedium) && { utm_medium: capGa4Param(order.utmMedium) }),
     ...(capGa4Param(order.utmCampaign) && { utm_campaign: capGa4Param(order.utmCampaign) }),
     ...(capGa4Param(order.utmContent) && { utm_content: capGa4Param(order.utmContent) }),
+    ...(capGa4Param(order.utmTerm) && { utm_term: capGa4Param(order.utmTerm) }),
     ...(capGa4Param(order.campaignId) && { campaign_id: capGa4Param(order.campaignId) }),
     ...(capGa4Param(order.adsetId) && { adset_id: capGa4Param(order.adsetId) }),
     ...(capGa4Param(order.adId) && { ad_id: capGa4Param(order.adId) }),
@@ -424,7 +425,9 @@ export async function sendGa4Purchase(params: {
   const claimed = await claimGa4PurchaseSend(orderId);
   if (!claimed) return { ok: true, skipped: true, reason: 'GA4_PURCHASE_ALREADY_CLAIMED_OR_SENT' };
 
-  const sessionId = getGaSessionId(order.gaSessionId);
+  const isWithin24hSessionWindow =
+    Math.abs(eventDate.getTime() - order.createdAt.getTime()) <= 24 * 60 * 60 * 1000;
+  const sessionId = isWithin24hSessionWindow ? getGaSessionId(order.gaSessionId) : undefined;
   const catalogItems = order.items.map((item) => ({
     ...item,
     price: decimalToNumber(item.price),
@@ -701,7 +704,9 @@ export async function sendGa4Refund(params: {
     return { ok: false, retry: false, reason: 'EVENT_TIME_IN_FUTURE' };
   }
 
-  const sessionId = getGaSessionId(order.gaSessionId);
+  const isRefundWithin24hSession =
+    Math.abs(eventDate.getTime() - order.createdAt.getTime()) <= 24 * 60 * 60 * 1000;
+  const sessionId = isRefundWithin24hSession ? getGaSessionId(order.gaSessionId) : undefined;
   const payload = {
     client_id: order.gaClientId,
     timestamp_micros: Math.max(eventDate.getTime(), Date.now() - 71 * 60 * 60 * 1000) * 1000,
@@ -719,7 +724,7 @@ export async function sendGa4Refund(params: {
           value: refundAmount,
           items,
           engagement_time_msec: 1,
-          page_location: `${SITE_URL.replace(/\/$/, '')}/admin/orders/${order.id}`,
+          page_location: `${SITE_URL.replace(/\/$/, '')}/checkout/order-refunded`,
           order_number: capGa4Param(order.orderNumber),
           refund_source: source,
           ...(sessionId ? { session_id: sessionId } : {}),

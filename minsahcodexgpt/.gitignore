@@ -54,3 +54,8 @@ scratch/
 
 tracking-files-export/
 .taste-skill/
+
+# Local code audit exports
+*_txt/
+step4_full_audit_10txt/
+tracking-files-export/

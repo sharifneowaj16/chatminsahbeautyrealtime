@@ -53,7 +53,7 @@ function generateNonce(): string {
 const TRACKING_COOKIE_MAX_AGE = {
   fbp: 90 * 24 * 60 * 60,
   fbc: 90 * 24 * 60 * 60,
-  attribution: 30 * 24 * 60 * 60,
+  attribution: 90 * 24 * 60 * 60,
   visitor: 180 * 24 * 60 * 60,
   tiktokClickId: resolveTikTokClickIdMaxAgeSeconds(
     process.env.TIKTOK_CLICK_ID_MAX_AGE_DAYS ?? process.env.NEXT_PUBLIC_TIKTOK_CLICK_ID_MAX_AGE_DAYS
@@ -65,14 +65,55 @@ const ATTRIBUTION_PARAMS = [
   'utm_medium',
   'utm_campaign',
   'utm_content',
+  'utm_term',
   'campaign_id',
   'adset_id',
   'ad_id',
   'placement',
 ] as const;
 
+const CAMPAIGN_TOUCH_KEYS = [
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'campaign_id',
+  'adset_id',
+  'ad_id',
+  'placement',
+  'campaign_source_url',
+] as const;
+
 function encodeCookieJson(value: Record<string, string>) {
-  return encodeURIComponent(JSON.stringify(value));
+  return JSON.stringify(value);
+}
+
+function parseExistingAttributionCookie(raw?: string): Record<string, string> {
+  if (!raw) return {};
+  let value = raw;
+  for (let i = 0; i < 2; i += 1) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const result: Record<string, string> = {};
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (typeof v === 'string' && v.trim()) result[k] = v.trim();
+        }
+        return result;
+      }
+      return {};
+    } catch {
+      try {
+        const decoded = decodeURIComponent(value);
+        if (decoded === value) break;
+        value = decoded;
+      } catch {
+        break;
+      }
+    }
+  }
+  return {};
 }
 
 function createFbp() {
@@ -150,11 +191,16 @@ function applyTrackingCookies(request: NextRequest, response: NextResponse): Nex
     });
   }
 
-  if (fbclid && !request.cookies.get('_fbc')?.value) {
-    response.cookies.set('_fbc', `fb.1.${Date.now()}.${fbclid.slice(0, 500)}`, {
-      ...cookieOptions,
-      maxAge: TRACKING_COOKIE_MAX_AGE.fbc,
-    });
+  if (fbclid) {
+    const cleanFbclid = fbclid.slice(0, 500);
+    const existingFbc = request.cookies.get('_fbc')?.value;
+    const existingFbclid = existingFbc?.split('.').slice(3).join('.');
+    if (existingFbclid !== cleanFbclid) {
+      response.cookies.set('_fbc', `fb.1.${Date.now()}.${cleanFbclid}`, {
+        ...cookieOptions,
+        maxAge: TRACKING_COOKIE_MAX_AGE.fbc,
+      });
+    }
   }
 
   const ttclid = cleanTikTokAttributionValue(searchParams.get('ttclid'));
@@ -180,7 +226,23 @@ function applyTrackingCookies(request: NextRequest, response: NextResponse): Nex
   }
 
   if (Object.keys(attribution).length > 0) {
-    response.cookies.set('mb_attribution', encodeCookieJson(attribution), {
+    const existingAttribution = parseExistingAttributionCookie(
+      request.cookies.get('mb_attribution')?.value
+    );
+    const isNewCampaignTouch = Boolean(
+      attribution.utm_source || attribution.utm_campaign || attribution.campaign_id
+    );
+    const baseAttribution: Record<string, string> = { ...existingAttribution };
+    if (isNewCampaignTouch) {
+      for (const key of CAMPAIGN_TOUCH_KEYS) {
+        delete baseAttribution[key];
+      }
+    }
+    const mergedAttribution: Record<string, string> = {
+      ...baseAttribution,
+      ...attribution,
+    };
+    response.cookies.set('mb_attribution', encodeCookieJson(mergedAttribution), {
       ...cookieOptions,
       maxAge: TRACKING_COOKIE_MAX_AGE.attribution,
     });
@@ -212,7 +274,7 @@ function applyTrackingCookies(request: NextRequest, response: NextResponse): Nex
   if (referrer && !request.cookies.get('mb_referrer')?.value) {
     const safeReferrer = sanitizeTrackingUrl(referrer);
     if (safeReferrer) {
-      response.cookies.set('mb_referrer', encodeURIComponent(safeReferrer), {
+      response.cookies.set('mb_referrer', safeReferrer, {
         ...cookieOptions,
         maxAge: TRACKING_COOKIE_MAX_AGE.visitor,
       });
@@ -238,11 +300,11 @@ function createSecureResponse(response: NextResponse): NextResponse {
     response.headers.set(
       'Content-Security-Policy',
       "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.tiktok.com https://*.posthog.com; " +
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://*.googletagmanager.com https://connect.facebook.net https://www.google-analytics.com https://analytics.tiktok.com https://*.posthog.com; " +
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       `img-src 'self' data: https: blob: http://${minioHost}:9000 https://${minioHost} https://analytics.tiktok.com; ` +
       "font-src 'self' https://fonts.gstatic.com; " +
-      `connect-src 'self' https://www.google-analytics.com https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com https://*.posthog.com wss: http://${minioHost}:9000; ` +
+      `connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com https://*.posthog.com wss: http://${minioHost}:9000; ` +
       "worker-src 'self' blob: data:; " +
       "frame-src 'self' https://www.facebook.com; " +
       "frame-ancestors 'none'; " +

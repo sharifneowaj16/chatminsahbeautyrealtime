@@ -389,6 +389,15 @@ class TrackingManager {
 
     const urlParams = new URLSearchParams(window.location.search);
     const deviceId = this.getOrCreateDeviceId();
+    const urlUtm: NonNullable<CustomerSession['utmParams']> = {
+      source: urlParams.get('utm_source')?.trim() || undefined,
+      medium: urlParams.get('utm_medium')?.trim() || undefined,
+      campaign: urlParams.get('utm_campaign')?.trim() || undefined,
+      term: urlParams.get('utm_term')?.trim() || undefined,
+      content: urlParams.get('utm_content')?.trim() || undefined,
+    };
+    const hasUrlUtm = Boolean(urlUtm.source || urlUtm.campaign);
+    const resolvedUtm = hasUrlUtm ? urlUtm : this.readPersistedUtmParams();
 
     this.sessionData = {
       sessionId: this.generateSessionId(),
@@ -400,13 +409,7 @@ class TrackingManager {
       referrer: document.referrer,
       landingPage: window.location.href,
       currentPage: window.location.href,
-      utmParams: {
-        source: urlParams.get('utm_source') || undefined,
-        medium: urlParams.get('utm_medium') || undefined,
-        campaign: urlParams.get('utm_campaign') || undefined,
-        term: urlParams.get('utm_term') || undefined,
-        content: urlParams.get('utm_content') || undefined,
-      },
+      utmParams: resolvedUtm,
       device: {
         type: this.getDeviceType(),
         os: this.getOS(),
@@ -414,12 +417,14 @@ class TrackingManager {
       },
     };
 
-    // Store UTM params in localStorage for attribution
+    // Store UTM params in localStorage without wiping saved attribution on UTM-less pages
     try {
-      if (this.sessionData.utmParams?.source) {
-        localStorage.setItem('first_touch_utm', JSON.stringify(this.sessionData.utmParams));
+      if (hasUrlUtm) {
+        if (urlUtm.source && !localStorage.getItem('first_touch_utm')) {
+          localStorage.setItem('first_touch_utm', JSON.stringify(urlUtm));
+        }
+        localStorage.setItem('last_touch_utm', JSON.stringify(urlUtm));
       }
-      localStorage.setItem('last_touch_utm', JSON.stringify(this.sessionData.utmParams));
     } catch {
       // Ignore storage restrictions (e.g. Safari Block All Cookies)
     }
@@ -428,6 +433,63 @@ class TrackingManager {
 
     // Async DB sync — fire-and-forget, no UI blocking
     this.syncSessionToDB(deviceId, this.sessionData.utmParams);
+  }
+
+  private readPersistedUtmParams(): CustomerSession['utmParams'] {
+    if (typeof window === 'undefined') return {};
+
+    // Read authoritative mb_attribution cookie first (always kept fresh by proxy.ts & AttributionCookieCapture)
+    try {
+      const match = document.cookie.match(/(?:^|;\s*)mb_attribution=([^;]+)/);
+      if (match) {
+        let raw = match[1];
+        for (let i = 0; i < 3; i += 1) {
+          try {
+            const parsed = JSON.parse(raw) as Record<string, unknown>;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              const source = typeof parsed.utm_source === 'string' ? parsed.utm_source.trim() : undefined;
+              const campaign = typeof parsed.utm_campaign === 'string' ? parsed.utm_campaign.trim() : undefined;
+              if (source || campaign) {
+                return {
+                  source: source || undefined,
+                  medium: typeof parsed.utm_medium === 'string' ? parsed.utm_medium.trim() || undefined : undefined,
+                  campaign: campaign || undefined,
+                  term: typeof parsed.utm_term === 'string' ? parsed.utm_term.trim() || undefined : undefined,
+                  content: typeof parsed.utm_content === 'string' ? parsed.utm_content.trim() || undefined : undefined,
+                };
+              }
+            }
+            break;
+          } catch {
+            const decoded = decodeURIComponent(raw);
+            if (decoded === raw) break;
+            raw = decoded;
+          }
+        }
+      }
+    } catch {
+      // Ignore cookie parse errors
+    }
+
+    try {
+      const rawLast = localStorage.getItem('last_touch_utm');
+      if (rawLast) {
+        const parsed = JSON.parse(rawLast) as Record<string, unknown>;
+        if (parsed && typeof parsed === 'object' && (parsed.source || parsed.campaign)) {
+          return {
+            source: typeof parsed.source === 'string' && parsed.source.trim() ? parsed.source.trim() : undefined,
+            medium: typeof parsed.medium === 'string' && parsed.medium.trim() ? parsed.medium.trim() : undefined,
+            campaign: typeof parsed.campaign === 'string' && parsed.campaign.trim() ? parsed.campaign.trim() : undefined,
+            term: typeof parsed.term === 'string' && parsed.term.trim() ? parsed.term.trim() : undefined,
+            content: typeof parsed.content === 'string' && parsed.content.trim() ? parsed.content.trim() : undefined,
+          };
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+
+    return {};
   }
 
   /**
@@ -440,14 +502,16 @@ class TrackingManager {
     if (typeof window === 'undefined') return;
 
     const hasUtmSource = !!utmParams?.source;
+    const hasUtm = Boolean(utmParams?.source || utmParams?.campaign);
     const payload: Record<string, unknown> = { deviceId };
 
     if (hasUtmSource) {
       // Only send firstTouchUtm when there's actually a UTM source
       payload.firstTouchUtm = utmParams;
     }
-    // Always update lastTouchUtm
-    payload.lastTouchUtm = utmParams;
+    if (hasUtm) {
+      payload.lastTouchUtm = utmParams;
+    }
 
     try {
       await fetch('/api/tracking-device', {
@@ -503,7 +567,7 @@ class TrackingManager {
     });
 
     if (this.config.facebook.enabled) {
-      this.trackFacebook(event, enrichedData, options.metaEventId);
+      this.trackFacebook(event, safeData, options.metaEventId);
     }
     if (this.config.google.enabled || (typeof window !== 'undefined' && window.__mbGa4Enabled === true)) {
       this.trackGoogle(event, enrichedData);
@@ -721,6 +785,11 @@ class TrackingManager {
 
     const value = toFiniteNumber(data?.value);
     const contentIds = getContentIds(data);
+    const utmSource = firstNonEmptyString(data?.source, this.sessionData?.utmParams?.source);
+    const utmMedium = firstNonEmptyString(data?.medium, this.sessionData?.utmParams?.medium);
+    const utmCampaign = firstNonEmptyString(data?.campaign, this.sessionData?.utmParams?.campaign);
+    const utmContent = firstNonEmptyString(data?.content, this.sessionData?.utmParams?.content);
+    const utmTerm = firstNonEmptyString(data?.term, this.sessionData?.utmParams?.term);
     capturePostHogEvent(phEvent, {
       ...(value !== undefined ? { value, currency: data?.currency || 'BDT' } : {}),
       ...(contentIds.length > 0 ? { content_ids: contentIds, product_id: contentIds[0] } : {}),
@@ -732,9 +801,11 @@ class TrackingManager {
       ...(data?.payment_type ? { payment_type: data.payment_type } : {}),
       ...(data?.checkout_step ? { checkout_step: data.checkout_step } : {}),
       ...(data?.variant_name ? { variant_name: data.variant_name } : {}),
-      ...(data?.source ? { utm_source: data.source } : {}),
-      ...(data?.medium ? { utm_medium: data.medium } : {}),
-      ...(data?.campaign ? { utm_campaign: data.campaign } : {}),
+      ...(utmSource ? { utm_source: utmSource } : {}),
+      ...(utmMedium ? { utm_medium: utmMedium } : {}),
+      ...(utmCampaign ? { utm_campaign: utmCampaign } : {}),
+      ...(utmContent ? { utm_content: utmContent } : {}),
+      ...(utmTerm ? { utm_term: utmTerm } : {}),
     });
   }
 

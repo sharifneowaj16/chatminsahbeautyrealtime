@@ -92,7 +92,8 @@ function mapPathaoEventToOrderStatus(
     case 'Returned To Merchant':
       return 'CANCELLED';
     case 'Payment Invoice':
-      return 'PROCESSING';
+      // Post-delivery settlement notification; keep pathaoStatus updated without changing order.status.
+      return null;
     default:
       return null;
   }
@@ -225,15 +226,26 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
   if (trackingCode && trackingCode !== order.pathaoTrackingCode) {
     updateData.pathaoTrackingCode = trackingCode;
   }
-  if (mappedStatus && mappedStatus !== order.status) {
+  const isDowngradeFromDelivered =
+    order.status === 'DELIVERED' && mappedStatus !== 'CANCELLED';
+  const isDowngradeFromTerminalCancel =
+    (order.status === 'CANCELLED' || order.status === 'REFUNDED') &&
+    mappedStatus !== 'CANCELLED';
+  const shouldUpdateOrderStatus =
+    Boolean(mappedStatus) &&
+    mappedStatus !== order.status &&
+    !isDowngradeFromDelivered &&
+    !isDowngradeFromTerminalCancel;
+
+  if (shouldUpdateOrderStatus && mappedStatus) {
     updateData.status = mappedStatus;
     if (mappedStatus === 'SHIPPED') {
       updateData.shippedAt = now;
     }
-    if (mappedStatus === 'DELIVERED') {
+    if (mappedStatus === 'DELIVERED' && !order.deliveredAt) {
       updateData.deliveredAt = now;
     }
-    if (mappedStatus === 'CANCELLED') {
+    if (mappedStatus === 'CANCELLED' && !order.cancelledAt) {
       updateData.cancelledAt = now;
     }
   }
@@ -262,13 +274,13 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
     });
   });
 
-  if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+  if (shouldUpdateOrderStatus && order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
     void captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: 'order_delivered',
       source: 'pathao_delivered',
     });
-  } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+  } else if (shouldUpdateOrderStatus && order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
     void captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: 'order_cancelled',

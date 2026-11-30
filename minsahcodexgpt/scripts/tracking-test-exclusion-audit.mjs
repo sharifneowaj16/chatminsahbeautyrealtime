@@ -65,8 +65,29 @@ expect('admin-created orders save test exclusion data', adminOrdersRoute.include
 
 const metaPurchase = read('lib/tracking/meta-capi-cod-purchase.ts');
 expect('Meta Purchase sender uses stored traffic classifier for COD and online', count(metaPurchase, /classifyStoredOrderTraffic\(order\)/g) >= 2);
-expect('Meta Purchase sender loads user contacts and shipping phone', count(metaPurchase, /user: true/g) >= 2 && count(metaPurchase, /shippingAddress: \{ select: \{ phone: true \} \}/g) >= 2);
+expect('Meta Purchase sender loads user contacts and shipping phone', count(metaPurchase, /user: true/g) >= 2 && count(metaPurchase, /shippingAddress:\s*\{\s*select:\s*\{[\s\S]*?\bphone:\s*true[\s\S]*?\}\s*\}/g) >= 2);
 expect('Meta Purchase sender skips before claim/send on filtered traffic', metaPurchase.includes('if (!traffic.allowed)') && metaPurchase.includes('skipped: true, reason: traffic.reason'));
+
+const metaSchema = read('lib/tracking/meta-schema.ts');
+expect('Meta CAPI excludes test_event_code in production unless explicitly enabled', metaSchema.includes("process.env.NODE_ENV === 'production' && process.env.META_ALLOW_PROD_TEST_EVENTS !== 'true'"));
+
+const posthogOrderEvents = read('lib/tracking/posthog-order-events.ts');
+expect('PostHog order lifecycle sender loads contacts and skips test/internal/denied orders',
+  posthogOrderEvents.includes('user: { select: { email: true, phone: true } }') &&
+  posthogOrderEvents.includes('shippingAddress: { select: { phone: true, city: true } }') &&
+  posthogOrderEvents.includes('classifyStoredOrderTraffic(order)') &&
+  posthogOrderEvents.includes('if (!traffic.allowed)') &&
+  posthogOrderEvents.includes('skipped: true, reason: traffic.reason')
+);
+
+const posthogClient = read('lib/tracking/posthog-client.ts');
+expect('PostHog client enforces traffic/consent gate and opt-out/replay-stop on denial or admin routes',
+  posthogClient.includes('canRunClientTracking()') &&
+  posthogClient.includes('isAdminPath()') &&
+  posthogClient.includes('posthog.opt_out_capturing()') &&
+  posthogClient.includes('posthog.stopSessionRecording()') &&
+  posthogClient.includes('posthog.reset()')
+);
 
 const ga4 = read('lib/tracking/ga4-measurement-protocol.ts');
 expect('GA4 Purchase/Refund sender uses stored traffic classifier', count(ga4, /classifyStoredOrderTraffic\(order\)/g) >= 2);

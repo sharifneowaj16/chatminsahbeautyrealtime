@@ -58,7 +58,6 @@ const slugFirstFiles = [
   'app/(storefront)/flash-sale/page.tsx',
   'app/(storefront)/for-you/page.tsx',
   'app/(storefront)/new-arrivals/page.tsx',
-  'app/(storefront)/favourites/page.tsx',
   'app/(storefront)/recommendations/page.tsx',
   'app/components/ProductCard.tsx',
   'app/components/shop/ProductCard.tsx',
@@ -98,6 +97,10 @@ for (const relativePath of accountServerFiles) {
   expect(`${relativePath} selects product slug`, /slug\s*:\s*true/.test(source));
   expect(`${relativePath} exposes productSlug to client`, source.includes('productSlug'));
 }
+expect(
+  'Legacy favourites route redirects to slug-first /account/wishlist',
+  includes('app/(storefront)/favourites/page.tsx', "redirect('/account/wishlist')")
+);
 
 requireTokens('app/(storefront)/products/[id]/page.tsx', [
   'permanentRedirect',
@@ -129,12 +132,23 @@ requireTokens('lib/tracking/manager.ts', [
   'GA4_ECOMMERCE_EVENTS',
   "'view_item'",
   "'add_to_cart'",
+  "'view_cart'",
   "'add_to_wishlist'",
   "'begin_checkout'",
+  "'add_shipping_info'",
   "'add_payment_info'",
   'payload.items = items',
+  "gaEvent === 'purchase'",
+  'v.length > 100',
   "window.gtag('event', gaEvent, buildGoogleEventPayload(gaEvent, data))",
-], 'GA4 browser ecommerce token');
+  'this.trackFacebook(event, safeData, options.metaEventId)',
+  "if (event === 'PageView' || event === 'Purchase') return;",
+], 'GA4/Meta/PostHog browser funnel token');
+expect(
+  'PostHog client uses modern SPA defaults and identified_only profiles',
+  includes('lib/tracking/posthog-client.ts', "defaults: '2026-08-30'") &&
+    includes('lib/tracking/posthog-client.ts', "person_profiles: 'identified_only'")
+);
 
 requireTokens('lib/tracking/ecommerce.ts', [
   'buildMetaCommerceBrowserEvent',

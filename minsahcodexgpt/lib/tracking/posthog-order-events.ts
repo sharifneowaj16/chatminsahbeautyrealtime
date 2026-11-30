@@ -194,7 +194,9 @@ export async function captureOrderLifecycleToPostHog(params: {
       properties: {
         // Promote real buyers to Person Profile (saves quota on anonymous browsers)
         $process_person_profile: true,
-        ...(order.posthogSessionId ? { $session_id: order.posthogSessionId } : {}),
+        ...(params.event === 'order_created' && order.posthogSessionId
+          ? { $session_id: order.posthogSessionId }
+          : {}),
         ...(order.firstLandingPath ? { $pathname: order.firstLandingPath } : {}),
         order_id: order.id,
         order_number: order.orderNumber,

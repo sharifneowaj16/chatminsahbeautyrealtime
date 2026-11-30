@@ -1,7 +1,7 @@
 'use client';
 
 import Script from 'next/script';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   clearNonEssentialTrackingStorage,
@@ -71,9 +71,11 @@ export function TrackingConsentModeScript() {
 
 export function TrackingConsentBanner() {
   const pathname = usePathname();
+  const syncedRef = useRef(false);
 
   useEffect(() => {
-    if (pathname?.startsWith('/admin')) return;
+    if (pathname?.startsWith('/admin') || syncedRef.current) return;
+    syncedRef.current = true;
     const effective = getEffectiveStoredConsent();
     setClientTrackingConsent(effective === 'granted' ? 'granted' : 'denied');
     if (effective !== 'granted') {

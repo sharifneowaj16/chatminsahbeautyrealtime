@@ -70,8 +70,8 @@ export function getPostHogServer(): PostHog | null {
 
   const client = new PostHog(key, {
     host,
-    flushAt: 20,
-    flushInterval: 10_000,
+    flushAt: 1,
+    flushInterval: 2_000,
     enableExceptionAutocapture: process.env.NEXT_RUNTIME === 'nodejs',
   });
 

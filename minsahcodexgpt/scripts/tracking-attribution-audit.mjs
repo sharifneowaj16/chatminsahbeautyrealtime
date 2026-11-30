@@ -40,7 +40,12 @@ for (const token of [
 ]) {
   expect(`browser attribution capture includes ${token}`, attributionCapture.includes(token));
 }
-expect('browser attribution stores safe campaign source URL fallback', attributionCapture.includes('attribution.campaign_source_url ?? sanitizeUrl(window.location.href)'));
+expect(
+  'browser attribution stores safe campaign source URL fallback and resets stale campaign touch on new touch',
+  attributionCapture.includes('incoming.campaign_source_url ?? sanitizeUrl(window.location.href)') &&
+    attributionCapture.includes('if (isNewCampaignTouch || !merged.campaign_source_url)') &&
+    attributionCapture.includes('for (const key of CAMPAIGN_TOUCH_KEYS)')
+);
 expect('browser attribution does not overwrite on payment return path', attributionCapture.includes('isPaymentReturnPath(window.location.pathname)') && attributionCapture.includes('if (!paymentReturn)') && attributionCapture.includes('captureAttribution(searchParams)'));
 expect('browser attribution removes sensitive URL params', includesAll(attributionCapture, ["'email'", "'phone'", "'access_token'", "'signature'", "'secret'"]));
 expect('browser attribution still blocks payment gateway referrer overwrite', attributionCapture.includes('isPaymentGatewayReferralUrl(safeReferrer)'));
@@ -140,19 +145,66 @@ expect('Meta Purchase still protects Purchase event id contract', metaPurchase.i
 const ga4 = read('lib/tracking/ga4-measurement-protocol.ts');
 for (const token of [
   'buildGa4AttributionParams',
-  'utm_term: order.utmTerm',
-  'offer_version: order.offerVersion',
-  'ab_variant: order.abVariant',
-  'attribution_coupon_code: order.attributionCouponCode',
-  'free_delivery_threshold: freeDeliveryThreshold',
-  'landing_offer: order.landingOffer',
-  'campaign_source_url: order.campaignSourceUrl',
+  'capGa4Param(order.utmSource)',
+  'capGa4Param(order.utmMedium)',
+  'capGa4Param(order.utmCampaign)',
+  'capGa4Param(order.utmContent)',
+  'capGa4Param(order.utmTerm)',
+  'capGa4Param(order.campaignId)',
+  'capGa4Param(order.adsetId)',
+  'capGa4Param(order.adId)',
+  'capGa4Param(order.offerVersion)',
+  'capGa4Param(order.abVariant)',
   '...buildGa4AttributionParams(order)',
   'attribution_keys: Object.keys(buildGa4AttributionParams(order)).sort()',
 ]) {
   expect(`GA4 Measurement Protocol contains ${token}`, ga4.includes(token));
 }
+expect(
+  'GA4 attribution respects official 100-char value cap and stays within 25-param per-event limit',
+  ga4.includes('s.slice(0, 100)') &&
+    !ga4.includes('campaign_source_url: order.campaignSourceUrl') &&
+    ga4.includes('coupon: capGa4Param(order.couponCode)')
+);
+expect(
+  'GA4 Measurement Protocol enforces 24h session_id window, 72h timestamp_micros clamp, and engagement_time_msec',
+  (ga4.match(/<= 24 \* 60 \* 60 \* 1000/g) ?? []).length >= 2 &&
+    (ga4.match(/71 \* 60 \* 60 \* 1000/g) ?? []).length >= 2 &&
+    (ga4.match(/engagement_time_msec:\s*1/g) ?? []).length >= 2 &&
+    !ga4.includes('/admin/orders/${order.id}')
+);
 expect('GA4 purchase still uses server-side Measurement Protocol event', ga4.includes("name: 'purchase'") && ga4.includes('transaction_id: order.id'));
+
+const posthogOrderEvents = read('lib/tracking/posthog-order-events.ts');
+expect(
+  'PostHog order lifecycle attaches UTM/campaign attribution, $session_id, and person profile promotion',
+  includesAll(posthogOrderEvents, [
+    '$process_person_profile: true',
+    '$session_id: order.posthogSessionId',
+    'utm_source: utmSource',
+    'utm_medium: utmMedium',
+    'utm_campaign: utmCampaign',
+    'utm_content: utmContent',
+    'utm_term: utmTerm',
+    'campaign_id: order.campaignId',
+    'adset_id: order.adsetId',
+    'ad_id: order.adId',
+    'placement: order.placement',
+    'offer_version: order.offerVersion',
+    'ab_variant: order.abVariant',
+  ])
+);
+
+const posthogServer = read('lib/tracking/posthog-server.ts');
+expect(
+  'PostHog server reads official tracing_headers and uses posthog-node v6 captureExceptionImmediate signature',
+  includesAll(posthogServer, [
+    'x-posthog-distinct-id',
+    'x-posthog-session-id',
+    'client.captureExceptionImmediate(error, {',
+    'distinctId: resolvedDistinctId',
+  ])
+);
 
 const adminTrackingOrder = read('app/api/admin/tracking/order/[orderId]/route.ts');
 for (const token of [
