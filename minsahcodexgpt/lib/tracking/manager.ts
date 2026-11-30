@@ -109,6 +109,12 @@ function buildGa4ItemFromContent(
     data?.content_category,
     data?.contentCategory
   );
+  const itemBrand = firstNonEmptyString(
+    content.item_brand,
+    content.brand,
+    data?.item_brand,
+    data?.brand
+  );
   const itemVariant = firstNonEmptyString(
     content.item_variant,
     content.variant_name,
@@ -137,6 +143,7 @@ function buildGa4ItemFromContent(
   return {
     item_id: itemId.slice(0, 100),
     ...(itemName && { item_name: itemName.slice(0, 100) }),
+    ...(itemBrand && { item_brand: itemBrand.slice(0, 100) }),
     ...(itemCategory && { item_category: itemCategory.slice(0, 100) }),
     ...(itemVariant && { item_variant: itemVariant.slice(0, 100) }),
     ...(itemGroupId && { item_group_id: itemGroupId.slice(0, 100) }),
@@ -654,7 +661,7 @@ class TrackingManager {
 
     if (window.__mbGa4Enabled === false) return;
     if (typeof window.gtag !== 'function' || window.__mbGa4InitReady !== true) {
-      if (attempt < 60) {
+      if (attempt < 120) {
         window.setTimeout(() => this.trackGoogle(event, data, attempt + 1), 100);
       }
       return;
@@ -784,6 +791,8 @@ class TrackingManager {
     if (!phEvent) return;
 
     const value = toFiniteNumber(data?.value);
+    const shipping = toFiniteNumber(data?.shipping);
+    const discount = toFiniteNumber(data?.discount);
     const contentIds = getContentIds(data);
     const utmSource = firstNonEmptyString(data?.source, this.sessionData?.utmParams?.source);
     const utmMedium = firstNonEmptyString(data?.medium, this.sessionData?.utmParams?.medium);
@@ -792,6 +801,11 @@ class TrackingManager {
     const utmTerm = firstNonEmptyString(data?.term, this.sessionData?.utmParams?.term);
     capturePostHogEvent(phEvent, {
       ...(value !== undefined ? { value, currency: data?.currency || 'BDT' } : {}),
+      ...(shipping !== undefined && shipping >= 0 ? { shipping } : {}),
+      ...(discount !== undefined && discount > 0 ? { discount } : {}),
+      ...(data?.coupon ? { coupon: data.coupon } : {}),
+      ...(data?.checkout_flow ? { checkout_flow: data.checkout_flow } : {}),
+      ...(data?.brand ? { brand: data.brand } : {}),
       ...(contentIds.length > 0 ? { content_ids: contentIds, product_id: contentIds[0] } : {}),
       ...(data?.content_name ? { product_name: data.content_name } : {}),
       ...(data?.content_category ? { category: data.content_category } : {}),

@@ -1,0 +1,47 @@
+'use client';
+
+import React from 'react';
+import ExpressCheckoutEngine, {
+  type ExpressProductDeliveryOffer,
+  type ExpressVariantOption,
+} from './ExpressCheckoutEngine';
+
+export interface InlineExpressCheckoutProps {
+  productId: string;
+  productName: string;
+  productImage: string;
+  basePrice: number;
+  sku?: string | null;
+  baseWeightKg?: number | null;
+  baseStock?: number | null;
+  variants?: ExpressVariantOption[];
+  initialVariantId?: string | null;
+  deliveryOffer?: ExpressProductDeliveryOffer | null;
+}
+
+export default function InlineExpressCheckout(props: InlineExpressCheckoutProps) {
+  return (
+    <div
+      id="minsah-inline-express-checkout"
+      className="mt-4 rounded-3xl border border-[#1c3a13]/20 bg-[#fcfcf7] p-4 shadow-[0_8px_28px_rgba(6,36,2,0.06)] sm:p-5"
+    >
+      <ExpressCheckoutEngine
+        mode="inline"
+        checkoutFlow="inline_checkout"
+        productId={props.productId}
+        productName={props.productName}
+        productImage={props.productImage}
+        basePrice={props.basePrice}
+        sku={props.sku}
+        baseWeightKg={props.baseWeightKg}
+        baseStock={props.baseStock}
+        variants={props.variants}
+        variantsFullyLoaded
+        initialVariantId={props.initialVariantId}
+        initialQuantity={1}
+        deliveryOffer={props.deliveryOffer}
+        isActive
+      />
+    </div>
+  );
+}

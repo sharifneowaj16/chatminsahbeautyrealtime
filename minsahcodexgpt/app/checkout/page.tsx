@@ -473,6 +473,8 @@ function CheckoutContent() {
       ? Math.min(resolvedBaseDelivery || fallbackDeliveryEstimate, subsidizedFee)
       : resolvedBaseDelivery;
 
+  const checkoutItemsValue = Math.max(0, Number((subtotal - discount).toFixed(2)));
+  const trackedCheckoutValue = checkoutItemsValue > 0 ? checkoutItemsValue : subtotal;
   const finalTotal = Math.max(0, subtotal - discount) + effectiveDeliveryCharge;
   const deliveryOfferMessage = checkoutFreeDeliveryUnlocked
     ? subtotal >= freeDelivery.nationwideThreshold
@@ -582,11 +584,15 @@ function CheckoutContent() {
     if (
       initiateCheckoutTrackedRef.current ||
       items.length === 0 ||
-      subtotal <= 0
+      trackedCheckoutValue <= 0
     )
       return;
     initiateCheckoutTrackedRef.current = true;
-    trackInitiateCheckout(items, subtotal);
+    trackInitiateCheckout(items, trackedCheckoutValue, {
+      coupon: promoCode || undefined,
+      discount: discount > 0 ? discount : undefined,
+      checkoutFlow: "universal_checkout",
+    });
   };
 
   // Invalidate stale quote token & idempotency key whenever order inputs change
@@ -610,23 +616,32 @@ function CheckoutContent() {
 
   // Fire InitiateCheckout immediately when the user lands on /checkout with items
   useEffect(() => {
-    if (initiateCheckoutTrackedRef.current || items.length === 0 || subtotal <= 0)
+    if (initiateCheckoutTrackedRef.current || items.length === 0 || trackedCheckoutValue <= 0)
       return;
     initiateCheckoutTrackedRef.current = true;
-    trackInitiateCheckout(items, subtotal);
-  }, [items, subtotal]);
+    trackInitiateCheckout(items, trackedCheckoutValue, {
+      coupon: promoCode || undefined,
+      discount: discount > 0 ? discount : undefined,
+      checkoutFlow: "universal_checkout",
+    });
+  }, [discount, items, promoCode, trackedCheckoutValue]);
 
   const trackShippingInfoOnce = () => {
     if (
       shippingInfoTrackedRef.current ||
       !hasRequiredShippingFields ||
       items.length === 0 ||
-      finalTotal <= 0
+      trackedCheckoutValue <= 0
     ) {
       return;
     }
     shippingInfoTrackedRef.current = true;
-    trackAddShippingInfo(items, finalTotal, "Pathao Home Delivery");
+    trackAddShippingInfo(items, trackedCheckoutValue, "Pathao Home Delivery", {
+      shipping: effectiveDeliveryCharge,
+      coupon: promoCode || undefined,
+      discount: discount > 0 ? discount : undefined,
+      checkoutFlow: "universal_checkout",
+    });
   };
 
   useEffect(() => {
@@ -639,20 +654,28 @@ function CheckoutContent() {
       !hasRequiredShippingFields ||
       !shippingRateReady ||
       items.length === 0 ||
-      finalTotal <= 0
+      trackedCheckoutValue <= 0
     ) {
       return;
     }
 
     shippingInfoTrackedRef.current = true;
-    trackAddShippingInfo(items, finalTotal, "Pathao Home Delivery");
+    trackAddShippingInfo(items, trackedCheckoutValue, "Pathao Home Delivery", {
+      shipping: effectiveDeliveryCharge,
+      coupon: promoCode || undefined,
+      discount: discount > 0 ? discount : undefined,
+      checkoutFlow: "universal_checkout",
+    });
   }, [
     checkoutFreeDeliveryUnlocked,
     deliveryHardError,
     deliveryState,
-    finalTotal,
+    discount,
+    effectiveDeliveryCharge,
     hasRequiredShippingFields,
     items,
+    promoCode,
+    trackedCheckoutValue,
   ]);
 
   const trackPaymentInfoOnce = (paymentMethod = selectedPaymentMethod) => {
@@ -660,13 +683,18 @@ function CheckoutContent() {
       paymentInfoTrackedRef.current ||
       !paymentMethod ||
       items.length === 0 ||
-      finalTotal <= 0
+      trackedCheckoutValue <= 0
     ) {
       return;
     }
 
     paymentInfoTrackedRef.current = true;
-    trackAddPaymentInfo(items, finalTotal, paymentMethod.type);
+    trackAddPaymentInfo(items, trackedCheckoutValue, paymentMethod.type, {
+      shipping: effectiveDeliveryCharge,
+      coupon: promoCode || undefined,
+      discount: discount > 0 ? discount : undefined,
+      checkoutFlow: "universal_checkout",
+    });
   };
 
   useEffect(() => {
@@ -932,8 +960,6 @@ function CheckoutContent() {
     if (submittingOrderRef.current) return;
     markBeginCheckout();
     setSubmitAttempted(true);
-    trackShippingInfoOnce();
-    trackPaymentInfoOnce();
     setCheckoutError(null);
 
     if (checkoutBlockReason) {
@@ -971,6 +997,9 @@ function CheckoutContent() {
       setExpandedSection("address");
       return;
     }
+
+    trackShippingInfoOnce();
+    trackPaymentInfoOnce();
 
     // Persist verified checkout address back to DeliveryLocationContext
     if (shippingForm.city && shippingForm.pathao_city_id) {

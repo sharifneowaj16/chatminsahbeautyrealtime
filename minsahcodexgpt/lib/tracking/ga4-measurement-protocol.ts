@@ -89,7 +89,7 @@ function capGa4Param(value?: string | null) {
 
 function computeGa4PurchaseValue(orderTotal: number, shipping: number, tax: number) {
   const net = Number((orderTotal - shipping - tax).toFixed(2));
-  return net > 0 ? net : orderTotal;
+  return Math.max(0, net);
 }
 
 function buildGa4AttributionParams(order: Ga4AttributionOrder) {
@@ -577,21 +577,76 @@ function getGa4RefundEventDate(order: NonNullable<OrderForGa4Refund>) {
 
 function buildRefundItems(order: NonNullable<OrderForGa4Refund>) {
   const returnItems = order.returns.flatMap((returnRequest) => returnRequest.items);
-
-  if (returnItems.length > 0) {
-    return returnItems.map((item) => ({
-      item_id: item.productId ? getGa4ItemId({ productId: item.productId, variantId: null, sku: null, id: item.id }) : item.id,
-      item_name: capGa4Param(item.name) ?? "Product",
-      price: decimalToNumber(item.price),
-      quantity: item.quantity,
-    }));
-  }
-
   const catalogItems = order.items.map((item) => ({
     ...item,
     price: decimalToNumber(item.price),
   }));
   const catalogContents = buildGa4CatalogContents(catalogItems);
+
+  if (returnItems.length > 0) {
+    const usedOrderItemIndexes = new Set<number>();
+
+    const findMatchingOrderItemIndex = (returnItem: (typeof returnItems)[number]) => {
+      const normalizedReturnName = returnItem.name.trim().toLowerCase();
+      const returnUnitPrice = decimalToNumber(returnItem.price);
+
+      const matchBy = (predicate: (orderItem: (typeof order.items)[number]) => boolean) => {
+        const unusedIdx = order.items.findIndex(
+          (orderItem, idx) => !usedOrderItemIndexes.has(idx) && predicate(orderItem)
+        );
+        if (unusedIdx !== -1) return unusedIdx;
+        return order.items.findIndex(predicate);
+      };
+
+      if (returnItem.productId) {
+        const exactNameIdx = matchBy(
+          (o) => o.productId === returnItem.productId && o.name.trim().toLowerCase() === normalizedReturnName
+        );
+        if (exactNameIdx !== -1) return exactNameIdx;
+
+        const samePriceIdx = matchBy(
+          (o) =>
+            o.productId === returnItem.productId &&
+            Math.abs(decimalToNumber(o.price) - returnUnitPrice) < 0.01
+        );
+        if (samePriceIdx !== -1) return samePriceIdx;
+
+        const productOnlyIdx = matchBy((o) => o.productId === returnItem.productId);
+        if (productOnlyIdx !== -1) return productOnlyIdx;
+      }
+
+      return matchBy((o) => o.name.trim().toLowerCase() === normalizedReturnName);
+    };
+
+    return returnItems.map((item) => {
+      const matchedIndex = findMatchingOrderItemIndex(item);
+      if (matchedIndex !== -1) {
+        usedOrderItemIndexes.add(matchedIndex);
+        const matchedOrderItem = order.items[matchedIndex];
+        const catalogContent = catalogContents[matchedIndex];
+        return {
+          item_id: capGa4Param(getItemId(matchedOrderItem)) ?? matchedOrderItem.id.slice(0, 100),
+          item_name: capGa4Param(item.name) ?? capGa4Param(matchedOrderItem.name) ?? "Product",
+          price: decimalToNumber(item.price),
+          quantity: item.quantity,
+          ...(capGa4Param(catalogContent?.item_group_id) && { item_group_id: capGa4Param(catalogContent?.item_group_id) }),
+          ...(capGa4Param(catalogContent?.variant_id) && { variant_id: capGa4Param(catalogContent?.variant_id) }),
+          ...(capGa4Param(catalogContent?.item_variant) && { item_variant: capGa4Param(catalogContent?.item_variant) }),
+          ...(capGa4Param(catalogContent?.shade) && { shade: capGa4Param(catalogContent?.shade) }),
+          ...(capGa4Param(catalogContent?.size) && { size: capGa4Param(catalogContent?.size) }),
+        };
+      }
+
+      return {
+        item_id: item.productId
+          ? capGa4Param(getGa4ItemId({ productId: item.productId, variantId: null, sku: null, id: item.id })) ?? item.id.slice(0, 100)
+          : item.id.slice(0, 100),
+        item_name: capGa4Param(item.name) ?? "Product",
+        price: decimalToNumber(item.price),
+        quantity: item.quantity,
+      };
+    });
+  }
 
   return order.items.map((item, index) => {
     const catalogContent = catalogContents[index];

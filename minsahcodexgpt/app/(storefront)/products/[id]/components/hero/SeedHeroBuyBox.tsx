@@ -1,15 +1,30 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { Zap } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
 import { useProductOffer } from '@/components/offer/useProductOffer';
+import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
 import { useSelectedVariant } from '@/components/offer/useSelectedVariant';
 import DesktopPriceBlock from '../desktop/DesktopPriceBlock';
 import MobilePriceBlock from '../mobile/MobilePriceBlock';
 import { cleanProductName } from './cleanProductName';
 import { OfferSlot } from '@/components/offer/OfferSlot';
+import { useCheckoutFunnelMode } from '@/components/checkout/express/useCheckoutFunnelMode';
+import type { BuyNowVariantOption } from '@/components/cart/BuyNowModal';
+
+const BuyNowModal = dynamic(() => import('@/components/cart/BuyNowModal'), {
+  ssr: false,
+  loading: () => null,
+});
+
+const InlineExpressCheckout = dynamic(
+  () => import('@/components/checkout/express/InlineExpressCheckout'),
+  { ssr: false, loading: () => null },
+);
 
 export interface SeedHeroBuyBoxProps {
   productId: string;
@@ -43,7 +58,54 @@ export default function SeedHeroBuyBox({
   const { addItem } = useCart();
   const { openDrawer: openCartDrawer } = useCartDrawer();
   const { offer } = useProductOffer();
+  const { product: offerProduct } = useProductOfferContext();
   const { selectedVariant, variants } = useSelectedVariant();
+  const funnelMode = useCheckoutFunnelMode();
+  const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
+
+  const expressVariants = useMemo<BuyNowVariantOption[]>(
+    () =>
+      (variants || []).map((v: any) => ({
+        id: String(v.id),
+        name: String(v.name || ''),
+        price: Number(v.offer?.effectivePrice ?? v.price ?? offer.effectivePrice),
+        stock: Number(v.offer?.availableQuantity ?? v.stock ?? 0),
+        image: v.image || defaultImage,
+        attributes:
+          v.attributes && typeof v.attributes === 'object' && !Array.isArray(v.attributes)
+            ? (v.attributes as Record<string, string>)
+            : {},
+        weight: typeof v.weight === 'number' ? v.weight : null,
+        sku: typeof v.sku === 'string' ? v.sku : null,
+      })),
+    [defaultImage, offer.effectivePrice, variants],
+  );
+
+  const expressDeliveryOffer = useMemo(() => {
+    const activeOffer = offerProduct?.activeDeliveryOffer as
+      | {
+          type?: string | null;
+          amount?: number | null;
+          insideDhakaAmount?: number | null;
+          outsideDhakaAmount?: number | null;
+          badgeText?: string | null;
+        }
+      | null
+      | undefined;
+    if (!activeOffer) return null;
+    return {
+      type: activeOffer.type ?? null,
+      amount: activeOffer.amount != null ? Number(activeOffer.amount) : null,
+      insideDhakaAmount:
+        activeOffer.insideDhakaAmount != null ? Number(activeOffer.insideDhakaAmount) : null,
+      outsideDhakaAmount:
+        activeOffer.outsideDhakaAmount != null ? Number(activeOffer.outsideDhakaAmount) : null,
+      badgeText: activeOffer.badgeText ?? null,
+    };
+  }, [offerProduct?.activeDeliveryOffer]);
+
+  const canExpressOrder =
+    offer.canPurchase || expressVariants.some((variant) => variant.stock > 0);
 
   const handleAddToCart = (quantity: number = 1) => {
     if (!offer.canPurchase) return;
@@ -111,6 +173,59 @@ export default function SeedHeroBuyBox({
       <div className="lg:hidden mb-4">
         <MobilePriceBlock onAddToCart={handleAddToCart} />
       </div>
+
+      {/* 6. FUNNEL 2: BUY NOW BOTTOM-SHEET MODAL TRIGGER (PostHog flag / ?funnel=buy_now_modal) */}
+      {funnelMode === 'buy_now_modal' && canExpressOrder && (
+        <div className="mb-4">
+          <button
+            type="button"
+            onClick={() => setIsBuyNowOpen(true)}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#1c3a13] bg-[#EAF7D8] px-5 text-sm font-bold tracking-tight text-[#062402] shadow-sm transition-all hover:bg-[#1c3a13] hover:text-white active:scale-[0.99] lg:h-[52px] lg:text-[15px]"
+          >
+            <Zap size={17} className="shrink-0" aria-hidden="true" />
+            <span>এখনই অর্ডার করুন (ক্যাশ অন ডেলিভারি)</span>
+          </button>
+        </div>
+      )}
+
+      {/* 7. FUNNEL 3: INLINE EXPRESS CHECKOUT (PostHog flag / ?funnel=inline_checkout) */}
+      {funnelMode === 'inline_checkout' && canExpressOrder && (
+        <InlineExpressCheckout
+          productId={productId}
+          productName={cleanProductName(name)}
+          productImage={selectedVariant?.image || defaultImage}
+          basePrice={offer.effectivePrice}
+          sku={sku}
+          baseWeightKg={
+            typeof offerProduct?.weight === 'number' ? offerProduct.weight : null
+          }
+          baseStock={offer.availableQuantity}
+          variants={expressVariants}
+          initialVariantId={selectedVariant?.id ?? null}
+          deliveryOffer={expressDeliveryOffer}
+        />
+      )}
+
+      {isBuyNowOpen && (
+        <BuyNowModal
+          isOpen={isBuyNowOpen}
+          productId={productId}
+          productName={cleanProductName(name)}
+          productImage={selectedVariant?.image || defaultImage}
+          basePrice={offer.effectivePrice}
+          sku={sku}
+          baseWeightKg={
+            typeof offerProduct?.weight === 'number' ? offerProduct.weight : null
+          }
+          baseStock={offer.availableQuantity}
+          variants={expressVariants}
+          variantsFullyLoaded
+          initialVariantId={selectedVariant?.id ?? null}
+          initialQuantity={1}
+          deliveryOffer={expressDeliveryOffer}
+          onClose={() => setIsBuyNowOpen(false)}
+        />
+      )}
     </div>
   );
 }

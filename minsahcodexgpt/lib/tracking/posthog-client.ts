@@ -7,6 +7,30 @@ let initialized = false;
 let initializedKey = '';
 let lastIdentifiedUserId: string | null = null;
 let pendingIdentifyUserId: string | null = null;
+const MAX_PENDING_EVENTS = 50;
+const MAX_PENDING_EXCEPTIONS = 10;
+let pendingEvents: Array<{ eventName: string; properties?: Record<string, unknown> }> = [];
+let pendingExceptions: Array<{ error: unknown; additionalProperties?: Record<string, unknown> }> = [];
+const flagListeners = new Set<() => void>();
+
+export type CheckoutFunnelMode = 'add_to_cart' | 'buy_now_modal' | 'inline_checkout';
+
+export function normalizeCheckoutFunnelMode(value: unknown): CheckoutFunnelMode | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'add_to_cart' || normalized === 'buy_now_modal' || normalized === 'inline_checkout') {
+    return normalized;
+  }
+  return null;
+}
+
+function notifyFlagListeners() {
+  for (const listener of flagListeners) {
+    try {
+      listener();
+    } catch {}
+  }
+}
 
 export type PostHogClientInitConfig = {
   key: string;
@@ -64,10 +88,30 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
 
   initialized = true;
   initializedKey = key;
+  try {
+    posthog.onFeatureFlags(() => {
+      notifyFlagListeners();
+    });
+  } catch {}
+  notifyFlagListeners();
   if (pendingIdentifyUserId) {
     const queuedId = pendingIdentifyUserId;
     pendingIdentifyUserId = null;
     identifyPostHogUser(queuedId);
+  }
+  if (pendingEvents.length > 0) {
+    const queuedEvents = pendingEvents;
+    pendingEvents = [];
+    for (const item of queuedEvents) {
+      posthog.capture(item.eventName, item.properties);
+    }
+  }
+  if (pendingExceptions.length > 0) {
+    const queuedExceptions = pendingExceptions;
+    pendingExceptions = [];
+    for (const item of queuedExceptions) {
+      posthog.captureException(item.error, item.additionalProperties);
+    }
   }
   return true;
 }
@@ -96,16 +140,21 @@ export function syncPostHogRouteState(pathname: string) {
 }
 
 export function syncPostHogConsentState(allowed: boolean) {
-  if (!initialized || typeof window === 'undefined') return;
-  if (allowed && !isAdminPath()) {
-    if (posthog.has_opted_out_capturing()) {
-      posthog.opt_in_capturing();
-    }
-  } else {
+  if (typeof window === 'undefined') return;
+  if (!allowed || isAdminPath()) {
     lastIdentifiedUserId = null;
+    pendingIdentifyUserId = null;
+    pendingEvents = [];
+    pendingExceptions = [];
+    if (!initialized) return;
     posthog.stopSessionRecording();
     posthog.opt_out_capturing();
     posthog.reset();
+    return;
+  }
+  if (!initialized) return;
+  if (posthog.has_opted_out_capturing()) {
+    posthog.opt_in_capturing();
   }
 }
 
@@ -125,6 +174,8 @@ export function identifyPostHogUser(userId?: string | null) {
 export function resetPostHogUser() {
   lastIdentifiedUserId = null;
   pendingIdentifyUserId = null;
+  pendingEvents = [];
+  pendingExceptions = [];
   if (!initialized || typeof window === 'undefined') return;
   posthog.reset();
 }
@@ -133,8 +184,14 @@ export function capturePostHogEvent(
   eventName: string,
   properties?: Record<string, unknown>
 ) {
-  if (!initialized || typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return;
   if (!canRunClientTracking() || isAdminPath()) return;
+  if (!initialized) {
+    if (pendingEvents.length < MAX_PENDING_EVENTS) {
+      pendingEvents.push({ eventName, properties });
+    }
+    return;
+  }
   posthog.capture(eventName, properties);
 }
 
@@ -142,9 +199,37 @@ export function capturePostHogException(
   error: unknown,
   additionalProperties?: Record<string, unknown>
 ) {
-  if (!initialized || typeof window === 'undefined') return;
+  if (typeof window === 'undefined') return;
   if (!canRunClientTracking() || isAdminPath()) return;
+  if (!initialized) {
+    if (pendingExceptions.length < MAX_PENDING_EXCEPTIONS) {
+      pendingExceptions.push({ error, additionalProperties });
+    }
+    return;
+  }
   posthog.captureException(error, additionalProperties);
+}
+
+export function getPostHogFeatureFlag(key: string): string | boolean | undefined {
+  if (!initialized || typeof window === 'undefined') return undefined;
+  if (!canRunClientTracking() || isAdminPath()) return undefined;
+  try {
+    return posthog.getFeatureFlag(key);
+  } catch {
+    return undefined;
+  }
+}
+
+export function onPostHogFeatureFlags(callback: () => void): () => void {
+  flagListeners.add(callback);
+  if (initialized && typeof window !== 'undefined') {
+    try {
+      callback();
+    } catch {}
+  }
+  return () => {
+    flagListeners.delete(callback);
+  };
 }
 
 export function getPostHogBrowserIdentity(): {

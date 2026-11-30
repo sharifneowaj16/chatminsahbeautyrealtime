@@ -12,6 +12,10 @@ import {
   sendTelegramHtmlMessage,
   type DetailedOrderNotification,
 } from '@/lib/telegram-notify';
+import {
+  enrichExpressOrderPathaoAddress,
+  type ExpressOrderPathaoEnrichment,
+} from '@/lib/pathao-address-matcher';
 
 export type OrderTelegramJobData =
   | {
@@ -84,29 +88,72 @@ async function runLockedOrderNotification(
     return { ok: true, skipped: true, reason: 'ALREADY_NOTIFIED' };
   }
 
-  // Run Steadfast + Pathao + Minsah history check within strict 4.5s budget
-  let courierDetails: CustomerFraudRiskDetails | null = null;
-  if (customerPhone && customerPhone !== 'N/A') {
-    try {
-      const result = await evaluateCustomerFraudRisk(customerPhone, {
-        excludeOrderId: orderId,
-        timeoutMs: COURIER_VERIFY_TIMEOUT_MS,
-      });
-      courierDetails = result.details;
-      await persistCourierSnapshot(
-        orderId,
-        result.fraudRiskScore,
-        result.fraudRiskLevel,
-        result.details
-      );
-    } catch (err) {
-      console.error('[OrderTelegramProcessor] Courier verification failed (continuing to Telegram):', err);
-    }
-  }
+  // Run courier fraud check + Express Pathao Redis/Gemini auto-matcher concurrently within 4.5s budget
+  const [courierDetails, pathaoMatch] = await Promise.all([
+    (async (): Promise<CustomerFraudRiskDetails | null> => {
+      if (!customerPhone || customerPhone === 'N/A') return null;
+      try {
+        const result = await evaluateCustomerFraudRisk(customerPhone, {
+          excludeOrderId: orderId,
+          timeoutMs: COURIER_VERIFY_TIMEOUT_MS,
+        });
+        await persistCourierSnapshot(
+          orderId,
+          result.fraudRiskScore,
+          result.fraudRiskLevel,
+          result.details
+        );
+        return result.details;
+      } catch (err) {
+        console.error('[OrderTelegramProcessor] Courier verification failed (continuing to Telegram):', err);
+        return null;
+      }
+    })(),
+    (async (): Promise<ExpressOrderPathaoEnrichment | null> => {
+      if (data.type !== 'standard_order') return null;
+      try {
+        return await enrichExpressOrderPathaoAddress(orderId, {
+          allowAiFallback: true,
+          timeoutMs: 4_000,
+        });
+      } catch (err) {
+        console.error('[OrderTelegramProcessor] Express Pathao matcher failed (continuing to Telegram):', err);
+        return null;
+      }
+    })(),
+  ]);
 
   if (data.type === 'standard_order') {
+    let enrichedOrder = data.order;
+    if (pathaoMatch && !pathaoMatch.skipped) {
+      const nextCity =
+        pathaoMatch.matched && pathaoMatch.cityName
+          ? pathaoMatch.cityName
+          : data.order.address.city;
+      const zoneParts = [
+        pathaoMatch.matched
+          ? [pathaoMatch.zoneName, pathaoMatch.areaName].filter(Boolean).join(', ')
+          : data.order.address.zone,
+        pathaoMatch.matched
+          ? `[Pathao Auto: ${pathaoMatch.source === 'gemini_fallback' ? 'AI' : 'Redis'}]`
+          : '[Pathao Zone: Manual Check]',
+        pathaoMatch.zoneMismatch && pathaoMatch.mismatchNote
+          ? `⚠️ ${pathaoMatch.mismatchNote}`
+          : null,
+      ].filter(Boolean);
+
+      enrichedOrder = {
+        ...data.order,
+        address: {
+          ...data.order.address,
+          city: nextCity,
+          zone: zoneParts.join(' | '),
+        },
+      };
+    }
+
     const notifyResult = await notifyNewOrder({
-      ...data.order,
+      ...enrichedOrder,
       courierVerification: courierDetails,
     });
 

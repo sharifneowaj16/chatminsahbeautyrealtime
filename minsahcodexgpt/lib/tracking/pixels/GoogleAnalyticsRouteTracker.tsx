@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
 import {
   isPaymentGatewayReferralUrl,
   isPaymentReturnPath,
@@ -55,12 +56,13 @@ function shouldIgnoreGatewayReferrer(pathname: string) {
 
 function sendGa4PageView(pathname: string, attempt = 0) {
   if (typeof window === 'undefined') return;
+  if (!pathname || pathname.startsWith('/admin') || window.location.pathname.startsWith('/admin') || !canRunClientTracking()) return;
 
   const gaWin = window as Window & { __mbGa4InitReady?: boolean; __mbGa4Enabled?: boolean };
   if (gaWin.__mbGa4Enabled === false) return;
 
   if (typeof window.gtag !== 'function' || gaWin.__mbGa4InitReady !== true) {
-    if (attempt < 60) {
+    if (attempt < 120) {
       window.setTimeout(() => sendGa4PageView(pathname, attempt + 1), 100);
     }
     return;
@@ -88,12 +90,14 @@ export default function GoogleAnalyticsRouteTracker() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    const currentPath = pathname || window.location.pathname;
+    if (!currentPath || currentPath.startsWith('/admin') || !canRunClientTracking()) return;
 
-    const key = `${pathname}?${searchParams.toString()}`;
+    const key = `${currentPath}?${searchParams.toString()}`;
     if (lastPageKey.current === key) return;
     lastPageKey.current = key;
 
-    sendGa4PageView(pathname || window.location.pathname);
+    sendGa4PageView(currentPath);
   }, [pathname, searchParams]);
 
   return null;

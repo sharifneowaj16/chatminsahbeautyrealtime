@@ -265,6 +265,9 @@ export async function POST(request: NextRequest) {
       deliveryOfferProductId?: string | null;
       deliveryOfferBadgeText?: string | null;
       shippingMethod?: string;
+      expressAddressMode?: boolean;
+      preserveCart?: boolean;
+      checkoutFlow?: string;
     };
     const {
       shippingCost = 0,
@@ -276,7 +279,20 @@ export async function POST(request: NextRequest) {
       deliveryOfferProductId: clientDeliveryOfferProductId,
       deliveryOfferBadgeText: clientDeliveryOfferBadgeText,
       shippingMethod,
+      expressAddressMode = false,
+      preserveCart = false,
+      checkoutFlow: rawCheckoutFlow,
     } = clientFields;
+
+    const sanitizedCheckoutFlow =
+      typeof rawCheckoutFlow === "string" && /^[a-z0-9_-]{1,40}$/i.test(rawCheckoutFlow.trim())
+        ? rawCheckoutFlow.trim().toLowerCase()
+        : undefined;
+    const isExpressAddressOrder = Boolean(
+      expressAddressMode &&
+      addressData?.streetAddress?.trim() &&
+      !addressData.pathao_zone_id,
+    );
 
     const checkoutPayloadHash = hashCheckoutIdempotencyPayload({
       items: items
@@ -316,6 +332,8 @@ export async function POST(request: NextRequest) {
       deliveryOfferProductId: clientDeliveryOfferProductId ?? null,
       deliveryOfferBadgeText: clientDeliveryOfferBadgeText ?? null,
       shippingMethod: shippingMethod ?? null,
+      expressAddressMode: isExpressAddressOrder,
+      checkoutFlow: sanitizedCheckoutFlow ?? null,
     });
 
     idempotencyReplayContext = {
@@ -683,7 +701,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (addressData) {
+    if (addressData && !isExpressAddressOrder) {
       await verifyPathaoHomeDeliveryArea({
         pathaoZoneId: addressData.pathao_zone_id,
         pathaoAreaId: addressData.pathao_area_id,
@@ -1035,10 +1053,21 @@ export async function POST(request: NextRequest) {
           checkoutIdempotencyKey,
           checkoutPayloadHash,
           customerNote:
-            [customerNote, deliveryAccounting.pricingNote]
+            [
+              customerNote,
+              isExpressAddressOrder ? "Express checkout (Pathao zone pending admin mapping)" : null,
+              deliveryAccounting.pricingNote,
+            ]
               .filter(Boolean)
               .join(" | ") || null,
           ...orderAttribution,
+          ...(sanitizedCheckoutFlow
+            ? {
+                abVariant: orderAttribution.abVariant
+                  ? `${orderAttribution.abVariant}|${sanitizedCheckoutFlow}`.slice(0, 100)
+                  : sanitizedCheckoutFlow,
+              }
+            : {}),
           ...orderTrackingExclusion,
           items: {
             create: orderItems.map((i) => ({
@@ -1110,8 +1139,8 @@ export async function POST(request: NextRequest) {
         reason: orderTrackingExclusion.trackingFilteredReason ?? undefined,
       });
 
-      // 6g. Clear user cart (authenticated accounts only)
-      if (isAuthenticatedCheckout) {
+      // 6g. Clear user cart (authenticated accounts only, skipped for express buy-now/inline orders)
+      if (isAuthenticatedCheckout && !preserveCart) {
         await tx.cartItem.deleteMany({ where: { userId } });
       }
 
@@ -1121,7 +1150,7 @@ export async function POST(request: NextRequest) {
     void captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: "order_created",
-      source: "storefront_checkout",
+      source: sanitizedCheckoutFlow || "storefront_checkout",
     });
 
     // Trigger event-driven Meta Catalog sync for ordered product IDs (debounced 60s, cache invalidated immediately)

@@ -1,0 +1,1253 @@
+'use client';
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  AlertCircle,
+  Check,
+  Lock,
+  Minus,
+  Plus,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+} from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useCart } from '@/contexts/CartContext';
+import { useOfferEngine } from '@/contexts/OfferEngineContext';
+import { normalizeBangladeshPhoneNumber, toAsciiDigits } from '@/lib/phone';
+import { formatPrice } from '@/utils/currency';
+import {
+  trackAddPaymentInfo,
+  trackAddShippingInfo,
+  trackInitiateCheckout,
+} from '@/lib/tracking/ecommerce';
+import { capturePostHogException } from '@/lib/tracking/posthog-client';
+import { getCachedProductDetail } from '@/components/cart/productDetailCache';
+import CatalogProductImage from '@/components/catalog/CatalogProductImage';
+import {
+  PriceRevisionConsentModal,
+  type PriceChangeItem,
+  type PriceRevisionQuote,
+} from '@/components/checkout/PriceRevisionConsentModal';
+
+export interface ExpressVariantOption {
+  id: string;
+  name: string;
+  price: number;
+  stock: number;
+  image?: string | null;
+  attributes: Record<string, string>;
+  weight?: number | null;
+  sku?: string | null;
+}
+
+export interface ExpressProductDeliveryOffer {
+  type?: string | null;
+  amount?: number | null;
+  insideDhakaAmount?: number | null;
+  outsideDhakaAmount?: number | null;
+  badgeText?: string | null;
+}
+
+export interface ExpressCheckoutEngineProps {
+  mode: 'modal' | 'inline';
+  checkoutFlow: 'buy_now_modal' | 'inline_checkout';
+  productId: string;
+  productName: string;
+  productImage: string;
+  basePrice: number;
+  sku?: string | null;
+  baseWeightKg?: number | null;
+  baseStock?: number | null;
+  variants?: ExpressVariantOption[];
+  variantCount?: number;
+  variantsFullyLoaded?: boolean;
+  initialVariantId?: string | null;
+  initialQuantity?: number;
+  deliveryOffer?: ExpressProductDeliveryOffer | null;
+  isActive?: boolean;
+  onOrderSuccess?: (payload: { orderNumber: string; redirectURL: string }) => void;
+}
+
+type ExpressLang = 'bn' | 'en';
+type ExpressZone = 'inside_dhaka' | 'outside_dhaka';
+type ExpressPaymentMethod = 'cod' | 'bkash' | 'nagad';
+
+const COPY = {
+  bn: {
+    badge: 'এক্সপ্রেস অর্ডার • ২০ সেকেন্ডে কনফার্ম',
+    inlineTitle: 'সরাসরি অর্ডার করুন',
+    inlineSubtitle: 'লগইন বা OTP ছাড়াই দ্রুত ক্যাশ অন ডেলিভারি অর্ডার',
+    variantHeading: 'শেড / ভ্যারিয়েন্ট ও পরিমাণ সিলেক্ট করুন',
+    variantSub: 'একই প্রোডাক্টের একাধিক ভ্যারিয়েন্ট একসাথে নিতে পারবেন',
+    selectedSummary: 'সিলেক্টেড',
+    inStock: 'স্টকে আছে',
+    outOfStock: 'স্টক শেষ',
+    freeDeliveryUnlocked: 'অভিনন্দন! ফ্রি ডেলিভারি আনলক হয়েছে',
+    freeDeliveryRemaining: (amount: string) =>
+      `আরও ${amount} যোগ করলেই ফ্রি ডেলিভারি পাবেন`,
+    nameLabel: 'আপনার সম্পূর্ণ নাম',
+    namePlaceholder: 'যেমন: তাসনিম আক্তার',
+    phoneLabel: 'মোবাইল নম্বর (বাংলা বা ইংরেজি সংখ্যায়)',
+    phonePlaceholder: '017XXXXXXXX',
+    phoneError: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)',
+    areaLabel: 'ডেলিভারি এরিয়া সিলেক্ট করুন',
+    insideDhaka: 'ঢাকার ভেতরে',
+    insideDhakaEta: '১–২ দিন',
+    outsideDhaka: 'ঢাকার বাইরে',
+    outsideDhakaEta: '২–৪ দিন',
+    addressLabel: 'সম্পূর্ণ ঠিকানা',
+    addressPlaceholder: 'বাসা নং, রোড, এলাকা, থানা ও জেলা লিখুন',
+    addressError: 'অনুগ্রহ করে সম্পূর্ণ ডেলিভারি ঠিকানা লিখুন।',
+    nameError: 'অনুগ্রহ করে আপনার নাম লিখুন।',
+    selectItemError: 'অন্তত ১টি প্রোডাক্ট বা ভ্যারিয়েন্ট সিলেক্ট করুন।',
+    paymentLabel: 'পেমেন্ট মাধ্যম',
+    codTitle: 'ক্যাশ অন ডেলিভারি',
+    codSub: 'পণ্য হাতে পেয়ে টাকা দিন — অগ্রিম লাগবে না',
+    bkashTitle: 'bKash পেমেন্ট',
+    nagadTitle: 'Nagad পেমেন্ট',
+    subtotal: 'পণ্যের মূল্য',
+    deliveryFee: 'ডেলিভারি চার্জ',
+    free: 'ফ্রি',
+    totalPayable: 'সর্বমোট পরিশোধযোগ্য',
+    confirmCod: (total: string) => `অর্ডার কনফার্ম করুন • ${total}`,
+    confirmOnline: (method: string, total: string) =>
+      `${method} দিয়ে পে করুন • ${total}`,
+    submitting: 'অর্ডার প্রসেস হচ্ছে...',
+    trustLine: '১০০% অথেনটিক পণ্য • পণ্য দেখে টাকা পরিশোধ',
+    loadingOptions: 'ভ্যারিয়েন্ট লোড হচ্ছে...',
+    subsidizedBadge: (fee: string) => `ছাড়ে ঢাকার বাইরে ডেলিভারি (${fee})`,
+  },
+  en: {
+    badge: 'Express Order • 20-Second Checkout',
+    inlineTitle: 'Quick Express Order',
+    inlineSubtitle: 'Instant guest checkout — no login or OTP required',
+    variantHeading: 'Select Shade / Variant & Quantity',
+    variantSub: 'Pick multiple variants of this product in one order',
+    selectedSummary: 'Selected',
+    inStock: 'In stock',
+    outOfStock: 'Out of stock',
+    freeDeliveryUnlocked: 'Free Delivery unlocked on this order!',
+    freeDeliveryRemaining: (amount: string) =>
+      `Add ${amount} more to unlock Free Delivery`,
+    nameLabel: 'Full Name',
+    namePlaceholder: 'Enter your full name',
+    phoneLabel: 'Mobile Number (BD)',
+    phonePlaceholder: '017XXXXXXXX',
+    phoneError: 'Enter a valid 11-digit BD mobile number (e.g. 017XXXXXXXX)',
+    areaLabel: 'Delivery Zone',
+    insideDhaka: 'Inside Dhaka',
+    insideDhakaEta: '1–2 days',
+    outsideDhaka: 'Outside Dhaka',
+    outsideDhakaEta: '2–4 days',
+    addressLabel: 'Full Delivery Address',
+    addressPlaceholder: 'House, road, area, thana & district',
+    addressError: 'Please enter your full delivery address.',
+    nameError: 'Please enter your full name.',
+    selectItemError: 'Please select at least 1 product or variant.',
+    paymentLabel: 'Payment Method',
+    codTitle: 'Cash on Delivery (COD)',
+    codSub: 'Pay when you receive your parcel — no advance needed',
+    bkashTitle: 'bKash Payment',
+    nagadTitle: 'Nagad Payment',
+    subtotal: 'Items Subtotal',
+    deliveryFee: 'Delivery Charge',
+    free: 'FREE',
+    totalPayable: 'Total Payable',
+    confirmCod: (total: string) => `Confirm Order • ${total}`,
+    confirmOnline: (method: string, total: string) =>
+      `Pay with ${method} • ${total}`,
+    submitting: 'Placing order...',
+    trustLine: '100% Authentic Beauty • Cash on Delivery Available',
+    loadingOptions: 'Loading product options...',
+    subsidizedBadge: (fee: string) => `Subsidized Outside Dhaka delivery (${fee})`,
+  },
+} as const;
+
+function sanitizeBdPhoneInput(value: string) {
+  const ascii = toAsciiDigits(value);
+  let digits = ascii.replace(/\D/g, '');
+  if (digits.startsWith('00880')) digits = digits.slice(2);
+  if (digits.startsWith('88001') && digits.length >= 14) return digits.slice(3, 14);
+  if (digits.startsWith('8801') && digits.length >= 13) return '0' + digits.slice(3, 13);
+  if (digits.startsWith('8801') && digits.length > 4) return '0' + digits.slice(3, 13);
+  if (/^1[3-9]\d{8}$/.test(digits)) return '0' + digits;
+  if (digits.startsWith('01')) return digits.slice(0, 11);
+  return digits.slice(0, 11);
+}
+
+function createIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `express-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+function getAttributeValue(attributes: Record<string, string> | null | undefined, keys: string[]) {
+  if (!attributes) return null;
+  for (const key of keys) {
+    const exact = attributes[key];
+    if (exact) return exact;
+  }
+  const lowered = new Set(keys.map((k) => k.toLowerCase()));
+  for (const [k, v] of Object.entries(attributes)) {
+    if (lowered.has(k.toLowerCase()) && v) return v;
+  }
+  return null;
+}
+
+function toVariantLabel(variant: ExpressVariantOption) {
+  const size = getAttributeValue(variant.attributes, ['size', 'Size', 'volume', 'Volume']);
+  const color = getAttributeValue(variant.attributes, ['color', 'Color', 'shade', 'Shade']);
+  return [size, color].filter(Boolean).join(' / ') || variant.name;
+}
+
+function clampQty(nextQty: number, stock?: number | null) {
+  const maxStock =
+    typeof stock === 'number' && Number.isFinite(stock) ? Math.max(0, stock) : 99;
+  return Math.max(0, Math.min(maxStock, nextQty));
+}
+
+function readInitialLang(): ExpressLang {
+  if (typeof window === 'undefined') return 'bn';
+  try {
+    const q = new URLSearchParams(window.location.search).get('lang')?.toLowerCase();
+    if (q === 'en' || q === 'bn') return q;
+  } catch {}
+  return 'bn';
+}
+
+export default function ExpressCheckoutEngine({
+  mode,
+  checkoutFlow,
+  productId,
+  productName,
+  productImage,
+  basePrice,
+  sku,
+  baseWeightKg = null,
+  baseStock = null,
+  variants,
+  variantCount,
+  variantsFullyLoaded = true,
+  initialVariantId,
+  initialQuantity = 1,
+  deliveryOffer = null,
+  isActive = true,
+  onOrderSuccess,
+}: ExpressCheckoutEngineProps) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { paymentMethods } = useCart();
+  const { freeDelivery } = useOfferEngine();
+
+  const [lang, setLang] = useState<ExpressLang>('bn');
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+
+  const [resolvedProductName, setResolvedProductName] = useState(productName);
+  const [resolvedProductImage, setResolvedProductImage] = useState(productImage);
+  const [resolvedBasePrice, setResolvedBasePrice] = useState(basePrice);
+  const [resolvedBaseWeightKg, setResolvedBaseWeightKg] = useState(baseWeightKg);
+  const [resolvedBaseStock, setResolvedBaseStock] = useState<number | null>(baseStock);
+  const [resolvedBaseSku, setResolvedBaseSku] = useState<string | null>(sku ?? null);
+  const [resolvedVariants, setResolvedVariants] = useState<ExpressVariantOption[]>(variants ?? []);
+  const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({});
+
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [zone, setZone] = useState<ExpressZone>('inside_dhaka');
+  const [streetAddress, setStreetAddress] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState<ExpressPaymentMethod>('cod');
+
+  const [priceRevisionQuote, setPriceRevisionQuote] = useState<PriceRevisionQuote | null>(null);
+  const [priceQuoteToken, setPriceQuoteToken] = useState<string | null>(null);
+  const [priceChanges, setPriceChanges] = useState<PriceChangeItem[]>([]);
+  const [showPriceRevisionModal, setShowPriceRevisionModal] = useState(false);
+
+  const userEditedQtyRef = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const initiateTrackedRef = useRef(false);
+  const shippingTrackedRef = useRef(false);
+  const paymentTrackedRef = useRef(false);
+
+  const t = COPY[lang];
+
+  useEffect(() => {
+    setLang(readInitialLang());
+  }, []);
+
+  const enabledOnlineMethods = useMemo(() => {
+    const types = new Set(paymentMethods.map((m) => m.type));
+    const list: ExpressPaymentMethod[] = ['cod'];
+    if (types.has('bkash')) list.push('bkash');
+    if (types.has('nagad')) list.push('nagad');
+    return list;
+  }, [paymentMethods]);
+
+  // Pre-fill logged-in user details without overwriting typed input
+  useEffect(() => {
+    if (!user) return;
+    setFullName((curr) => curr || [user.firstName, user.lastName].filter(Boolean).join(' '));
+    setPhone((curr) => curr || sanitizeBdPhoneInput(user.phone ?? ''));
+  }, [user]);
+
+  // Initialize / hydrate product & full variant list
+  useEffect(() => {
+    if (!isActive) return;
+    let active = true;
+
+    setError(null);
+    setSubmitAttempted(false);
+    setResolvedProductName(productName);
+    setResolvedProductImage(productImage);
+    setResolvedBasePrice(basePrice);
+    setResolvedBaseWeightKg(baseWeightKg);
+    setResolvedBaseStock(baseStock);
+    setResolvedBaseSku(sku ?? null);
+    userEditedQtyRef.current = false;
+    initiateTrackedRef.current = false;
+    shippingTrackedRef.current = false;
+    paymentTrackedRef.current = false;
+
+    const prefetchedCount = variants?.length ?? 0;
+    const needsFullVariants =
+      variantsFullyLoaded === false ||
+      (typeof variantCount === 'number' && variantCount > prefetchedCount);
+
+    const pickDefaultQuantities = (list: ExpressVariantOption[], stockFallback: number | null) => {
+      if (list.length > 0) {
+        const preferred =
+          (initialVariantId && list.find((v) => v.id === initialVariantId && v.stock > 0)) ||
+          list.find((v) => v.stock > 0) ||
+          list[0];
+        if (!preferred || preferred.stock <= 0) return {};
+        return { [preferred.id]: clampQty(Math.max(1, initialQuantity), preferred.stock) };
+      }
+      return { simple: clampQty(Math.max(1, initialQuantity), stockFallback) };
+    };
+
+    if (!needsFullVariants) {
+      const list = variants ?? [];
+      setResolvedVariants(list);
+      setSelectedQuantities(pickDefaultQuantities(list, baseStock));
+      setLoading(false);
+      return;
+    }
+
+    setResolvedVariants([]);
+    setSelectedQuantities({});
+    setLoading(true);
+
+    const load = async () => {
+      try {
+        const detail = await getCachedProductDetail(productId);
+        if (!active) return;
+        setResolvedProductName(detail.name || productName);
+        setResolvedProductImage(detail.image || productImage);
+        setResolvedBasePrice(detail.price || basePrice);
+        setResolvedBaseWeightKg(detail.weight ?? baseWeightKg ?? null);
+        const resolvedStock = Number.isFinite(Number(detail.stock))
+          ? Math.max(0, Number(detail.stock))
+          : baseStock;
+        setResolvedBaseStock(resolvedStock);
+        setResolvedBaseSku(detail.sku ?? sku ?? null);
+
+        const fetched: ExpressVariantOption[] = detail.variants.map((v) => ({
+          id: v.id,
+          name: v.name,
+          price: v.price,
+          stock: v.stock,
+          image: v.image ?? null,
+          weight: v.weight ?? detail.weight ?? null,
+          attributes: v.attributes,
+          sku: v.sku ?? null,
+        }));
+        setResolvedVariants(fetched);
+        setSelectedQuantities(pickDefaultQuantities(fetched, resolvedStock));
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : 'Failed to load product details');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [
+    basePrice,
+    baseStock,
+    baseWeightKg,
+    initialQuantity,
+    isActive,
+    productId,
+    productImage,
+    productName,
+    sku,
+    variantCount,
+    variants,
+    variantsFullyLoaded,
+  ]);
+
+  // Sync product-page variant click into Inline mode if user hasn't manually adjusted multi-variant quantities
+  useEffect(() => {
+    if (mode !== 'inline' || !initialVariantId || userEditedQtyRef.current) return;
+    const match = resolvedVariants.find((v) => v.id === initialVariantId && v.stock > 0);
+    if (!match) return;
+    setSelectedQuantities({ [match.id]: clampQty(Math.max(1, initialQuantity), match.stock) });
+  }, [initialQuantity, initialVariantId, mode, resolvedVariants]);
+
+  const hasVariants = resolvedVariants.length > 0;
+  const simpleStock =
+    typeof resolvedBaseStock === 'number' && Number.isFinite(resolvedBaseStock)
+      ? Math.max(0, resolvedBaseStock)
+      : 99;
+
+  const selectedItems = useMemo(() => {
+    if (hasVariants) {
+      return resolvedVariants
+        .filter((v) => (selectedQuantities[v.id] ?? 0) > 0)
+        .map((v) => {
+          const quantity = selectedQuantities[v.id] ?? 0;
+          const unitWeightKg = v.weight ?? resolvedBaseWeightKg ?? 0.1;
+          return {
+            key: v.id,
+            productId,
+            variantId: v.id,
+            label: toVariantLabel(v),
+            quantity,
+            unitPrice: v.price,
+            subtotal: Number((v.price * quantity).toFixed(2)),
+            totalWeightKg: Number((unitWeightKg * quantity).toFixed(3)),
+            image: v.image || resolvedProductImage,
+            sku: v.sku ?? null,
+            size: getAttributeValue(v.attributes, ['size', 'Size', 'volume', 'Volume']),
+            color: getAttributeValue(v.attributes, ['color', 'Color', 'shade', 'Shade']),
+          };
+        });
+    }
+
+    const quantity = selectedQuantities.simple ?? 0;
+    if (quantity <= 0) return [];
+    const unitWeightKg = resolvedBaseWeightKg ?? 0.1;
+    return [
+      {
+        key: 'simple',
+        productId,
+        variantId: null,
+        label: resolvedProductName,
+        quantity,
+        unitPrice: resolvedBasePrice,
+        subtotal: Number((resolvedBasePrice * quantity).toFixed(2)),
+        totalWeightKg: Number((unitWeightKg * quantity).toFixed(3)),
+        image: resolvedProductImage,
+        sku: resolvedBaseSku,
+        size: null,
+        color: null,
+      },
+    ];
+  }, [
+    hasVariants,
+    productId,
+    resolvedBasePrice,
+    resolvedBaseSku,
+    resolvedBaseWeightKg,
+    resolvedProductImage,
+    resolvedProductName,
+    resolvedVariants,
+    selectedQuantities,
+  ]);
+
+  const totalUnits = useMemo(
+    () => selectedItems.reduce((sum, item) => sum + item.quantity, 0),
+    [selectedItems]
+  );
+
+  const subtotal = useMemo(
+    () => Number(selectedItems.reduce((sum, item) => sum + item.subtotal, 0).toFixed(2)),
+    [selectedItems]
+  );
+
+  // Delivery pricing mirrored from Universal Offer Engine & DB product delivery offer
+  const isInsideDhaka = zone === 'inside_dhaka';
+  const baseDhakaFee =
+    deliveryOffer?.type === 'FIXED' && typeof deliveryOffer.insideDhakaAmount === 'number'
+      ? deliveryOffer.insideDhakaAmount
+      : deliveryOffer?.type === 'FIXED' && typeof deliveryOffer.amount === 'number'
+        ? deliveryOffer.amount
+        : (freeDelivery.fallbackDhakaFee ?? 80);
+  const baseOutsideFee =
+    deliveryOffer?.type === 'FIXED' && typeof deliveryOffer.outsideDhakaAmount === 'number'
+      ? deliveryOffer.outsideDhakaAmount
+      : deliveryOffer?.type === 'FIXED' && typeof deliveryOffer.amount === 'number'
+        ? deliveryOffer.amount
+        : (freeDelivery.fallbackOutsideDhakaFee ?? 130);
+
+  const hasProductFreeDelivery = deliveryOffer?.type === 'FREE';
+  const targetFreeThreshold = isInsideDhaka
+    ? freeDelivery.dhakaThreshold
+    : freeDelivery.nationwideThreshold;
+
+  const isFreeDeliveryUnlocked =
+    hasProductFreeDelivery ||
+    subtotal >= freeDelivery.nationwideThreshold ||
+    (isInsideDhaka && subtotal >= freeDelivery.dhakaThreshold);
+
+  const subsidizedThreshold = freeDelivery.outsideDhakaSubsidizedThreshold ?? 0;
+  const subsidizedFee = freeDelivery.outsideDhakaSubsidizedFee;
+  const isOutsideSubsidized =
+    !isFreeDeliveryUnlocked &&
+    !isInsideDhaka &&
+    subsidizedThreshold > 0 &&
+    typeof subsidizedFee === 'number' &&
+    subtotal >= subsidizedThreshold;
+
+  const effectiveDeliveryCharge = isFreeDeliveryUnlocked
+    ? 0
+    : isOutsideSubsidized && typeof subsidizedFee === 'number'
+      ? Math.min(baseOutsideFee, subsidizedFee)
+      : isInsideDhaka
+        ? baseDhakaFee
+        : baseOutsideFee;
+
+  const remainingForFreeDelivery = isFreeDeliveryUnlocked
+    ? 0
+    : Math.max(0, Number((targetFreeThreshold - subtotal).toFixed(2)));
+  const freeDeliveryProgressPct =
+    targetFreeThreshold > 0
+      ? Math.min(100, Math.round((subtotal / targetFreeThreshold) * 100))
+      : 100;
+
+  const grandTotal = Number((subtotal + effectiveDeliveryCharge).toFixed(2));
+
+  // Invalidate idempotency key & price quote token whenever order inputs change
+  useEffect(() => {
+    idempotencyKeyRef.current = null;
+    setPriceQuoteToken(null);
+    setPriceRevisionQuote(null);
+    setPriceChanges([]);
+  }, [selectedItems, fullName, phone, zone, streetAddress, paymentMethod]);
+
+  const buildTrackableItems = () =>
+    selectedItems.map((item) => ({
+      id: item.variantId ?? item.productId,
+      productId: item.productId,
+      variantId: item.variantId,
+      name: item.variantId ? `${resolvedProductName} - ${item.label}` : resolvedProductName,
+      price: item.unitPrice,
+      quantity: item.quantity,
+      variantName: item.variantId ? item.label : undefined,
+      sku: item.sku ?? resolvedBaseSku ?? undefined,
+      productSku: resolvedBaseSku ?? item.sku ?? undefined,
+      variantSku: item.variantId ? (item.sku ?? null) : null,
+      size: item.size ?? undefined,
+      color: item.color ?? undefined,
+    }));
+
+  const fireInitiateCheckoutOnce = () => {
+    if (initiateTrackedRef.current || selectedItems.length === 0 || subtotal <= 0) return;
+    initiateTrackedRef.current = true;
+    trackInitiateCheckout(buildTrackableItems(), subtotal, { checkoutFlow });
+  };
+
+  // For modal mode, opening the modal with an active product IS InitiateCheckout.
+  // For inline mode, fire InitiateCheckout only upon first user interaction (not passive pageview).
+  useEffect(() => {
+    if (mode !== 'modal' || !isActive || loading) return;
+    if (selectedItems.length > 0 && subtotal > 0) {
+      fireInitiateCheckoutOnce();
+    }
+  }, [isActive, loading, mode, selectedItems.length, subtotal]);
+
+  const normalizedPhone = normalizeBangladeshPhoneNumber(phone);
+  const nameInvalid = !fullName.trim();
+  const phoneInvalid = !normalizedPhone;
+  const addressInvalid = streetAddress.trim().length < 4;
+  const itemsInvalid = selectedItems.length === 0 || subtotal <= 0;
+
+  const updateVariantQty = (key: string, nextQty: number, stock: number | null) => {
+    userEditedQtyRef.current = true;
+    fireInitiateCheckoutOnce();
+    setSelectedQuantities((curr) => ({
+      ...curr,
+      [key]: clampQty(nextQty, stock),
+    }));
+  };
+
+  const submitExpressOrder = async (quoteTokenOverride?: string) => {
+    if (submitting) return;
+    setSubmitAttempted(true);
+    setError(null);
+
+    if (itemsInvalid) {
+      setError(t.selectItemError);
+      return;
+    }
+    if (nameInvalid) {
+      setError(t.nameError);
+      return;
+    }
+    if (phoneInvalid) {
+      setError(t.phoneError);
+      return;
+    }
+    if (addressInvalid) {
+      setError(t.addressError);
+      return;
+    }
+
+    // Strict GA4 / Meta sequence: fire only AFTER validation passes
+    const trackable = buildTrackableItems();
+    const shippingTier = isInsideDhaka ? 'Inside Dhaka Express' : 'Outside Dhaka Express';
+    fireInitiateCheckoutOnce();
+
+    if (!shippingTrackedRef.current) {
+      shippingTrackedRef.current = true;
+      trackAddShippingInfo(trackable, subtotal, shippingTier, {
+        shipping: effectiveDeliveryCharge,
+        checkoutFlow,
+      });
+    }
+
+    if (!paymentTrackedRef.current) {
+      paymentTrackedRef.current = true;
+      trackAddPaymentInfo(trackable, subtotal, paymentMethod, {
+        shipping: effectiveDeliveryCharge,
+        checkoutFlow,
+      });
+    }
+
+    setSubmitting(true);
+    const idempotencyKey = idempotencyKeyRef.current || createIdempotencyKey();
+    idempotencyKeyRef.current = idempotencyKey;
+
+    // IMPORTANT: Never put "dhaka" in city name for outside-Dhaka orders so
+    // server resolveOrderDeliveryAccounting accurately classifies outside Dhaka.
+    const city = isInsideDhaka ? 'Dhaka' : 'Other District';
+    const zoneLabel = isInsideDhaka ? 'Inside Dhaka' : 'Outside Metro';
+
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          priceQuoteToken: quoteTokenOverride || priceQuoteToken || undefined,
+          expressAddressMode: true,
+          preserveCart: true,
+          checkoutFlow,
+          items: selectedItems.map((item) => ({
+            productId: item.productId,
+            variantId: item.variantId ?? undefined,
+            quantity: item.quantity,
+            pricingSource: 'REGULAR',
+            price: item.unitPrice,
+          })),
+          addressData: {
+            fullName: fullName.trim(),
+            phoneNumber: normalizedPhone,
+            city,
+            zone: zoneLabel,
+            area: '',
+            streetAddress: streetAddress.trim(),
+            street1: streetAddress.trim(),
+            provinceRegion: city,
+            pathao_city_id: isInsideDhaka ? 1 : null,
+            pathao_zone_id: null,
+            pathao_area_id: null,
+          },
+          paymentMethod,
+          shippingCost: effectiveDeliveryCharge,
+          customerDeliveryCharge: effectiveDeliveryCharge,
+          courierDeliveryCharge: null,
+          deliveryPricingSource: hasProductFreeDelivery ? 'PRODUCT_OFFER' : 'FALLBACK',
+          deliveryOfferType: isFreeDeliveryUnlocked
+            ? 'FREE'
+            : isOutsideSubsidized || deliveryOffer?.type === 'FIXED'
+              ? 'FIXED'
+              : 'DEFAULT',
+          shippingMethod: 'pathao',
+          customerNote: `Express funnel: ${checkoutFlow} (${isInsideDhaka ? 'Inside Dhaka' : 'Outside Dhaka'})`,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (response.status === 409 && data?.code === 'PRICE_CHANGED') {
+          setPriceRevisionQuote(data.quote || null);
+          setPriceQuoteToken(data.priceQuoteToken || null);
+          setPriceChanges(Array.isArray(data.changes) ? data.changes : []);
+          setShowPriceRevisionModal(true);
+          return;
+        }
+
+        idempotencyKeyRef.current = null;
+        const message =
+          typeof data?.error === 'string'
+            ? data.error
+            : typeof data?.message === 'string'
+              ? data.message
+              : 'Order could not be placed. Please try again.';
+        setError(message);
+        if (response.status >= 500) {
+          capturePostHogException(new Error(message), {
+            checkout_flow: checkoutFlow,
+            status_code: response.status,
+          });
+        }
+        return;
+      }
+
+      const nextURL =
+        data?.paymentStep?.redirectURL ||
+        data?.redirectURL ||
+        `/checkout/order-confirmed?orderNumber=${encodeURIComponent(String(data?.orderNumber || ''))}`;
+
+      idempotencyKeyRef.current = null;
+      try {
+        const orderMeta = JSON.stringify({
+          orderId: data?.orderId || null,
+          orderNumber: data?.orderNumber || null,
+          paymentMethod,
+          total: typeof data?.total === 'number' ? data.total : grandTotal,
+          checkoutFlow,
+          ts: Date.now(),
+        });
+        sessionStorage.setItem('mb_last_order_debug', orderMeta);
+        localStorage.setItem('mb_last_order_debug', orderMeta);
+      } catch {}
+
+      if (onOrderSuccess && data?.orderNumber) {
+        onOrderSuccess({ orderNumber: String(data.orderNumber), redirectURL: nextURL });
+      }
+      router.push(nextURL);
+    } catch (err) {
+      capturePostHogException(err, { checkout_flow: checkoutFlow, stage: 'submit_express_order' });
+      setError(
+        lang === 'bn'
+          ? 'ইন্টারনেট সংযোগে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+          : 'Network connection failed. Please check your internet and try again.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-10 text-center">
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#1c3a13] border-t-transparent" />
+        <p className="mt-3 text-xs font-medium text-[#5A615D]">{t.loadingOptions}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 font-sans text-[#1c3a13]">
+      {/* Header Row (Inline title + Language Toggle) */}
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF7D8] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[#1c3a13]">
+            <Sparkles className="h-3 w-3 text-[#4b6723]" aria-hidden="true" />
+            {t.badge}
+          </span>
+          {mode === 'inline' && (
+            <div className="mt-1.5">
+              <h2 className="text-lg font-bold tracking-tight text-[#062402]">
+                {t.inlineTitle}
+              </h2>
+              <p className="text-xs text-[#5A615D]">{t.inlineSubtitle}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Bangla / English Switch */}
+        <div className="inline-flex shrink-0 rounded-full border border-[#E2DED8] bg-[#F2F6F0] p-0.5 text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setLang('bn')}
+            className={`rounded-full px-2.5 py-1 transition-all ${
+              lang === 'bn' ? 'bg-[#1c3a13] text-white shadow-xs' : 'text-[#5A615D]'
+            }`}
+          >
+            বাংলা
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('en')}
+            className={`rounded-full px-2.5 py-1 transition-all ${
+              lang === 'en' ? 'bg-[#1c3a13] text-white shadow-xs' : 'text-[#5A615D]'
+            }`}
+          >
+            EN
+          </button>
+        </div>
+      </div>
+
+      {/* Multi-Variant Quantity Selector */}
+      <section className="rounded-2xl border border-[#E2DED8] bg-white p-3.5 shadow-[0_1px_4px_rgba(6,36,2,0.03)]">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-bold text-[#062402]">{t.variantHeading}</h3>
+            {hasVariants && (
+              <p className="text-[11px] text-[#5A615D]">{t.variantSub}</p>
+            )}
+          </div>
+          {totalUnits > 0 && (
+            <span className="shrink-0 rounded-full bg-[#EAF7D8] px-2.5 py-0.5 text-[11px] font-bold text-[#1c3a13]">
+              {t.selectedSummary}: {totalUnits}
+            </span>
+          )}
+        </div>
+
+        {hasVariants ? (
+          <div className="max-h-56 space-y-2 overflow-y-auto pr-0.5">
+            {resolvedVariants.map((variant) => {
+              const qty = selectedQuantities[variant.id] ?? 0;
+              const isSelected = qty > 0;
+              const outOfStock = variant.stock <= 0;
+              const label = toVariantLabel(variant);
+
+              return (
+                <div
+                  key={variant.id}
+                  className={`flex items-center gap-2.5 rounded-xl border p-2.5 transition-all ${
+                    isSelected
+                      ? 'border-[#1c3a13] bg-[#F2F6F0]/80'
+                      : 'border-[#E2DED8]/80 bg-[#fcfcf7]'
+                  } ${outOfStock ? 'opacity-55' : ''}`}
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white border border-[#E2DED8]/60">
+                    {variant.image || resolvedProductImage ? (
+                      <CatalogProductImage
+                        src={variant.image || resolvedProductImage}
+                        alt={label}
+                        sizes="44px"
+                        padding="sm"
+                      />
+                    ) : null}
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-[#062402]">{label}</p>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#5A615D] font-price">
+                      {formatPrice(variant.price)} ·{' '}
+                      <span className={outOfStock ? 'text-[#8B261D]' : 'text-[#4b6723]'}>
+                        {outOfStock ? t.outOfStock : `${variant.stock} ${t.inStock}`}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1 rounded-full border border-[#1c3a13]/20 bg-white px-1 py-0.5">
+                    <button
+                      type="button"
+                      disabled={qty <= 0 || submitting}
+                      onClick={() => updateVariantQty(variant.id, qty - 1, variant.stock)}
+                      aria-label={`Decrease ${label}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="min-w-5 text-center font-mono text-xs font-bold text-[#062402]">
+                      {qty}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={outOfStock || qty >= variant.stock || submitting}
+                      onClick={() => updateVariantQty(variant.id, qty + 1, variant.stock)}
+                      aria-label={`Increase ${label}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1c3a13] text-white hover:bg-[#062402] disabled:bg-stone-200 disabled:text-stone-400"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 rounded-xl border border-[#1c3a13]/30 bg-[#F2F6F0]/60 p-2.5">
+            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white border border-[#E2DED8]/60">
+              {resolvedProductImage ? (
+                <CatalogProductImage
+                  src={resolvedProductImage}
+                  alt={resolvedProductName}
+                  sizes="48px"
+                  padding="sm"
+                />
+              ) : null}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-[#062402]">{resolvedProductName}</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-[#4b6723] font-price">
+                {formatPrice(resolvedBasePrice)}
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-full border border-[#1c3a13]/20 bg-white px-1 py-0.5">
+              <button
+                type="button"
+                disabled={(selectedQuantities.simple ?? 0) <= 1 || submitting}
+                onClick={() =>
+                  updateVariantQty('simple', (selectedQuantities.simple ?? 1) - 1, simpleStock)
+                }
+                aria-label="Decrease quantity"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-5 text-center font-mono text-xs font-bold text-[#062402]">
+                {selectedQuantities.simple ?? 0}
+              </span>
+              <button
+                type="button"
+                disabled={
+                  submitting || simpleStock <= 0 || (selectedQuantities.simple ?? 0) >= simpleStock
+                }
+                onClick={() =>
+                  updateVariantQty('simple', (selectedQuantities.simple ?? 0) + 1, simpleStock)
+                }
+                aria-label="Increase quantity"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1c3a13] text-white hover:bg-[#062402] disabled:bg-stone-200 disabled:text-stone-400"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Selected Pills Summary */}
+        {hasVariants && selectedItems.length > 0 && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#E2DED8]/60 pt-2.5">
+            {selectedItems.map((item) => (
+              <span
+                key={item.key}
+                className="inline-flex items-center gap-1 rounded-full bg-[#EAF7D8] px-2.5 py-0.5 text-[11px] font-bold text-[#1c3a13]"
+              >
+                {item.label} × {item.quantity}
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Free Delivery Progress Pill */}
+      {targetFreeThreshold > 0 && (
+        <div className="rounded-2xl border border-[#ccee9b]/70 bg-[#EAF7D8]/60 px-3.5 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-[#1c3a13]">
+            <span className="flex items-center gap-1.5">
+              <Truck className="h-3.5 w-3.5 shrink-0 text-[#4b6723]" aria-hidden="true" />
+              {isFreeDeliveryUnlocked
+                ? t.freeDeliveryUnlocked
+                : t.freeDeliveryRemaining(formatPrice(remainingForFreeDelivery))}
+            </span>
+          </div>
+          {!isFreeDeliveryUnlocked && (
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/80">
+              <div
+                className="h-full rounded-full bg-[#1c3a13] transition-all duration-300"
+                style={{ width: `${freeDeliveryProgressPct}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Customer Delivery Form (Masked for PostHog Session Replay) */}
+      <section
+        data-ph-mask="true"
+        className="space-y-3 rounded-2xl border border-[#E2DED8] bg-white p-3.5 shadow-[0_1px_4px_rgba(6,36,2,0.03)]"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor={`express-name-${checkoutFlow}`}
+              className="mb-1 block text-xs font-bold text-[#062402]"
+            >
+              {t.nameLabel} <span className="text-[#8B261D]">*</span>
+            </label>
+            <input
+              id={`express-name-${checkoutFlow}`}
+              type="text"
+              value={fullName}
+              onFocus={fireInitiateCheckoutOnce}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder={t.namePlaceholder}
+              className={`w-full rounded-xl border bg-[#fcfcf7] px-3.5 py-2.5 text-sm text-[#062402] outline-none transition focus:bg-white ${
+                submitAttempted && nameInvalid
+                  ? 'border-[#8B261D]'
+                  : 'border-[#E2DED8] focus:border-[#1c3a13]'
+              }`}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor={`express-phone-${checkoutFlow}`}
+              className="mb-1 block text-xs font-bold text-[#062402]"
+            >
+              {t.phoneLabel} <span className="text-[#8B261D]">*</span>
+            </label>
+            <div
+              className={`flex items-center rounded-xl border bg-[#fcfcf7] transition focus-within:bg-white ${
+                (submitAttempted && phoneInvalid) || (phone.length > 0 && phoneInvalid && phone.length >= 11)
+                  ? 'border-[#8B261D]'
+                  : 'border-[#E2DED8] focus-within:border-[#1c3a13]'
+              }`}
+            >
+              <span className="border-r border-[#E2DED8] px-3 py-2.5 text-xs font-bold text-[#5A615D] select-none">
+                +88
+              </span>
+              <input
+                id={`express-phone-${checkoutFlow}`}
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                maxLength={20}
+                value={phone}
+                onFocus={fireInitiateCheckoutOnce}
+                onChange={(e) => setPhone(sanitizeBdPhoneInput(e.target.value))}
+                onBlur={() =>
+                  setPhone((curr) => normalizeBangladeshPhoneNumber(curr) || sanitizeBdPhoneInput(curr))
+                }
+                placeholder={t.phonePlaceholder}
+                className="w-full bg-transparent px-3 py-2.5 text-sm font-medium text-[#062402] outline-none"
+              />
+            </div>
+            {phone.length > 0 && phoneInvalid && (submitAttempted || phone.length >= 11) && (
+              <p className="mt-1 text-[11px] font-medium text-[#8B261D]">{t.phoneError}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Inside Dhaka vs Outside Dhaka Cards */}
+        <div>
+          <span className="mb-1.5 block text-xs font-bold text-[#062402]">
+            {t.areaLabel} <span className="text-[#8B261D]">*</span>
+          </span>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                fireInitiateCheckoutOnce();
+                setZone('inside_dhaka');
+              }}
+              className={`flex items-center justify-between rounded-xl border p-2.5 text-left transition-all ${
+                isInsideDhaka
+                  ? 'border-[#1c3a13] bg-[#F2F6F0] ring-1 ring-[#1c3a13]/20'
+                  : 'border-[#E2DED8] bg-[#fcfcf7] hover:border-[#1c3a13]/40'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-bold text-[#062402]">{t.insideDhaka}</p>
+                <p className="text-[11px] text-[#5A615D]">{t.insideDhakaEta}</p>
+              </div>
+              <span className="text-xs font-bold text-[#1c3a13] font-price">
+                {hasProductFreeDelivery || subtotal >= freeDelivery.dhakaThreshold
+                  ? t.free
+                  : formatPrice(baseDhakaFee)}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                fireInitiateCheckoutOnce();
+                setZone('outside_dhaka');
+              }}
+              className={`flex items-center justify-between rounded-xl border p-2.5 text-left transition-all ${
+                !isInsideDhaka
+                  ? 'border-[#1c3a13] bg-[#F2F6F0] ring-1 ring-[#1c3a13]/20'
+                  : 'border-[#E2DED8] bg-[#fcfcf7] hover:border-[#1c3a13]/40'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-bold text-[#062402]">{t.outsideDhaka}</p>
+                <p className="text-[11px] text-[#5A615D]">{t.outsideDhakaEta}</p>
+              </div>
+              <span className="text-xs font-bold text-[#1c3a13] font-price">
+                {hasProductFreeDelivery || subtotal >= freeDelivery.nationwideThreshold
+                  ? t.free
+                  : isOutsideSubsidized && typeof subsidizedFee === 'number'
+                    ? formatPrice(Math.min(baseOutsideFee, subsidizedFee))
+                    : formatPrice(baseOutsideFee)}
+              </span>
+            </button>
+          </div>
+          {isOutsideSubsidized && typeof subsidizedFee === 'number' && (
+            <p className="mt-1.5 text-[11px] font-semibold text-[#4b6723]">
+              {t.subsidizedBadge(formatPrice(subsidizedFee))}
+            </p>
+          )}
+        </div>
+
+        {/* Full Address */}
+        <div>
+          <label
+            htmlFor={`express-address-${checkoutFlow}`}
+            className="mb-1 block text-xs font-bold text-[#062402]"
+          >
+            {t.addressLabel} <span className="text-[#8B261D]">*</span>
+          </label>
+          <textarea
+            id={`express-address-${checkoutFlow}`}
+            rows={2}
+            value={streetAddress}
+            onFocus={fireInitiateCheckoutOnce}
+            onChange={(e) => setStreetAddress(e.target.value)}
+            placeholder={t.addressPlaceholder}
+            className={`w-full rounded-xl border bg-[#fcfcf7] px-3.5 py-2 text-sm text-[#062402] outline-none transition focus:bg-white ${
+              submitAttempted && addressInvalid
+                ? 'border-[#8B261D]'
+                : 'border-[#E2DED8] focus:border-[#1c3a13]'
+            }`}
+          />
+        </div>
+      </section>
+
+      {/* Payment Method Selector (COD default + enabled bKash/Nagad) */}
+      <section className="rounded-2xl border border-[#E2DED8] bg-white p-3.5 shadow-[0_1px_4px_rgba(6,36,2,0.03)]">
+        <h3 className="mb-2 text-xs font-bold text-[#062402]">{t.paymentLabel}</h3>
+        <div className="space-y-2">
+          {enabledOnlineMethods.map((method) => {
+            const active = paymentMethod === method;
+            const title =
+              method === 'cod'
+                ? t.codTitle
+                : method === 'bkash'
+                  ? t.bkashTitle
+                  : t.nagadTitle;
+            return (
+              <button
+                key={method}
+                type="button"
+                onClick={() => {
+                  fireInitiateCheckoutOnce();
+                  setPaymentMethod(method);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-all ${
+                  active
+                    ? 'border-[#1c3a13] bg-[#F2F6F0]'
+                    : 'border-[#E2DED8] bg-[#fcfcf7] hover:border-[#1c3a13]/40'
+                }`}
+              >
+                <div>
+                  <p className="text-xs font-bold text-[#062402]">{title}</p>
+                  {method === 'cod' && (
+                    <p className="text-[11px] text-[#5A615D]">{t.codSub}</p>
+                  )}
+                </div>
+                <span
+                  className={`flex h-5 w-5 items-center justify-center rounded-full border ${
+                    active
+                      ? 'border-[#1c3a13] bg-[#1c3a13] text-white'
+                      : 'border-[#B5C4BB] bg-white'
+                  }`}
+                >
+                  {active && <Check className="h-3 w-3" strokeWidth={3} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Live Order Summary */}
+      <section className="rounded-2xl border border-[#E2DED8] bg-[#F2F6F0]/70 p-3.5 text-xs">
+        <div className="flex items-center justify-between text-[#5A615D]">
+          <span>
+            {t.subtotal} ({totalUnits})
+          </span>
+          <span className="font-bold text-[#062402] font-price">{formatPrice(subtotal)}</span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between text-[#5A615D]">
+          <span>{t.deliveryFee}</span>
+          <span
+            className={`font-bold font-price ${
+              effectiveDeliveryCharge === 0 ? 'text-[#4b6723]' : 'text-[#062402]'
+            }`}
+          >
+            {effectiveDeliveryCharge === 0 ? t.free : formatPrice(effectiveDeliveryCharge)}
+          </span>
+        </div>
+        <div className="mt-2.5 flex items-center justify-between border-t border-[#E2DED8] pt-2.5 text-sm font-bold text-[#062402]">
+          <span>{t.totalPayable}</span>
+          <span className="text-base font-black text-[#1c3a13] font-price">
+            {formatPrice(grandTotal)}
+          </span>
+        </div>
+      </section>
+
+      {error && (
+        <div className="flex items-start gap-2 rounded-xl border border-[#F0D5D1] bg-[#FDF6F5] p-3 text-xs font-semibold text-[#8B261D]">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Primary Submit CTA */}
+      <button
+        type="button"
+        disabled={submitting || itemsInvalid}
+        onClick={() => void submitExpressOrder()}
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1c3a13] px-5 py-3.5 text-sm font-bold text-white shadow-[0_6px_20px_rgba(28,58,19,0.22)] transition-all hover:bg-[#062402] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {submitting ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+            <span>{t.submitting}</span>
+          </>
+        ) : (
+          <>
+            {paymentMethod === 'cod' ? (
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Lock className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span>
+              {paymentMethod === 'cod'
+                ? t.confirmCod(formatPrice(grandTotal))
+                : t.confirmOnline(
+                    paymentMethod === 'bkash' ? 'bKash' : 'Nagad',
+                    formatPrice(grandTotal)
+                  )}
+            </span>
+          </>
+        )}
+      </button>
+
+      <p className="flex items-center justify-center gap-1.5 text-center text-[11px] font-medium text-[#5A615D]">
+        <ShieldCheck className="h-3.5 w-3.5 text-[#4b6723]" aria-hidden="true" />
+        <span>{t.trustLine}</span>
+      </p>
+
+      <PriceRevisionConsentModal
+        isOpen={showPriceRevisionModal}
+        onClose={() => {
+          setShowPriceRevisionModal(false);
+          setPriceQuoteToken(null);
+        }}
+        onAccept={(token) => {
+          setShowPriceRevisionModal(false);
+          setPriceQuoteToken(token);
+          void submitExpressOrder(token);
+        }}
+        priceQuoteToken={priceQuoteToken || ''}
+        changes={priceChanges}
+        quote={priceRevisionQuote}
+        isSubmitting={submitting}
+      />
+    </div>
+  );
+}

@@ -215,14 +215,48 @@ export function trackViewCart(items: TrackableCartItem[], value?: number) {
   });
 }
 
-export function trackInitiateCheckout(items: TrackableCartItem[], value?: number) {
+export type CheckoutTrackingOptions = {
+  shipping?: number;
+  coupon?: string;
+  discount?: number;
+  checkoutFlow?: string;
+};
+
+function buildCheckoutExtra(options?: CheckoutTrackingOptions): TrackingEventData {
+  const shipping =
+    typeof options?.shipping === 'number' && Number.isFinite(options.shipping) && options.shipping >= 0
+      ? toMoney(options.shipping)
+      : undefined;
+  const coupon = options?.coupon?.trim() || undefined;
+  const discount =
+    typeof options?.discount === 'number' && Number.isFinite(options.discount) && options.discount > 0
+      ? toMoney(options.discount)
+      : undefined;
+  const checkoutFlow = options?.checkoutFlow?.trim() || undefined;
+
+  return {
+    ...(shipping !== undefined ? { shipping } : {}),
+    ...(coupon ? { coupon } : {}),
+    ...(discount !== undefined ? { discount } : {}),
+    ...(checkoutFlow ? { checkout_flow: checkoutFlow } : {}),
+  };
+}
+
+export function trackInitiateCheckout(
+  items: TrackableCartItem[],
+  value?: number,
+  options?: CheckoutTrackingOptions
+) {
   if (items.length === 0) return;
   const data = buildCartTrackingData(items, value);
   if (!data.value || data.value <= 0) return;
 
   trackCommerceItems('InitiateCheckout', items, {
     value: data.value,
-    extra: { checkout_step: 'begin_checkout' },
+    extra: {
+      checkout_step: 'begin_checkout',
+      ...buildCheckoutExtra(options),
+    },
   });
 
   postProductAnalytics({
@@ -234,7 +268,8 @@ export function trackInitiateCheckout(items: TrackableCartItem[], value?: number
 export function trackAddShippingInfo(
   items: TrackableCartItem[],
   value: number | undefined,
-  shippingTier?: string
+  shippingTier?: string,
+  options?: CheckoutTrackingOptions
 ) {
   if (items.length === 0) return;
   const data = buildCartTrackingData(items, value);
@@ -245,6 +280,7 @@ export function trackAddShippingInfo(
     extra: {
       checkout_step: 'shipping_info',
       shipping_tier: shippingTier || 'Pathao Home Delivery',
+      ...buildCheckoutExtra(options),
     },
   });
 
@@ -257,7 +293,8 @@ export function trackAddShippingInfo(
 export function trackAddPaymentInfo(
   items: TrackableCartItem[],
   value: number | undefined,
-  paymentType?: string
+  paymentType?: string,
+  options?: CheckoutTrackingOptions
 ) {
   if (items.length === 0) return;
   const data = buildCartTrackingData(items, value);
@@ -268,6 +305,7 @@ export function trackAddPaymentInfo(
     extra: {
       checkout_step: 'payment_info',
       payment_type: paymentType,
+      ...buildCheckoutExtra(options),
     },
   });
 
