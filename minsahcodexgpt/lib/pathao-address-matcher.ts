@@ -1,7 +1,6 @@
 import 'server-only';
 
 import crypto from 'node:crypto';
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import prisma from '@/lib/prisma';
 import { cacheGet, cacheSet, checkRateLimit } from '@/lib/cache/redis';
 import {
@@ -453,14 +452,45 @@ async function runGeminiPathaoFallback(params: {
   }
 
   const modelName = (process.env.GEMINI_ADDRESS_MODEL || 'gemini-3.1-flash-lite').trim();
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: modelName,
-    generationConfig: {
-      temperature: 0,
-      responseMimeType: 'application/json',
-    },
-  });
+
+  async function callGeminiJson(prompt: string): Promise<Record<string, unknown> | null> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3_500);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0,
+            responseMimeType: 'application/json',
+          },
+        }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        console.warn(`[PathaoMatcher] Gemini HTTP ${res.status}:`, errText.slice(0, 200));
+        return null;
+      }
+
+      const data = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (!rawText) return null;
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      return JSON.parse(cleaned) as Record<string, unknown>;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   let targetCity = params.prefetchedCity ?? null;
   let targetZones = params.prefetchedZones ?? [];
@@ -476,11 +506,8 @@ async function runGeminiPathaoFallback(params: {
       `Pathao cities (id:name): ${cityListCompact}`,
     ].join('\n');
 
-    const cityResp = await model.generateContent(cityPrompt);
-    const parsedCity = JSON.parse(cityResp.response.text()) as {
-      cityId?: unknown;
-      confidence?: unknown;
-    };
+    const parsedCity = await callGeminiJson(cityPrompt);
+    if (!parsedCity) return null;
     const cid = Number(parsedCity.cityId);
     const verifiedCity = params.cities.find((c) => c.id === cid) ?? null;
     if (!verifiedCity || parsedCity.confidence === 'LOW') return null;
@@ -502,11 +529,8 @@ async function runGeminiPathaoFallback(params: {
     `Pathao zones (id:name): ${zoneListCompact}`,
   ].join('\n');
 
-  const zoneResp = await model.generateContent(zonePrompt);
-  const parsedZone = JSON.parse(zoneResp.response.text()) as {
-    zoneId?: unknown;
-    confidence?: unknown;
-  };
+  const parsedZone = await callGeminiJson(zonePrompt);
+  if (!parsedZone) return null;
   const zid = Number(parsedZone.zoneId);
   const verifiedZone = targetZones.find((z) => z.id === zid) ?? null;
   if (!verifiedZone) return null;
