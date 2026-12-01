@@ -5,17 +5,39 @@
  * Elasticsearch document matching our index mapping.
  */
 import { resolveProductTrustBadges } from '@/lib/shopTrust';
+import { resolveProductOffer } from '@/lib/commerce/product-offer';
 
+
+interface ProductVariantForES {
+  id: string;
+  sku?: string | null;
+  name: string;
+  price?: any | null;
+  salePrice?: any | null;
+  quantity?: number | null;
+  isActive?: boolean | null;
+  deletedAt?: Date | string | null;
+  attributes?: unknown;
+  image?: string | null;
+}
 
 interface ProductWithRelations {
   id: string;
   name: string;
+  bengaliName?: string | null;
   slug: string;
   description?: string | null;
   price: any; // Decimal
+  salePrice?: any | null;
+  offerStartDate?: Date | string | null;
+  offerEndDate?: Date | string | null;
   compareAtPrice?: any | null;
   quantity?: number;
+  trackInventory?: boolean | null;
+  allowBackorder?: boolean | null;
   sku?: string;
+  skinType?: string[];
+  primaryConcern?: string | null;
   isActive?: boolean;
   deletedAt?: Date | string | null;
   status?: string | null;
@@ -67,11 +89,13 @@ interface ProductWithRelations {
   } | null;
   brand?: { name: string; slug: string } | null;
   reviews?: Array<{ rating: number }>;
+  variants?: ProductVariantForES[];
 }
 
 export interface ESProductDocument {
   id: string;
   name: string;
+  bengaliName: string;
   slug: string;
   description: string;
   brand: string;
@@ -85,10 +109,28 @@ export interface ESProductDocument {
   categoryHierarchy: string[];
   categorySlugHierarchy: string[];
   price: number;
+  regularPrice: number;
+  salePrice: number | null;
   compareAtPrice: number | null;
   discount: number;
   stock: number;
   inStock: boolean;
+  hasVariants: boolean;
+  variantCount: number;
+  variants: Array<{
+    id: string;
+    sku: string;
+    name: string;
+    price: number;
+    stock: number;
+    quantity: number;
+    attributes: Record<string, string>;
+    image: string | null;
+  }>;
+  skinType: string[];
+  skinConcern: string[];
+  skinConcerns: string[];
+  primaryConcern: string;
   isActive: boolean;
   deletedAt: Date | string | null;
   status: 'active' | 'inactive' | 'deleted' | 'draft' | 'published' | string;
@@ -166,11 +208,15 @@ function buildSuggestions(
   const words = product.name.split(/\s+/).filter((w) => w.length > 2);
   for (const word of words) inputs.add(word);
 
+  if (product.bengaliName) inputs.add(product.bengaliName);
+
   // Brand
   if (product.brand?.name) inputs.add(product.brand.name);
 
   // Category
   if (product.category?.name) inputs.add(product.category.name);
+
+  if (product.sku) inputs.add(product.sku);
 
   [
     product.focusKeyword,
@@ -208,15 +254,42 @@ export function isSellableSearchProduct(product: Pick<ProductWithRelations, 'isA
 export function transformProductToES(
   product: ProductWithRelations
 ): ESProductDocument {
-  const price = parseFloat(product.price?.toString() ?? '0');
-  const compareAtPrice = product.compareAtPrice
-    ? parseFloat(product.compareAtPrice.toString())
-    : null;
+  const offer = resolveProductOffer({ product });
+  const price = offer.effectivePrice;
+  const regularPrice = offer.regularPrice;
+  const salePrice = offer.salePrice;
+  const compareAtBase = Math.max(offer.compareAtPrice ?? 0, offer.saleState === 'active' ? regularPrice : 0);
+  const compareAtPrice = compareAtBase > price ? compareAtBase : offer.compareAtPrice;
 
   const discount =
     compareAtPrice && compareAtPrice > price
       ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
       : 0;
+
+  const activeVariants = (product.variants ?? [])
+    .filter((v) => v.isActive !== false && v.deletedAt == null)
+    .slice(0, 20)
+    .map((v) => {
+      const vOffer = resolveProductOffer({ product, variant: v });
+      const rawAttrs =
+        v.attributes && typeof v.attributes === 'object' && !Array.isArray(v.attributes)
+          ? Object.fromEntries(
+              Object.entries(v.attributes as Record<string, unknown>)
+                .filter(([, val]) => val != null && String(val).trim() !== '')
+                .map(([k, val]) => [k, String(val)])
+            )
+          : {};
+      return {
+        id: v.id,
+        sku: v.sku || '',
+        name: v.name,
+        price: vOffer.effectivePrice,
+        stock: vOffer.availableQuantity,
+        quantity: vOffer.availableQuantity,
+        attributes: rawAttrs,
+        image: v.image || null,
+      };
+    });
 
   const reviews = product.reviews ?? [];
   const rating =
@@ -227,7 +300,9 @@ export function transformProductToES(
       : parseFloat(product.averageRating?.toString() ?? '0') || 0;
   const reviewCount = product.reviewCount ?? reviews.length;
   const salesCount = product.deliveredOrderCount ?? product.confirmedOrderCount ?? product.orderCount ?? 0;
-  const stock = product.quantity ?? 0;
+  const stock = activeVariants.length > 0
+    ? activeVariants.reduce((sum, v) => sum + Math.max(0, v.stock), 0)
+    : (product.quantity ?? 0);
   const trustBadges = resolveProductTrustBadges({
     ...product,
     price,
@@ -248,9 +323,26 @@ export function transformProductToES(
     ...(product.buyingIntentKeywords || []),
   ].map((tag) => tag.trim()).filter(Boolean);
 
+  const normalizedSkinTypes = (product.skinType || [])
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  const primaryConcern = (product.primaryConcern || '').trim().toLowerCase();
+  const normalizedConcerns = Array.from(
+    new Set([
+      ...(primaryConcern ? [primaryConcern] : []),
+      ...tags
+        .map((t) => t.toLowerCase())
+        .filter((t) =>
+          ['acne', 'brightening', 'dark-spots', 'dark spots', 'anti-aging', 'pores', 'hydration', 'dryness', 'sensitivity'].includes(t)
+        )
+        .map((t) => (t === 'dark spots' ? 'dark-spots' : t)),
+    ])
+  );
+
   return {
     id: product.id,
     name: product.name,
+    bengaliName: product.bengaliName || '',
     slug: product.slug,
     description: product.description || '',
     brand: product.brand?.name || '',
@@ -265,10 +357,19 @@ export function transformProductToES(
     categoryHierarchy: hierarchy,
     categorySlugHierarchy: slugHierarchy,
     price,
+    regularPrice,
+    salePrice,
     compareAtPrice,
     discount,
     stock,
-    inStock: stock > 0,
+    inStock: stock > 0 || offer.canPurchase,
+    hasVariants: activeVariants.length > 0,
+    variantCount: activeVariants.length,
+    variants: activeVariants,
+    skinType: normalizedSkinTypes,
+    skinConcern: normalizedConcerns,
+    skinConcerns: normalizedConcerns,
+    primaryConcern,
     isActive: product.isActive === true,
     deletedAt: product.deletedAt ?? null,
     status,

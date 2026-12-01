@@ -30,8 +30,8 @@ function createESClient(): Client {
     tls: {
       rejectUnauthorized: process.env.NODE_ENV === 'production',
     },
-    maxRetries: 3,
-    requestTimeout: 30_000,
+    maxRetries: 2,
+    requestTimeout: 8_000,
     sniffOnStart: false,
   });
 }
@@ -84,20 +84,25 @@ export const productIndexMapping = {
     number_of_replicas: 0,
     analysis: {
       analyzer: {
+        beauty_index: {
+          type: 'custom' as const,
+          tokenizer: 'standard',
+          filter: ['lowercase', 'asciifolding'],
+        },
         autocomplete: {
           type: 'custom' as const,
           tokenizer: 'standard',
-          filter: ['lowercase', 'autocomplete_filter'],
+          filter: ['lowercase', 'asciifolding', 'autocomplete_filter'],
         },
         autocomplete_search: {
           type: 'custom' as const,
           tokenizer: 'standard',
-          filter: ['lowercase'],
+          filter: ['lowercase', 'asciifolding'],
         },
         beauty_search: {
           type: 'custom' as const,
           tokenizer: 'standard',
-          filter: ['lowercase', 'beauty_synonym_filter'],
+          filter: ['lowercase', 'asciifolding', 'beauty_synonym_filter'],
         },
       },
       filter: {
@@ -107,7 +112,8 @@ export const productIndexMapping = {
           max_gram: 20,
         },
         beauty_synonym_filter: {
-          type: 'synonym' as const,
+          type: 'synonym_graph' as const,
+          lenient: true,
           synonyms: [
             // Skincare
             'moisturizer, lotion, face cream, skin cream, hydrating cream, day cream, night cream',
@@ -173,12 +179,20 @@ export const productIndexMapping = {
             'oily skin, greasy skin, excess oil, sebum',
             'sensitive skin, irritated skin, redness',
 
-            // Bangla product terms
+            // Bangla & Banglish beauty terms
             'mekhap, makeup',
             'sada, white, whitening, fairness, brightening',
             'tel, oil',
             'sabaan, soap',
             'kajol, kajal, kohl',
+            'sanskrin, sunscrean, suncreen, sunscreen, spf, sunblock',
+            'lipstik, lipistik, lipstick, lip tint, lip gloss',
+            'facewash, feshwash, face wash, cleanser',
+            'syampu, sampu, shampoo',
+            'bron, acne, pimple',
+            'kalo dag, dark spot, pigmentation',
+            'crosx, cosrex, cosrx',
+            'ceravi, cerave',
           ],
         },
       },
@@ -187,25 +201,59 @@ export const productIndexMapping = {
   mappings: {
     properties: {
       id:              { type: 'keyword' as const },
-      name:            { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const }, autocomplete: { type: 'text' as const, analyzer: 'autocomplete', search_analyzer: 'autocomplete_search' } } },
+      name:            {
+        type: 'text' as const,
+        analyzer: 'beauty_index',
+        search_analyzer: 'beauty_search',
+        fields: {
+          keyword: { type: 'keyword' as const },
+          autocomplete: { type: 'text' as const, analyzer: 'autocomplete', search_analyzer: 'autocomplete_search' },
+          sayt: { type: 'search_as_you_type' as const, max_shingle_size: 3 },
+        },
+      },
+      bengaliName:     {
+        type: 'text' as const,
+        analyzer: 'beauty_index',
+        search_analyzer: 'beauty_search',
+        fields: {
+          sayt: { type: 'search_as_you_type' as const, max_shingle_size: 3 },
+        },
+      },
       slug:            { type: 'keyword' as const },
-      description:     { type: 'text' as const, analyzer: 'beauty_search' },
-      brand:           { type: 'text' as const, analyzer: 'standard', fields: { keyword: { type: 'keyword' as const } } },
+      description:     { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search' },
+      brand:           {
+        type: 'text' as const,
+        analyzer: 'beauty_index',
+        search_analyzer: 'beauty_search',
+        fields: {
+          keyword: { type: 'keyword' as const },
+          sayt: { type: 'search_as_you_type' as const, max_shingle_size: 3 },
+        },
+      },
       brandSlug:       { type: 'keyword' as const },
       // Phase 2: category/subcategory are slug-safe keyword fields used by the shop URL contract.
       category:        { type: 'keyword' as const },
       categorySlug:    { type: 'keyword' as const },
-      categoryName:    { type: 'text' as const, analyzer: 'standard', fields: { keyword: { type: 'keyword' as const } } },
+      categoryName:    { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
       subcategory:     { type: 'keyword' as const },
       subcategorySlug: { type: 'keyword' as const },
-      subcategoryName: { type: 'text' as const, analyzer: 'standard', fields: { keyword: { type: 'keyword' as const } } },
+      subcategoryName: { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
       categoryHierarchy: { type: 'keyword' as const },
       categorySlugHierarchy: { type: 'keyword' as const },
       price:           { type: 'float' as const },
+      regularPrice:    { type: 'float' as const },
+      salePrice:       { type: 'float' as const },
       compareAtPrice:  { type: 'float' as const },
       discount:        { type: 'integer' as const },
       stock:           { type: 'integer' as const },
       inStock:         { type: 'boolean' as const },
+      hasVariants:     { type: 'boolean' as const },
+      variantCount:    { type: 'integer' as const },
+      variants:        { type: 'object' as const, enabled: false },
+      skinType:        { type: 'keyword' as const },
+      skinConcern:     { type: 'keyword' as const },
+      skinConcerns:    { type: 'keyword' as const },
+      primaryConcern:  { type: 'keyword' as const },
       // Phase 20: sellable-product visibility fields
       isActive:        { type: 'boolean' as const },
       deletedAt:       { type: 'date' as const },
@@ -224,15 +272,15 @@ export const productIndexMapping = {
       images:          { type: 'keyword' as const, index: false },
       sku:             { type: 'keyword' as const },
       tags:            { type: 'keyword' as const },
-      focusKeyword:    { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      secondaryKeywords: { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      searchTags:      { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      synonyms:        { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      banglaSearchTerms: { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      buyingIntentKeywords: { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      reviewKeywords:  { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      entities:        { type: 'text' as const, analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
-      ingredients:     { type: 'text' as const },
+      focusKeyword:    { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      secondaryKeywords: { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      searchTags:      { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      synonyms:        { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      banglaSearchTerms: { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      buyingIntentKeywords: { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      reviewKeywords:  { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      entities:        { type: 'text' as const, analyzer: 'beauty_index', search_analyzer: 'beauty_search', fields: { keyword: { type: 'keyword' as const } } },
+      ingredients:     { type: 'text' as const, analyzer: 'beauty_index' },
       isFeatured:      { type: 'boolean' as const },
       isNewArrival:    { type: 'boolean' as const },
       isFlashSale:     { type: 'boolean' as const },

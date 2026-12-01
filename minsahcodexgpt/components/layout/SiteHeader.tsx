@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import React, { useEffect, useRef, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import HomeSearch from '@/app/components/HomeSearch';
 import DynamicSearchWrapper from '@/components/search/DynamicSearchWrapper';
 import CategoryRail from '@/components/catalog/CategoryRail';
@@ -34,6 +35,18 @@ const DEFAULT_NAV_CATEGORIES = [
 
 let cachedNavCategories: { id: string; name: string; href: string }[] | null = null;
 
+function ActiveSearchQueryReader({ onChange }: { onChange: (q: string) => void }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const q = pathname?.startsWith('/shop') ? searchParams?.get('q') || '' : '';
+
+  useEffect(() => {
+    onChange(q);
+  }, [q, onChange]);
+
+  return null;
+}
+
 export default function SiteHeader() {
   const { items } = useCart();
   const { openDrawer } = useCartDrawer();
@@ -41,6 +54,7 @@ export default function SiteHeader() {
   const { savedLocation } = useDeliveryLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [activeSearchQuery, setActiveSearchQuery] = useState('');
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [wishlistCount, setWishlistCount] = useState<number>(0);
   const [mobileHeader, setMobileHeader] = useState<MobileHeaderConfig>(DEFAULT_MOBILE_HEADER_CONFIG);
@@ -184,14 +198,35 @@ export default function SiteHeader() {
       input?.select();
     };
 
+    const onOpenSearchEvent = () => {
+      if (window.innerWidth < 768) {
+        setMobileSearchOpen(true);
+        return;
+      }
+      const input = Array.from(
+        document.querySelectorAll<HTMLInputElement>(
+          '.search-area input, .search-area-tablet input'
+        )
+      ).find((el) => el.getClientRects().length > 0);
+      input?.focus();
+      input?.select();
+    };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('minsah:open-search', onOpenSearchEvent);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('minsah:open-search', onOpenSearchEvent);
+    };
   }, []);
 
   const closeMenu = () => setMenuOpen(false);
 
   return (
     <>
+      <Suspense fallback={null}>
+        <ActiveSearchQueryReader onChange={setActiveSearchQuery} />
+      </Suspense>
       <header
         ref={headerRef}
         data-all-icons-off={allMobileIconsOff ? 'true' : 'false'}
@@ -317,11 +352,14 @@ export default function SiteHeader() {
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.3-4.3" />
                       </svg>
-                      <span className="search-placeholder-text truncate text-xs">
-                        Search skincare, makeup...
+                      <span
+                        className={`search-placeholder-text truncate text-xs ${
+                          activeSearchQuery ? '!text-white font-semibold' : ''
+                        }`}
+                      >
+                        {activeSearchQuery || 'Search skincare, makeup...'}
                       </span>
                     </div>
-                    <span className="mobile-search-kbd text-[10px] px-1.5 py-0.5">/</span>
                   </button>
                 </DynamicSearchWrapper>
               </div>
@@ -401,10 +439,7 @@ export default function SiteHeader() {
                   !mobileHeader.showMenu ? 'hidden' : ''
                 }`}
                 type="button"
-                onClick={() => {
-                  console.log('[iOS DEBUG] Hamburger clicked');
-                  setMenuOpen((v) => !v);
-                }}
+                onClick={() => setMenuOpen((v) => !v)}
                 aria-expanded={menuOpen}
                 aria-controls="minsah-mobile-site-menu"
                 aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
@@ -454,11 +489,14 @@ export default function SiteHeader() {
                       <circle cx="11" cy="11" r="8" />
                       <path d="m21 21-4.3-4.3" />
                     </svg>
-                    <span className="search-placeholder-text">
-                      Search genuine skincare, makeup & more...
+                    <span
+                      className={`search-placeholder-text ${
+                        activeSearchQuery ? '!text-white font-semibold' : ''
+                      }`}
+                    >
+                      {activeSearchQuery || 'Search skincare, makeup, brands...'}
                     </span>
                   </div>
-                  <span className="mobile-search-kbd">/</span>
                 </button>
               </DynamicSearchWrapper>
             </div>

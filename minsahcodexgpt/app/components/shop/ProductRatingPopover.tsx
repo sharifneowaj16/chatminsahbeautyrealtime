@@ -252,7 +252,7 @@ export default function ProductRatingPopover({
             </span>
           </div>
           <p className="text-xs text-stone-500 mt-1">
-            {reviewCount.toLocaleString()} customer ratings
+            {reviewCount.toLocaleString('en-US')} customer ratings
           </p>
         </div>
 
@@ -270,36 +270,9 @@ export default function ProductRatingPopover({
         </button>
       </div>
 
-      {/* 5-Star Distribution Matrix (5 star down to 1 star) */}
-      <div className="mt-3.5 space-y-2">
-        {distribution.map((item) => (
-          <Link
-            key={`dist-${item.star}`}
-            href={targetReviewUrl}
-            onClick={(e) => {
-              e.stopPropagation();
-              setIsOpen(false);
-              onOpenChange?.(false);
-            }}
-            className="group/row flex items-center gap-2.5 text-xs select-none hover:bg-stone-50/70 p-0.5 rounded-md transition-colors"
-          >
-            <span className="w-10 text-[#007185] group-hover/row:underline group-hover/row:text-[#c7511f] font-medium shrink-0">
-              {item.star} star
-            </span>
-
-            <div className="flex-1 h-4 rounded-md border border-stone-300 bg-stone-50 overflow-hidden p-0.5">
-              <div
-                className="h-full bg-amber-500 rounded-xs transition-all duration-300"
-                style={{ width: `${item.percentage}%` }}
-              />
-            </div>
-
-            <span className="w-8 text-right text-[#007185] group-hover/row:underline group-hover/row:text-[#c7511f] font-medium shrink-0">
-              {item.percentage}%
-            </span>
-          </Link>
-        ))}
-      </div>
+      <p className="mt-3 rounded-lg bg-stone-50 border border-stone-200/70 px-3 py-2 text-xs text-stone-600 leading-relaxed">
+        Verified customer ratings for <strong className="text-stone-900">{product.name}</strong>. Open the product page to read full reviews and breakdown.
+      </p>
 
       {/* Divider */}
       <div className="border-t border-stone-100 my-3.5" />

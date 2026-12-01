@@ -35,6 +35,7 @@ export type SearchApiSort =
  */
 export interface CanonicalSearchProduct {
   id: string;
+  sku?: string;
   name: string;
   slug: string;
   description?: string;
@@ -82,6 +83,9 @@ export interface CanonicalSearchProduct {
   isNew?: boolean;
   hasVariants?: boolean;
   variantCount?: number;
+  variants?: ProductSuggestionVariant[];
+  skinType?: string[];
+  skinConcerns?: string[];
   createdAt?: string | Date;
   updatedAt?: string | Date;
   score?: number | null;
@@ -104,9 +108,13 @@ export interface ProductSuggestion {
   type: 'product';
   text: string;
   productId: string;
+  sku?: string;
   productName: string;
   slug: string;
+  brand?: string;
+  category?: string;
   price: number;
+  compareAtPrice?: number | null;
   image?: string;
   badges?: string[];
   source?: string;

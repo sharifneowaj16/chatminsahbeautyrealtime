@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
       id: cat.id,
       name: cat.name,
       slug: cat.slug,
-      href: `/shop?category=${cat.name}`,
+      href: `/shop?category=${encodeURIComponent(cat.name)}`,
       icon: cat.image || undefined,
       productCount: cat._count.products,
       status: cat.isActive ? 'active' : 'inactive',

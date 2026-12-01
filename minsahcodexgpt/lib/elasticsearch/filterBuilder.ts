@@ -11,6 +11,7 @@
  */
 
 import { esClient, PRODUCT_INDEX } from '../elasticsearch';
+import { buildActiveProductESFilters } from '../search/activeProductFilter';
 
 export interface SearchFacets {
   categories: Array<{ value: string; count: number }>;
@@ -137,7 +138,7 @@ export async function getAvailableFilters(
   } = {}
 ): Promise<SearchFacets> {
   const must: any[] = [];
-  const filter: any[] = [];
+  const filter: any[] = [...buildActiveProductESFilters()];
 
   if (query.trim()) {
     must.push({

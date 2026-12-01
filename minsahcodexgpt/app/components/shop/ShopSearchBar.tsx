@@ -57,6 +57,7 @@ export default function ShopSearchBar() {
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const searchId = useId();
   const listboxId = `${searchId}-shop-search-suggestions`;
   const getOptionId = (index: number) => `${searchId}-shop-search-option-${index}`;
@@ -78,20 +79,37 @@ export default function ShopSearchBar() {
   }, []);
 
   const fetchSuggestions = useCallback(async (q: string) => {
+    abortRef.current?.abort();
     if (!q.trim()) {
       setSuggestions([]);
+      setIsLoading(false);
       return;
     }
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(q)}&limit=8`);
+      const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(q)}&limit=8`, {
+        signal: controller.signal,
+      });
       const data = await res.json();
-      if (data.success) setSuggestions(data.suggestions ?? []);
+      if (!controller.signal.aborted && data.success) {
+        setSuggestions(data.suggestions ?? []);
+      }
     } catch {
       // Suggestions are progressive enhancement only.
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+      }
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      abortRef.current?.abort();
+    };
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

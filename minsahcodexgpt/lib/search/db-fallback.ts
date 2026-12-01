@@ -2,6 +2,7 @@ import prisma from '@/lib/prisma';
 import { sanitizeQuery, validateNumericParam } from '@/lib/elasticsearch/utils';
 import { ACTIVE_PRODUCT_PRISMA_WHERE } from '@/lib/search/activeProductFilter';
 import { resolveProductTrustBadges } from '@/lib/shopTrust';
+import { resolveProductOffer } from '@/lib/commerce/product-offer';
 
 type SearchParamsLike = URLSearchParams;
 type MoneyLike = number | string | bigint | null | undefined | { toString(): string };
@@ -19,8 +20,15 @@ type FallbackProduct = {
   slug: string;
   description?: string | null;
   price: MoneyLike;
+  salePrice?: MoneyLike;
+  offerStartDate?: Date | string | null;
+  offerEndDate?: Date | string | null;
   compareAtPrice?: MoneyLike;
   quantity?: number | null;
+  trackInventory?: boolean | null;
+  allowBackorder?: boolean | null;
+  skinType?: string[] | null;
+  primaryConcern?: string | null;
   sku?: string | null;
   isActive?: boolean | null;
   deletedAt?: Date | string | null;
@@ -59,7 +67,10 @@ type FallbackProduct = {
     sku: string;
     name: string;
     price: MoneyLike;
+    salePrice?: MoneyLike;
     quantity?: number | null;
+    isActive?: boolean | null;
+    deletedAt?: Date | string | null;
     attributes?: unknown;
     image?: string | null;
   }>;
@@ -226,14 +237,19 @@ function collectTags(product: FallbackProduct): string[] {
 }
 
 function transformFallbackProduct(product: FallbackProduct): DatabaseSearchFallbackResponse['products'][number] {
-  const price = toNumber(product.price);
-  const compareAtPrice = product.compareAtPrice == null ? null : toNumber(product.compareAtPrice);
+  const offer = resolveProductOffer({ product });
+  const price = offer.effectivePrice;
+  const compareAtBase = Math.max(offer.compareAtPrice ?? 0, offer.saleState === 'active' ? offer.regularPrice : 0);
+  const compareAtPrice = compareAtBase > price ? compareAtBase : offer.compareAtPrice;
   const discount = compareAtPrice && compareAtPrice > price
     ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
     : 0;
   const hierarchy = buildCategoryHierarchy(product.category ?? null);
   const images = (product.images ?? []).map((image) => image.url).filter(Boolean);
-  const stock = product.quantity ?? 0;
+  const activeVariants = (product.variants ?? []).filter((v) => v.isActive !== false && v.deletedAt == null);
+  const stock = activeVariants.length > 0
+    ? activeVariants.reduce((sum, v) => sum + Math.max(0, v.quantity ?? 0), 0)
+    : (product.quantity ?? 0);
   const trustBadges = resolveProductTrustBadges({
     ...product,
     price,
@@ -273,17 +289,20 @@ function transformFallbackProduct(product: FallbackProduct): DatabaseSearchFallb
     isFlashSale: product.flashSaleEligible === true,
     isNewArrival: product.isNew === true,
     score: null,
-    hasVariants: Boolean(product.variants && product.variants.length > 0),
-    variants: (product.variants ?? []).map((variant) => ({
-      id: variant.id,
-      sku: variant.sku ?? '',
-      name: variant.name,
-      price: toNumber(variant.price),
-      stock: variant.quantity ?? 0,
-      quantity: variant.quantity ?? 0,
-      attributes: (variant.attributes as Record<string, string>) || {},
-      image: variant.image ?? null,
-    })),
+    hasVariants: activeVariants.length > 0,
+    variants: activeVariants.map((variant) => {
+      const vOffer = resolveProductOffer({ product, variant });
+      return {
+        id: variant.id,
+        sku: variant.sku ?? '',
+        name: variant.name,
+        price: vOffer.effectivePrice,
+        stock: vOffer.availableQuantity,
+        quantity: vOffer.availableQuantity,
+        attributes: (variant.attributes as Record<string, string>) || {},
+        image: variant.image ?? null,
+      };
+    }),
   };
 }
 
@@ -478,8 +497,17 @@ function buildWhere(params: SearchParamsLike): Record<string, unknown> {
       OR: [
         { discountPercentage: { gt: 0 } },
         { flashSaleEligible: true },
+        { salePrice: { not: null } },
       ],
     });
+  }
+
+  const discountParam = params.get('discount');
+  if (discountParam) {
+    const minDiscount = Number(discountParam);
+    if (Number.isFinite(minDiscount) && minDiscount > 0) {
+      andFilters.push({ discountPercentage: { gte: minDiscount } });
+    }
   }
 
   return {
@@ -546,16 +574,43 @@ const productInclude = {
     orderBy: { sortOrder: 'asc' as const },
   },
   variants: {
+    where: { isActive: true, deletedAt: null },
     select: {
       id: true,
       sku: true,
       name: true,
       price: true,
+      salePrice: true,
       quantity: true,
+      isActive: true,
+      deletedAt: true,
       attributes: true,
       image: true,
     },
-    take: 12,
+    take: 16,
+  },
+};
+
+const facetLightSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  price: true,
+  salePrice: true,
+  offerStartDate: true,
+  offerEndDate: true,
+  compareAtPrice: true,
+  quantity: true,
+  averageRating: true,
+  skinType: true,
+  primaryConcern: true,
+  brand: { select: { name: true, slug: true } },
+  category: {
+    select: {
+      name: true,
+      slug: true,
+      parent: { select: { name: true, slug: true, parent: { select: { name: true, slug: true } } } },
+    },
   },
 };
 
@@ -583,14 +638,19 @@ export async function executeDatabaseSearchFallback(
     } as any),
     prisma.product.findMany({
       where,
-      include: productInclude,
-      orderBy: buildOrderBy(sort) as any,
-      take: 500,
+      select: facetLightSelect,
+      take: 400,
     } as any),
   ]);
 
   const products = (rows as FallbackProduct[]).map(transformFallbackProduct);
   const facetProducts = (facetRows as FallbackProduct[]).map(transformFallbackProduct);
+  const facetSkinTypes = countFacet(
+    (facetRows as FallbackProduct[]).flatMap((r) => (r.skinType || []).map((s) => s.trim().toLowerCase()))
+  );
+  const facetConcerns = countFacet(
+    (facetRows as FallbackProduct[]).map((r) => (r.primaryConcern || '').trim().toLowerCase()).filter(Boolean)
+  );
   const prices = facetProducts.map((product) => product.price).filter((price) => Number.isFinite(price));
   const duration = Date.now() - startTime;
   const filters = getFilterSummary(params, sort);
@@ -617,8 +677,8 @@ export async function executeDatabaseSearchFallback(
       categories: countFacet(facetProducts.map((product) => product.category)),
       brands: countFacet(facetProducts.map((product) => product.brand)),
       priceRanges: buildPriceRanges(facetProducts),
-      skinTypes: [],
-      concerns: [],
+      skinTypes: facetSkinTypes,
+      concerns: facetConcerns,
       availability: [
         { label: 'In Stock', value: 'in_stock', count: facetProducts.filter((product) => product.inStock).length },
         { label: 'Out of Stock', value: 'out_of_stock', count: facetProducts.filter((product) => !product.inStock).length },

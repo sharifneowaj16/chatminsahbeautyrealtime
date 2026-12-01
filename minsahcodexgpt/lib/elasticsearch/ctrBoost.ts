@@ -45,7 +45,7 @@ export async function getQueryCTRData(
   const normalized = query.toLowerCase().trim();
   if (!normalized) return [];
 
-  const cacheKey = `search:ctr:${normalized}`;
+  const cacheKey = `search:ctr:cache:${normalized}`;
 
   // ── Try Redis cache first ──────────────────────────────────────────
   if (redis) {

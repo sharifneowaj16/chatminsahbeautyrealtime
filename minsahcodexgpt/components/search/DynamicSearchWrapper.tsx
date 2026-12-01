@@ -12,12 +12,17 @@ interface DynamicSearchWrapperProps {
   className?: string;
 }
 
+let cachedSearchBarStyle: SearchBarStyleId | null = null;
+let searchBarStylePromise: Promise<SearchBarStyleId | null> | null = null;
+
 export const DynamicSearchWrapper: React.FC<DynamicSearchWrapperProps> = ({
   styleId: controlledStyleId,
   children,
   className = '',
 }) => {
-  const [styleId, setStyleId] = useState<SearchBarStyleId>(controlledStyleId || 'style-01');
+  const [styleId, setStyleId] = useState<SearchBarStyleId>(
+    controlledStyleId || cachedSearchBarStyle || 'style-01'
+  );
 
   useEffect(() => {
     if (controlledStyleId) {
@@ -25,25 +30,39 @@ export const DynamicSearchWrapper: React.FC<DynamicSearchWrapperProps> = ({
       return;
     }
 
-    // Read active search bar style from public navigation config
-    fetch('/api/navigation-config')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data?.config?.searchBarStyle) {
-          setStyleId(data.config.searchBarStyle);
-        }
-      })
-      .catch(() => {});
+    let active = true;
+    if (cachedSearchBarStyle) {
+      setStyleId(cachedSearchBarStyle);
+    } else {
+      if (!searchBarStylePromise) {
+        searchBarStylePromise = fetch('/api/navigation-config')
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            const next = (data?.config?.searchBarStyle as SearchBarStyleId | undefined) || null;
+            if (next) cachedSearchBarStyle = next;
+            return next;
+          })
+          .catch(() => null)
+          .finally(() => {
+            searchBarStylePromise = null;
+          });
+      }
+      void searchBarStylePromise.then((next) => {
+        if (active && next) setStyleId(next);
+      });
+    }
 
     const handleUpdate = (e: Event) => {
       const customEvent = e as CustomEvent<{ searchBarStyle?: SearchBarStyleId }>;
       if (customEvent.detail?.searchBarStyle) {
+        cachedSearchBarStyle = customEvent.detail.searchBarStyle;
         setStyleId(customEvent.detail.searchBarStyle);
       }
     };
 
     window.addEventListener('minsah:navigation-config-updated', handleUpdate);
     return () => {
+      active = false;
       window.removeEventListener('minsah:navigation-config-updated', handleUpdate);
     };
   }, [controlledStyleId]);

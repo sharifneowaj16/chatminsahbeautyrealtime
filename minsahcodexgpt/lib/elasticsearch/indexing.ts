@@ -12,6 +12,7 @@
 import { esClient, PRODUCT_INDEX, productIndexMapping, indexExists } from '../elasticsearch';
 import { isSellableSearchProduct, transformProductToES } from '../search/productTransformer';
 import { ACTIVE_PRODUCT_PRISMA_WHERE, buildActiveProductESFilters } from '../search/activeProductFilter';
+import { cacheDeletePattern } from '../cache/redis';
 import prisma from '../prisma';
 
 // ─── Prisma include for full product data ──────────────────────────────
@@ -20,8 +21,32 @@ const productInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   category: { include: { parent: { include: { parent: true } } } },
   brand: true,
-  reviews: { select: { rating: true } },
+  reviews: { where: { isApproved: true }, select: { rating: true } },
+  variants: {
+    where: { isActive: true, deletedAt: null },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      price: true,
+      salePrice: true,
+      quantity: true,
+      isActive: true,
+      deletedAt: true,
+      attributes: true,
+      image: true,
+    },
+    take: 25,
+  },
 } as const;
+
+export async function invalidateSearchCaches(): Promise<void> {
+  await Promise.allSettled([
+    cacheDeletePattern('cache:search:p1:*'),
+    cacheDeletePattern('cache:suggest:*'),
+    cacheDeletePattern('search:v1:trending:*'),
+  ]);
+}
 
 // ─── Create index with mappings ────────────────────────────────────────
 
@@ -175,7 +200,7 @@ export async function bulkIndexProducts(
 
 // ─── Index ALL products from database ──────────────────────────────────
 
-export async function indexAllProducts(): Promise<boolean> {
+export async function indexAllProducts(targetIndex: string = PRODUCT_INDEX): Promise<boolean> {
   const BATCH_SIZE = 500;
 
   try {
@@ -205,7 +230,7 @@ export async function indexAllProducts(): Promise<boolean> {
       const operations = products.flatMap((product) => {
         const doc = transformProductToES(product);
         return [
-          { index: { _index: PRODUCT_INDEX, _id: product.id } },
+          { index: { _index: targetIndex, _id: product.id } },
           doc,
         ];
       });
@@ -223,15 +248,13 @@ export async function indexAllProducts(): Promise<boolean> {
       }
 
       indexed += products.length;
-      console.log(`📦 Progress: ${indexed}/${total}`);
+      console.log(`📦 Progress (${targetIndex}): ${indexed}/${total}`);
       skip += BATCH_SIZE;
     }
 
-    // Refresh once at the end
-    await esClient.indices.refresh({ index: PRODUCT_INDEX });
-
-    const stats = await esClient.count({ index: PRODUCT_INDEX });
-    console.log(`✅ Total documents in index: ${stats.count}`);
+    await esClient.indices.refresh({ index: targetIndex });
+    const stats = await esClient.count({ index: targetIndex });
+    console.log(`✅ Total documents in ${targetIndex}: ${stats.count}`);
 
     return true;
   } catch (error) {
@@ -240,29 +263,56 @@ export async function indexAllProducts(): Promise<boolean> {
   }
 }
 
-// ─── Reindex all (delete + recreate + index) ───────────────────────────
+// ─── Zero-Downtime Alias Reindex (ES 9.2 Best Practice) ────────────────
 
 export async function reindexAllProducts(): Promise<boolean> {
+  const versionedIndex = `${PRODUCT_INDEX}_v${Date.now()}`;
   try {
-    console.log('🔄 Starting full reindex…');
+    console.log(`🔄 Starting zero-downtime reindex -> ${versionedIndex}`);
 
-    const exists = await indexExists(PRODUCT_INDEX);
+    await esClient.indices.create({
+      index: versionedIndex,
+      settings: productIndexMapping.settings,
+      mappings: productIndexMapping.mappings,
+    });
 
-    if (exists) {
-      console.log('🗑️  Deleting existing index…');
-      await esClient.indices.delete({ index: PRODUCT_INDEX });
+    const ok = await indexAllProducts(versionedIndex);
+    if (!ok) {
+      await esClient.indices.delete({ index: versionedIndex }).catch(() => {});
+      return false;
     }
 
-    console.log('📦 Creating new index…');
-    await createProductIndex();
+    const aliasExists = await esClient.indices.existsAlias({ name: PRODUCT_INDEX }).catch(() => false);
+    if (aliasExists) {
+      const aliasMap = await esClient.indices.getAlias({ name: PRODUCT_INDEX }).catch(() => ({} as Record<string, unknown>));
+      const oldIndices = Object.keys(aliasMap).filter((idx) => idx !== versionedIndex);
+      const actions: Array<
+        | { remove: { index: string; alias: string } }
+        | { add: { index: string; alias: string; is_write_index: boolean } }
+      > = [
+        ...oldIndices.map((idx) => ({ remove: { index: idx, alias: PRODUCT_INDEX } })),
+        { add: { index: versionedIndex, alias: PRODUCT_INDEX, is_write_index: true } },
+      ];
+      await esClient.indices.updateAliases({ actions });
+      for (const oldIdx of oldIndices) {
+        await esClient.indices.delete({ index: oldIdx }).catch(() => {});
+      }
+    } else {
+      const concreteExists = await indexExists(PRODUCT_INDEX);
+      if (concreteExists) {
+        await esClient.indices.delete({ index: PRODUCT_INDEX });
+      }
+      await esClient.indices.updateAliases({
+        actions: [{ add: { index: versionedIndex, alias: PRODUCT_INDEX, is_write_index: true } }],
+      });
+    }
 
-    console.log('📊 Indexing all products…');
-    await indexAllProducts();
-
-    console.log('✅ Reindex completed');
+    await invalidateSearchCaches();
+    console.log(`✅ Zero-downtime reindex complete: alias "${PRODUCT_INDEX}" -> ${versionedIndex}`);
     return true;
   } catch (error) {
     console.error('❌ Error reindexing products:', error);
+    await esClient.indices.delete({ index: versionedIndex }).catch(() => {});
     return false;
   }
 }

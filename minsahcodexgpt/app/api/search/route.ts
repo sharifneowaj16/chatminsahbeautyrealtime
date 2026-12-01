@@ -21,6 +21,7 @@ import {
 // ✅ Type definitions for search
 interface ProductSource {
   id: string;
+  sku?: string;
   name: string;
   slug: string;
   description?: string;
@@ -102,6 +103,8 @@ interface ElasticsearchSearchResponse {
     categories?: { buckets: AggregationBucket[] };
     brands?: { buckets: AggregationBucket[] };
     price_ranges?: { buckets: AggregationBucket[] };
+    skin_types?: { buckets: AggregationBucket[] };
+    concerns?: { buckets: AggregationBucket[] };
     availability?: { buckets: Record<string, { doc_count: number }> };
     ratings?: { buckets: Record<string, { doc_count: number }> };
     avg_price?: { value?: number };
@@ -344,6 +347,8 @@ export async function GET(request: NextRequest) {
     const skinType = normalizeCsvParam(searchParams.get('skinType'));
     const skinConcern = normalizeCsvParam(searchParams.get('skinConcern'));
     const saleOnly = searchParams.get('saleOnly') === 'true';
+    const minDiscountParam = searchParams.get('discount');
+    const minDiscount = minDiscountParam ? parseFloat(minDiscountParam) : null;
 
     const page = validateNumericParam(searchParams.get('page'), 1, 1, 1000);
     const limit = validateNumericParam(searchParams.get('limit'), 20, 1, 100);
@@ -407,7 +412,12 @@ export async function GET(request: NextRequest) {
           query: query,
           fields: [
             'name^5',
+            'bengaliName^4.5',
+            'sku^4.5',
             'name.autocomplete^4',
+            'name.sayt^3.5',
+            'name.sayt._2gram^3',
+            'name.sayt._3gram^2.5',
             'brand^3.5',
             'brand.keyword^4',
             'brandSlug^2.5',
@@ -546,6 +556,10 @@ export async function GET(request: NextRequest) {
           minimum_should_match: 1,
         },
       });
+      userFilterCount += 1;
+    }
+    if (minDiscount != null && Number.isFinite(minDiscount) && minDiscount > 0) {
+      filter.push({ range: { discount: { gte: minDiscount } } });
       userFilterCount += 1;
     }
 
@@ -706,6 +720,12 @@ export async function GET(request: NextRequest) {
               { key: 'over-2000', from: 2000 },
             ]
           }
+        },
+        skin_types: {
+          terms: { field: 'skinType', size: 20 },
+        },
+        concerns: {
+          terms: { field: 'skinConcerns', size: 20 },
         },
         availability: {
           filters: {
@@ -870,7 +890,6 @@ export async function GET(request: NextRequest) {
                 { term: { isFeatured: { value: true, boost: 2 } } },
                 { term: { isFlashSale: { value: true, boost: 1.5 } } },
               ],
-              minimum_should_match: 1,
             }
           } as any,
           sort: [{ _score: { order: 'desc' as const } }, { rating: { order: 'desc' as const } }],
@@ -961,8 +980,16 @@ export async function GET(request: NextRequest) {
           count: bucket.doc_count,
         })) || [],
         priceRanges: response.aggregations?.price_ranges?.buckets.map(buildPriceRangeFacet) || [],
-        skinTypes: [],
-        concerns: [],
+        skinTypes: response.aggregations?.skin_types?.buckets.map((bucket) => ({
+          label: bucket.key.replace(/(^|\s|-)\S/g, (c) => c.toUpperCase()),
+          value: bucket.key,
+          count: bucket.doc_count,
+        })) || [],
+        concerns: response.aggregations?.concerns?.buckets.map((bucket) => ({
+          label: bucket.key.replace(/-/g, ' ').replace(/(^|\s)\S/g, (c) => c.toUpperCase()),
+          value: bucket.key,
+          count: bucket.doc_count,
+        })) || [],
         availability: Object.entries(response.aggregations?.availability?.buckets || {}).map(([value, bucket]) => ({
           label: value === 'in_stock' ? 'In Stock' : 'Out of Stock',
           value,

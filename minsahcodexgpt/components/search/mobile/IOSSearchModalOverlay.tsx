@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Plus, Search, Sparkles } from "lucide-react";
 import { useCart } from "@/contexts/CartContext";
 import { useCartDrawer } from "@/contexts/CartDrawerContext";
 import { IOSSmoothSearchBar } from "./IOSSmoothSearchBar";
@@ -27,8 +27,15 @@ export function IOSSearchModalOverlay({
   const { openDrawer: openCartDrawer } = useCartDrawer();
 
   const [internalOpen, setInternalOpen] = useState(false);
+  type LiveSearchItem = SearchResultItem & {
+    sku?: string;
+    hasVariants?: boolean;
+    inStock?: boolean;
+    stock?: number;
+  };
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [results, setResults] = useState<LiveSearchItem[]>([]);
+  const [queryChips, setQueryChips] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const lastRequestedQueryRef = useRef("");
@@ -113,22 +120,37 @@ export function IOSSearchModalOverlay({
         .then((data) => {
           if (lastRequestedQueryRef.current !== normalizedQuery) return;
           if (data?.suggestions && Array.isArray(data.suggestions)) {
-            const mappedResults: SearchResultItem[] = data.suggestions
+            const mappedResults: LiveSearchItem[] = data.suggestions
               .filter((item: any) => item.type === "product")
               .map((item: any) => ({
                 id: item.productId || item.id,
+                sku: item.sku || undefined,
                 name: item.productName || item.text,
                 brand: item.brand || "",
                 priceBdt: Number(item.price) || 0,
-                originalPriceBdt: item.originalPrice ? Number(item.originalPrice) : undefined,
-                rating: 5.0,
+                originalPriceBdt:
+                  item.compareAtPrice && Number(item.compareAtPrice) > Number(item.price)
+                    ? Number(item.compareAtPrice)
+                    : item.originalPrice
+                      ? Number(item.originalPrice)
+                      : undefined,
+                rating: Number(item.rating) || 0,
                 imageUrl: item.image || "/images/categories/Serum.png",
                 slug: item.slug,
                 category: item.category || "",
+                hasVariants: Boolean(item.hasVariants),
+                inStock: item.inStock !== false,
+                stock: typeof item.stock === "number" ? item.stock : undefined,
               }));
+            const chips = data.suggestions
+              .filter((item: any) => item.type !== "product" && typeof item.text === "string")
+              .map((item: any) => String(item.text))
+              .slice(0, 5);
             setResults(mappedResults);
+            setQueryChips(chips);
           } else {
             setResults([]);
+            setQueryChips([]);
           }
         })
         .catch(() => {
@@ -154,7 +176,23 @@ export function IOSSearchModalOverlay({
     saveRecentSearch(selected);
   };
 
-  const handleProductClick = (item: SearchResultItem) => {
+  const handleProductClick = (item: SearchResultItem, position = 1) => {
+    if (query.trim().length >= 2) {
+      void fetch("/api/search/clicks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          query: query.trim(),
+          productId: item.id,
+          productName: item.name,
+          position: Math.max(1, position),
+          resultCount: Math.max(1, results.length),
+          category: item.category || undefined,
+          price: item.priceBdt,
+        }),
+      }).catch(() => {});
+    }
     saveRecentSearch(item.name);
     handleClose();
     if (item.slug) {
@@ -164,13 +202,21 @@ export function IOSSearchModalOverlay({
     }
   };
 
-  const handleAddToCart = (e: React.MouseEvent, item: SearchResultItem) => {
+  const handleAddToCart = (e: React.MouseEvent, item: LiveSearchItem) => {
     e.stopPropagation();
+    if (item.inStock === false || (typeof item.stock === "number" && item.stock <= 0)) {
+      return;
+    }
+    if (item.hasVariants) {
+      handleProductClick(item);
+      return;
+    }
+    const resolvedSku = item.sku || item.id;
     addItem({
       id: item.id,
       productId: item.id,
-      sku: (item as any).sku || item.id,
-      productSku: (item as any).sku || item.id,
+      sku: resolvedSku,
+      productSku: resolvedSku,
       name: item.name,
       price: item.priceBdt,
       quantity: 1,
@@ -232,9 +278,29 @@ export function IOSSearchModalOverlay({
                 {isLoading ? "Searching live catalog..." : `Search Results (${results.length})`}
               </span>
               <span className="text-[10px] text-[#4b6723] font-semibold bg-[#EAF7D8] px-2 py-0.5 rounded-full border border-[#4b6723]/20">
-                100% Authentic Korean Stock
+                100% Authentic Products
               </span>
             </div>
+
+            {queryChips.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {queryChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => {
+                      saveRecentSearch(chip);
+                      handleClose();
+                      router.push(`/shop?q=${encodeURIComponent(chip)}`);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#1c3a13]/20 bg-[#F8FAF7] px-3 py-1 text-xs font-semibold text-[#062402] active:scale-95"
+                  >
+                    <Sparkles className="w-3 h-3 text-[#4b6723]" />
+                    <span>{chip}</span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {isLoading ? (
               <div className="py-10 flex flex-col items-center justify-center gap-2 text-stone-500">
@@ -243,9 +309,7 @@ export function IOSSearchModalOverlay({
               </div>
             ) : results.length === 0 ? (
               <div className="py-8 text-center space-y-2">
-                <span className="material-symbols-outlined text-4xl text-[#43483f]">
-                  manage_search
-                </span>
+                <Search className="w-8 h-8 mx-auto text-[#43483f]" />
                 <p className="text-xs font-semibold text-[#181C1A]">
                   No matching products found for &quot;{query}&quot;
                 </p>
@@ -255,10 +319,10 @@ export function IOSSearchModalOverlay({
               </div>
             ) : (
               <div className="space-y-2">
-                {results.map((item) => (
+                {results.map((item, idx) => (
                   <div
                     key={item.id}
-                    onClick={() => handleProductClick(item)}
+                    onClick={() => handleProductClick(item, idx + 1)}
                     className="p-2.5 rounded-2xl bg-[#F8FAF7] border border-[#E2DED8]/60 flex items-center justify-between gap-3 shadow-xs hover:bg-white active:scale-[0.99] transition-all cursor-pointer"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -282,11 +346,11 @@ export function IOSSearchModalOverlay({
                         </h4>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           <span className="text-xs font-bold text-[#062402]">
-                            ৳{item.priceBdt.toLocaleString()}
+                            ৳{item.priceBdt.toLocaleString('en-US')}
                           </span>
                           {item.originalPriceBdt && (
                             <span className="text-[10px] text-[#43483f] line-through">
-                              ৳{item.originalPriceBdt.toLocaleString()}
+                              ৳{item.originalPriceBdt.toLocaleString('en-US')}
                             </span>
                           )}
                         </div>
@@ -299,7 +363,7 @@ export function IOSSearchModalOverlay({
                       className="w-8 h-8 rounded-full bg-[#062402] text-white flex items-center justify-center shrink-0 active:scale-90 hover:bg-[#1c3a13] transition-all shadow-xs"
                       aria-label="Add to bag"
                     >
-                      <span className="material-symbols-outlined text-[17px]">add</span>
+                      <Plus className="w-4 h-4" />
                     </button>
                   </div>
                 ))}

@@ -17,7 +17,6 @@ import { StockAlertCoordinator } from '@/components/stock-alert/mobile/StockAler
 import NotificationPreviewModal from '@/components/notifications/preview/NotificationPreviewModal';
 import DeliveryLocationModal from '@/components/delivery/location/DeliveryLocationModal';
 import ProductComparisonDesktopModal from '@/components/compare/ProductComparisonDesktopModal';
-import IOSSearchModalOverlay from '@/components/search/mobile/IOSSearchModalOverlay';
 import MemberAuthModal from '@/components/auth/MemberAuthModal';
 
 const seedSans = localFont({
@@ -231,7 +230,6 @@ export default function RootLayout({
                       <StockAlertCoordinator />
                       <NotificationPreviewModal />
                       <ProductComparisonDesktopModal />
-                      <IOSSearchModalOverlay />
                       <MemberAuthModal />
                     </DeliveryLocationProvider>
                   </CartDrawerProvider>

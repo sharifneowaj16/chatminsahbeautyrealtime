@@ -4,11 +4,15 @@ export const SHOP_LISTING_CACHE_CONTROL = 'public, max-age=60, stale-while-reval
 // stay indexed for ranking/highlighting, but are not returned to the shop grid.
 export const SHOP_SEARCH_SOURCE_FIELDS = [
   'id',
+  'sku',
   'name',
   'slug',
   'price',
+  'regularPrice',
+  'salePrice',
   'compareAtPrice',
   'discount',
+  'image',
   'images',
   'brand',
   'brandSlug',
@@ -40,6 +44,12 @@ export const SHOP_SEARCH_SOURCE_FIELDS = [
   'isFeatured',
   'isFlashSale',
   'isNewArrival',
+  'hasVariants',
+  'variantCount',
+  'variants',
+  'skinType',
+  'skinConcerns',
+  'primaryConcern',
   'createdAt',
 ] as const;
 

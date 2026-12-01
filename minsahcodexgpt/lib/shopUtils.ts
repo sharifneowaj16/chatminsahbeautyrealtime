@@ -316,12 +316,18 @@ export function getActiveFilters(filters: ShopFilters): ActiveFilter[] {
   }
 
   if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
-    const min = filters.minPrice || 0;
-    const max = filters.maxPrice || Infinity;
+    const hasMin = filters.minPrice !== undefined && Number.isFinite(filters.minPrice);
+    const hasMax = filters.maxPrice !== undefined && Number.isFinite(filters.maxPrice);
+    const label =
+      hasMin && hasMax
+        ? `${formatPrice(filters.minPrice!)} – ${formatPrice(filters.maxPrice!)}`
+        : hasMin
+          ? `${formatPrice(filters.minPrice!)}+`
+          : `Under ${formatPrice(filters.maxPrice!)}`;
     active.push({
       type: 'price',
-      label: `${formatPrice(min)} - ${formatPrice(max)}`,
-      value: `${min}-${max}`,
+      label,
+      value: `${filters.minPrice ?? ''}-${filters.maxPrice ?? ''}`,
       param: 'price',
     });
   }
@@ -383,6 +389,15 @@ export function getActiveFilters(filters: ShopFilters): ActiveFilter[] {
       label: 'Sale Items',
       value: 'true',
       param: 'saleOnly',
+    });
+  }
+
+  if (filters.discount !== undefined && Number.isFinite(filters.discount) && filters.discount > 0) {
+    active.push({
+      type: 'availability',
+      label: `${filters.discount}%+ OFF`,
+      value: String(filters.discount),
+      param: 'discount',
     });
   }
 

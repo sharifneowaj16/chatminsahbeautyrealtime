@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { ArrowUpLeft, Clock, Search, Sparkles, TrendingUp } from "lucide-react";
 import { PopularSearchTag } from "./types";
 
 interface SearchSpotlightDropdownProps {
@@ -48,13 +49,11 @@ export function SearchSpotlightDropdown({
           <>
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#43483f] flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[15px] text-[#4b6723]">
-                  trending_up
-                </span>
+                <TrendingUp className="w-3.5 h-3.5 text-[#4b6723]" />
                 Popular Categories
               </span>
               <span className="text-[10px] text-[#4b6723] font-semibold bg-[#EAF7D8] px-2 py-0.5 rounded-full border border-[#4b6723]/20">
-                Verified Authentic Batches
+                100% Authentic
               </span>
             </div>
 
@@ -67,9 +66,7 @@ export function SearchSpotlightDropdown({
                   onClick={() => onSelectTag(tag.query)}
                   className="px-3 py-1.5 rounded-full bg-[#efeeeb] hover:bg-[#EAF7D8] hover:text-[#1c3a13] text-[#1a1c1a] text-xs font-medium transition-all active:scale-95 flex items-center gap-1 shadow-2xs border border-[#E2DED8]/40"
                 >
-                  <span className="material-symbols-outlined text-[13px] text-[#4b6723]">
-                    {tag.icon || 'spa'}
-                  </span>
+                  <Sparkles className="w-3 h-3 text-[#4b6723]" />
                   <span>{tag.label}</span>
                 </button>
               ))}
@@ -82,7 +79,7 @@ export function SearchSpotlightDropdown({
           <div className="pt-2 border-t border-[#E2DED8]/40 space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#43483f] flex items-center gap-1">
-                <span className="material-symbols-outlined text-[14px]">history</span>
+                <Clock className="w-3.5 h-3.5" />
                 Recent Searches
               </span>
               {onClearRecent && (
@@ -104,14 +101,10 @@ export function SearchSpotlightDropdown({
                   className="w-full text-left py-1.5 px-2 rounded-lg hover:bg-[#efeeeb] text-xs text-[#1a1c1a] flex items-center justify-between group transition-colors"
                 >
                   <span className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[15px] text-[#43483f]">
-                      search
-                    </span>
+                    <Search className="w-3.5 h-3.5 text-[#43483f]" />
                     {term}
                   </span>
-                  <span className="material-symbols-outlined text-[14px] text-[#43483f] opacity-0 group-hover:opacity-100 transition-opacity">
-                    north_west
-                  </span>
+                  <ArrowUpLeft className="w-3.5 h-3.5 text-[#43483f] opacity-0 group-hover:opacity-100 transition-opacity" />
                 </button>
               ))}
             </div>

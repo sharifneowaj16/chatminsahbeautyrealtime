@@ -18,11 +18,9 @@ import {
   type DeleteJobData,
 } from '@/lib/queue/productQueue';
 import { isSellableSearchProduct, transformProductToES } from '@/lib/search/productTransformer';
-import { ACTIVE_PRODUCT_PRISMA_WHERE } from '@/lib/search/activeProductFilter';
+import { invalidateSearchCaches, reindexAllProducts } from '@/lib/elasticsearch/indexing';
 import { esClient, PRODUCT_INDEX } from '@/lib/elasticsearch';
 import prisma from '@/lib/prisma';
-
-const BATCH_SIZE = 500;
 
 // ─── Prisma include ────────────────────────────────────────────────────
 
@@ -30,7 +28,23 @@ const productInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   category: { include: { parent: { include: { parent: true } } } },
   brand: true,
-  reviews: { select: { rating: true } },
+  reviews: { where: { isApproved: true }, select: { rating: true } },
+  variants: {
+    where: { isActive: true, deletedAt: null },
+    select: {
+      id: true,
+      sku: true,
+      name: true,
+      price: true,
+      salePrice: true,
+      quantity: true,
+      isActive: true,
+      deletedAt: true,
+      attributes: true,
+      image: true,
+    },
+    take: 25,
+  },
 } as const;
 
 // ─── Job handlers ──────────────────────────────────────────────────────
@@ -61,6 +75,7 @@ async function handleIndex(productId: string): Promise<void> {
     document: doc,
   });
 
+  await invalidateSearchCaches();
   console.log(`[worker] Indexed product ${productId} (${product.name})`);
 }
 
@@ -76,57 +91,30 @@ async function handleDelete(productId: string): Promise<void> {
       (err as { meta: { statusCode: number } }).meta?.statusCode === 404
     ) {
       console.warn(`[worker] Product ${productId} not in ES — nothing to delete`);
-      return;
+    } else {
+      throw err;
     }
-    throw err;
   }
+  await invalidateSearchCaches();
 }
 
 async function handleReindex(): Promise<void> {
-  console.log('[worker] Starting full reindex…');
-
-  let skip = 0;
-  let totalIndexed = 0;
-
-  for (;;) {
-    const products = await prisma.product.findMany({
-      where: ACTIVE_PRODUCT_PRISMA_WHERE,
-      skip,
-      take: BATCH_SIZE,
-      include: productInclude,
-    });
-
-    if (products.length === 0) break;
-
-    const operations = products.flatMap((p) => [
-      { index: { _index: PRODUCT_INDEX, _id: p.id } },
-      transformProductToES(p),
-    ]);
-
-    const { errors, items } = await esClient.bulk({
-      operations,
-      refresh: false,
-    });
-
-    if (errors) {
-      const failed = items.filter((i) => i.index?.error);
-      console.error(`[worker] Bulk errors: ${failed.length}`);
-    }
-
-    totalIndexed += products.length;
-    console.log(`[worker] Reindex progress: ${totalIndexed}`);
-
-    skip += BATCH_SIZE;
-    if (products.length < BATCH_SIZE) break;
+  const ok = await reindexAllProducts();
+  if (!ok) {
+    throw new Error('Zero-downtime product reindex failed');
   }
-
-  await esClient.indices.refresh({ index: PRODUCT_INDEX });
-  console.log(`[worker] Full reindex complete — ${totalIndexed} products`);
 }
 
 // ─── Worker ────────────────────────────────────────────────────────────
 
+const globalForProductWorker = globalThis as unknown as {
+  productWorker?: Worker<ProductJobData>;
+};
+
 export function startProductWorker(): Worker<ProductJobData> {
+  if (globalForProductWorker.productWorker) {
+    return globalForProductWorker.productWorker;
+  }
   const worker = new Worker<ProductJobData>(
     'product-sync',
     async (job: Job<ProductJobData>) => {
@@ -178,6 +166,7 @@ export function startProductWorker(): Worker<ProductJobData> {
     console.error('[worker] Worker error:', err);
   });
 
+  globalForProductWorker.productWorker = worker;
   console.log('[worker] 🚀 Product sync worker started (concurrency: 3)');
   return worker;
 }

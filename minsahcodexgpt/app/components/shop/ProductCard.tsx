@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { Zap, Plus, Star, Sparkles, Check } from 'lucide-react';
 import { Product } from '@/types/product';
@@ -28,6 +28,8 @@ export interface ProductCardProps {
   listName?: string;
   layout?: 'grid' | 'list';
   sectionBadge?: string;
+  searchQuery?: string;
+  totalResults?: number;
 }
 
 export default function ProductCard({
@@ -37,6 +39,8 @@ export default function ProductCard({
   listName = 'Shop Product Grid',
   layout = 'grid',
   sectionBadge,
+  searchQuery,
+  totalResults,
 }: ProductCardProps) {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
@@ -61,7 +65,7 @@ export default function ProductCard({
         sku: v.sku || '',
         name: v.name || v.value || 'Default',
         price: Number(v.price ?? product.price),
-        stock: Number(v.stock ?? 100),
+        stock: Number(v.stock ?? 0),
         attributes,
         image: v.image || null,
       };
@@ -75,6 +79,14 @@ export default function ProductCard({
   );
   const [currentPrice, setCurrentPrice] = useState<number>(product.price);
   const [currentImage, setCurrentImage] = useState<string>(product.image);
+
+  useEffect(() => {
+    setSelectedVariantId(dropdownVariants[0]?.id || null);
+    setCurrentPrice(product.price);
+    setCurrentImage(product.image);
+    setActiveImageIdx(0);
+    setHoveredImage(null);
+  }, [product.id, product.price, product.image]);
 
   const productImages: string[] = useMemo(() => {
     const list: string[] = [];
@@ -110,6 +122,8 @@ export default function ProductCard({
   };
 
   const handleSelectVariantAddToCart = (selectedVar: ProductVariantItem) => {
+    if (selectedVar.stock <= 0) return;
+
     setSelectedVariantId(selectedVar.id);
     setCurrentPrice(selectedVar.price);
     if (selectedVar.image) {
@@ -149,6 +163,14 @@ export default function ProductCard({
     };
 
     addItem(cartItem);
+    trackShopAddToCart(
+      { ...product, price: selectedVar.price, sku: canonicalSku || product.sku },
+      1,
+      index,
+      listName,
+      undefined,
+      selectedVar.id
+    );
     openCartDrawer();
   };
 
@@ -164,6 +186,23 @@ export default function ProductCard({
 
   const handleProductSelect = () => {
     trackShopSelectItem(product, index, listName);
+    const trimmedQuery = searchQuery?.trim();
+    if (trimmedQuery && typeof window !== 'undefined') {
+      void fetch('/api/search/clicks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          query: trimmedQuery,
+          productId: product.id,
+          productName: product.name,
+          position: Math.max(1, index ?? 1),
+          resultCount: Math.max(1, totalResults ?? index ?? 1),
+          category: product.category || undefined,
+          price: currentPrice || product.price,
+        }),
+      }).catch(() => {});
+    }
   };
 
   const handleBuyNowClick = (e?: React.MouseEvent) => {
@@ -303,7 +342,7 @@ export default function ProductCard({
               {/* Badges Row: Best Seller / Brand on Left, in stock on Right (only text, no pill) */}
               <div className="flex items-center justify-between gap-1.5 mb-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  {(product.isBestSeller || product.rating >= 4.5) ? (
+                  {product.isBestSeller ? (
                     <span className="inline-flex items-center rounded-full bg-[#D4F6A2]/90 px-2.5 py-0.5 text-[9.5px] font-bold text-[#1c3a13] ring-1 ring-[#1c3a13]/10 shadow-[0_0_10px_rgba(212,246,162,0.6)]">
                       Best Seller
                     </span>
@@ -418,18 +457,20 @@ export default function ProductCard({
           </div>
         </article>
 
-        <BuyNowModal
-          isOpen={isBuyNowOpen}
-          productId={product.id}
-          productName={product.name}
-          productImage={displayedImage}
-          basePrice={currentPrice}
-          sku={product.sku}
-          baseStock={product.stock}
-          variants={variantOptions}
-          variantsFullyLoaded={product.hasVariants ? Boolean(product.variants && product.variants.length > 0) : true}
-          onClose={() => setIsBuyNowOpen(false)}
-        />
+        {isBuyNowOpen && (
+          <BuyNowModal
+            isOpen={isBuyNowOpen}
+            productId={product.id}
+            productName={product.name}
+            productImage={displayedImage}
+            basePrice={currentPrice}
+            sku={product.sku}
+            baseStock={product.stock}
+            variants={variantOptions}
+            variantsFullyLoaded={product.hasVariants ? Boolean(product.variants && product.variants.length > 0) : true}
+            onClose={() => setIsBuyNowOpen(false)}
+          />
+        )}
       </>
     );
   }
@@ -524,7 +565,7 @@ export default function ProductCard({
           {/* Badges Row: Best Seller (halo) / Brand on Left, in stock on Right (only text, no pill) */}
           <div className="flex items-center justify-between gap-1.5 mb-1 mt-0.5">
             <div className="flex items-center gap-1.5 min-w-0">
-              {(product.isBestSeller || product.rating >= 4.5) ? (
+              {product.isBestSeller ? (
                 <span className="inline-flex items-center rounded-full bg-[#D4F6A2]/90 px-2.5 py-0.5 text-[9.5px] sm:text-[10px] font-bold text-[#1c3a13] ring-1 ring-[#1c3a13]/10 shadow-[0_0_10px_rgba(212,246,162,0.6)]">
                   Best Seller
                 </span>
@@ -584,7 +625,17 @@ export default function ProductCard({
         {/* Card Bottom Slot: Full Pill Variant Selector OR Stacked Price + Pill ADD Button */}
         <div className="mt-auto border-t border-stone-100 pt-2.5">
           {hasVariants ? (
-            <div className="relative w-full">
+            <div className="relative w-full space-y-1.5">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-xs sm:text-sm font-extrabold text-[#1c3a13] leading-none">
+                  {formatPrice(currentPrice)}
+                </span>
+                {product.originalPrice && product.originalPrice > currentPrice && (
+                  <span className="text-[10px] text-[#1c3a13]/60 line-through leading-none">
+                    {formatPrice(product.originalPrice)}
+                  </span>
+                )}
+              </div>
               <SeedHeroVariantDropdown
                 variants={dropdownVariants}
                 selectedVariantId={selectedVariantId}
@@ -638,18 +689,20 @@ export default function ProductCard({
         </div>
       </article>
 
-      <BuyNowModal
-        isOpen={isBuyNowOpen}
-        productId={product.id}
-        productName={product.name}
-        productImage={displayedImage}
-        basePrice={currentPrice}
-        sku={product.sku}
-        baseStock={product.stock}
-        variants={variantOptions}
-        variantsFullyLoaded={product.hasVariants ? Boolean(product.variants && product.variants.length > 0) : true}
-        onClose={() => setIsBuyNowOpen(false)}
-      />
+      {isBuyNowOpen && (
+        <BuyNowModal
+          isOpen={isBuyNowOpen}
+          productId={product.id}
+          productName={product.name}
+          productImage={displayedImage}
+          basePrice={currentPrice}
+          sku={product.sku}
+          baseStock={product.stock}
+          variants={variantOptions}
+          variantsFullyLoaded={product.hasVariants ? Boolean(product.variants && product.variants.length > 0) : true}
+          onClose={() => setIsBuyNowOpen(false)}
+        />
+      )}
     </>
   );
 }

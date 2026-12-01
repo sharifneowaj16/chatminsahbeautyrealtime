@@ -37,7 +37,6 @@ import {
 import ProductCard from "./ProductCard";
 import ShopMerchandisingSections from "./ShopMerchandisingSections";
 import ActiveFilters from "./ActiveFilters";
-import ShopSearchBar from "./ShopSearchBar";
 import ShopFilterDrawer from "./ShopFilterDrawer";
 import ShopSortSheet from "./ShopSortSheet";
 import ProductGridSkeleton from "./ProductGridSkeleton";
@@ -115,6 +114,7 @@ interface ApiProduct {
 // Maps an Elasticsearch product source to ApiProduct shape
 interface EsProduct {
   id: string;
+  sku?: string;
   name: string;
   slug?: string;
   description?: string;
@@ -192,7 +192,7 @@ function esProductToApiProduct(p: EsProduct): ApiProduct {
     discountPercentage: p.discountPercentage ?? p.discount,
     image: images[0] ?? "",
     images,
-    sku: "",
+    sku: p.sku ?? "",
     stock: resolveSearchProductStock(p),
     category: p.categoryName ?? p.category ?? "",
     categorySlug: p.categorySlug || toSlug(p.category ?? ""),
@@ -326,7 +326,7 @@ function apiProductToShopProduct(p: ApiProduct): ShopProduct {
 const SHOP_LIST_NAME = "Shop Product Grid";
 
 const SHOP_BASE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://minsahbeauty.com";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://minsahbeauty.cloud";
 
 const SHOP_SORT_OPTIONS: { id: SortOption | "featured"; label: string }[] = [
   { id: 'featured', label: "Featured" },
@@ -582,7 +582,9 @@ export default function ShopGrid() {
           );
         }
       });
-      params.delete("page");
+      if (!Object.prototype.hasOwnProperty.call(patch, "page")) {
+        params.delete("page");
+      }
       const nextUrl = buildCatalogPath(params);
       pendingFilterParamsRef.current = nextUrl.split("?")[1] || "";
 
@@ -613,11 +615,15 @@ export default function ShopGrid() {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
+    let ignore = false;
+
     const fetchProducts = async () => {
       setLoading(true);
       setError(null);
       try {
         const shouldUseElasticsearch = Boolean(q.trim()) || isUnifiedBrowseEnabled();
+        const discount = normalizedParams.get("discount");
 
         if (shouldUseElasticsearch) {
           // ── Unified Elasticsearch path (/api/search with DB fallback) ─────
@@ -651,13 +657,16 @@ export default function ShopGrid() {
           if (skinType) params.set("skinType", skinType);
           if (skinConcern) params.set("skinConcern", skinConcern);
           if (saleOnly === "true") params.set("saleOnly", "true");
+          if (discount) params.set("discount", discount);
           if (tags) params.set("tags", tags);
 
-          const res = await fetch(`/api/search?${params.toString()}`);
+          const res = await fetch(`/api/search?${params.toString()}`, {
+            signal: controller.signal,
+          });
           if (!res.ok) throw new Error("Search failed");
           const data = await res.json();
+          if (ignore) return;
 
-          // API returns products at root level: data.products, data.total, data.totalPages
           const esProducts: EsProduct[] = data.products ?? [];
           setAllProducts(
             esProducts.map((p) =>
@@ -685,9 +694,11 @@ export default function ShopGrid() {
           const maxPrice = normalizedParams.get("maxPrice");
           const sort = normalizedParams.get("sort");
           const inStock = normalizedParams.get("inStock");
+          const rating = normalizedParams.get("rating");
           const skinType = normalizedParams.get("skinType");
           const skinConcern = normalizedParams.get("skinConcern");
           const saleOnly = normalizedParams.get("saleOnly");
+          const tags = normalizedParams.get("tags");
 
           if (category) params.set("category", category);
           if (brand) params.set("brand", brand);
@@ -696,22 +707,32 @@ export default function ShopGrid() {
           if (maxPrice) params.set("maxPrice", maxPrice);
           if (sort) params.set("sort", sort);
           if (inStock === "true") params.set("inStock", "true");
+          if (rating) params.set("rating", rating);
           if (skinType) params.set("skinType", skinType);
           if (skinConcern) params.set("skinConcern", skinConcern);
           if (saleOnly === "true") params.set("saleOnly", "true");
+          if (discount) params.set("discount", discount);
+          if (tags) params.set("tags", tags);
 
-          const res = await fetch(`/api/products?${params.toString()}`);
+          const res = await fetch(`/api/products?${params.toString()}`, {
+            signal: controller.signal,
+          });
           if (!res.ok) throw new Error("Failed to fetch products");
           const data = await res.json();
+          if (ignore) return;
+
           const apiProds: ApiProduct[] = data.products || [];
           setAllProducts(apiProds.map(apiProductToShopProduct));
           setEsTotal(
             data.pagination?.totalCount ?? data.total ?? apiProds.length,
           );
           setEsTotalPages(data.pagination?.totalPages ?? data.totalPages ?? 1);
+          setSpellSuggestion(null);
+          setFallbackMessage(null);
           setFacets(normalizeApiFacets(data.facets));
         }
       } catch (err) {
+        if (controller.signal.aborted || ignore) return;
         console.error("Failed to load products:", err);
         setError(
           "Products couldn’t load. Please check your connection or try again.",
@@ -721,12 +742,18 @@ export default function ShopGrid() {
         setEsTotalPages(1);
         setFacets(EMPTY_SHOP_FACETS);
       } finally {
-        setLoading(false);
-        setFilterPreviewPending(false);
+        if (!ignore) {
+          setLoading(false);
+          setFilterPreviewPending(false);
+        }
       }
     };
 
     fetchProducts();
+    return () => {
+      ignore = true;
+      controller.abort();
+    };
   }, [normalizedParams, q, page, retryNonce]);
 
   const categoryOptions = useMemo(
@@ -754,31 +781,15 @@ export default function ShopGrid() {
     return [...selected, ...matched].slice(0, 24);
   }, [brandOptions, brandSearchQuery, selectedBrands]);
 
-  const skinTypeOptions = useMemo(() => {
-    const serverOptions = mergeActiveFacetOptions(facets.skinTypes, selectedSkinTypes);
-    if (serverOptions.length > 0) return serverOptions;
-    return [
-      { slug: "oily", label: "Oily", count: 0 },
-      { slug: "dry", label: "Dry", count: 0 },
-      { slug: "combination", label: "Combination", count: 0 },
-      { slug: "sensitive", label: "Sensitive", count: 0 },
-      { slug: "normal", label: "Normal", count: 0 },
-      { slug: "acne-prone", label: "Acne-Prone", count: 0 },
-    ];
-  }, [facets.skinTypes, selectedSkinTypes]);
+  const skinTypeOptions = useMemo(
+    () => mergeActiveFacetOptions(facets.skinTypes, selectedSkinTypes),
+    [facets.skinTypes, selectedSkinTypes],
+  );
 
-  const skinConcernOptions = useMemo(() => {
-    const serverOptions = mergeActiveFacetOptions(facets.concerns, selectedSkinConcerns);
-    if (serverOptions.length > 0) return serverOptions;
-    return [
-      { slug: "acne", label: "Acne & Blemishes", count: 0 },
-      { slug: "brightening", label: "Brightening", count: 0 },
-      { slug: "dark-spots", label: "Dark Spots", count: 0 },
-      { slug: "anti-aging", label: "Anti-Aging", count: 0 },
-      { slug: "pores", label: "Pores & Blackheads", count: 0 },
-      { slug: "hydration", label: "Dryness & Hydration", count: 0 },
-    ];
-  }, [facets.concerns, selectedSkinConcerns]);
+  const skinConcernOptions = useMemo(
+    () => mergeActiveFacetOptions(facets.concerns, selectedSkinConcerns),
+    [facets.concerns, selectedSkinConcerns],
+  );
 
   const popularDiscoveryChips = useMemo(() => {
     const chips: Array<{ label: string; patch: Record<string, string | null>; ariaLabel: string }> = [];
@@ -926,8 +937,7 @@ export default function ShopGrid() {
 
   const renderMobileStickyControls = () => (
     <div className="sticky top-0 z-30 mb-4 rounded-xl border border-stone-200 bg-white/95 p-3 shadow-xs backdrop-blur md:hidden">
-      <div className="space-y-3">
-        <ShopSearchBar />
+      <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-minsah-dark">
@@ -1038,6 +1048,7 @@ export default function ShopGrid() {
       "tags",
       "inStock",
       "saleOnly",
+      "discount",
       "page",
     ].forEach((key) => params.delete(key));
     router.push(buildCatalogPath(params), { scroll: false });
@@ -1077,6 +1088,9 @@ export default function ShopGrid() {
       : null,
     normalizedParams.get("saleOnly")
       ? { label: "Remove sale filter", onClick: () => clearOneFilterGroup(["saleOnly"]) }
+      : null,
+    normalizedParams.get("discount")
+      ? { label: "Remove discount filter", onClick: () => clearOneFilterGroup(["discount"]) }
       : null,
   ].filter(Boolean) as Array<{ label: string; onClick: () => void }>;
 
@@ -1127,6 +1141,7 @@ export default function ShopGrid() {
       inStockOnly: null,
       inStock: null,
       saleOnly: null,
+      discount: null,
       rating: null,
     });
     closeShopPanel();
@@ -1478,14 +1493,32 @@ export default function ShopGrid() {
         />
       )}
 
-      {/* Full-width Formulation Header & Controls Bar: Spanning from Left (above Filters) to Right (above Grid) */}
+      {/* Active search indicator pill (editing stays in the single unified header search bar) */}
+      {q.trim() && (
+        <div className="mb-3 flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#1c3a13]/20 bg-[#EAF7D8]/70 px-3.5 py-1 text-xs font-semibold text-[#062402]">
+            <Search size={13} className="text-[#1c3a13]" />
+            <span>Search: &ldquo;{q.trim()}&rdquo;</span>
+            <button
+              type="button"
+              onClick={clearSearchTerm}
+              aria-label="Clear search query"
+              className="ml-0.5 rounded-full p-0.5 text-[#1c3a13] hover:bg-[#1c3a13] hover:text-white transition"
+            >
+              ×
+            </button>
+          </span>
+        </div>
+      )}
+
+      {/* Full-width Header & Controls Bar */}
       <AroggaControlsBar
         totalCount={totalCount}
         query={q}
         category={normalizedParams.get("category") || undefined}
+        inStockOnly={normalizedParams.get("inStock") === "true"}
         activeSort={activeSort}
         onSortChange={(sort) => {
-          trackShopSortApply(sort, totalCount, shopAnalyticsFilters);
           updateUrlFilters({ sort: sort === 'featured' ? null : sort });
         }}
         viewMode={viewMode}
@@ -1559,6 +1592,8 @@ export default function ShopGrid() {
                       index={start + index + 1}
                       listName={SHOP_LIST_NAME}
                       layout="grid"
+                      searchQuery={q}
+                      totalResults={totalCount}
                     />
                   ))}
                 </div>
@@ -1571,6 +1606,8 @@ export default function ShopGrid() {
                       index={start + index + 1}
                       listName={SHOP_LIST_NAME}
                       layout="list"
+                      searchQuery={q}
+                      totalResults={totalCount}
                     />
                   ))}
                 </div>

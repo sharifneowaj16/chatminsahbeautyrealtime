@@ -8,6 +8,7 @@ export interface AroggaControlsBarProps {
   totalCount: number;
   query?: string;
   category?: string;
+  inStockOnly?: boolean;
   activeSort: SortOption;
   onSortChange: (sort: SortOption) => void;
   viewMode: 'grid' | 'list';
@@ -19,6 +20,7 @@ export default function AroggaControlsBar({
   totalCount,
   query,
   category,
+  inStockOnly = false,
   activeSort,
   onSortChange,
   viewMode,
@@ -53,13 +55,13 @@ export default function AroggaControlsBar({
       <div className="min-w-0 flex-1">
         <h2 className="text-xs sm:text-lg font-bold text-[#1c3a13] tracking-tight truncate">
           {query
-            ? `Showing all results for "${query}"`
+            ? `Results for "${query}"`
             : category
-            ? `Showing results in ${category}`
-            : `Showing all formulations`}
+            ? category
+            : 'All Products'}
         </h2>
         <p className="text-[10px] sm:text-xs text-stone-500 mt-0.5 truncate">
-          {totalCount} {totalCount === 1 ? 'product' : 'products'} available in stock
+          {totalCount} {totalCount === 1 ? 'product' : 'products'} {inStockOnly ? 'available in stock' : 'found'}
         </p>
       </div>
 

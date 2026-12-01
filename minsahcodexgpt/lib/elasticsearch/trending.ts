@@ -204,31 +204,13 @@ export async function getMatchingTrendingQueries(
  */
 export async function getZeroResultQueries(limit: number = 10): Promise<TrendingQuery[]> {
   const safeLimit = Math.max(1, Math.min(limit, 50));
-  if (!redis) {
-    return DEFAULT_FALLBACK_TRENDING.slice(0, safeLimit).map((q, idx) => ({
-      query: q,
-      score: safeLimit - idx,
-      count: safeLimit - idx,
-    }));
-  }
+  if (!redis) return [];
   try {
     const results = await redis.zrevrange(TRENDING_ZERO_RESULT_KEY, 0, safeLimit - 1, 'WITHSCORES');
-    const items = parseSortedSetWithScores(results, 'query') as TrendingQuery[];
-    if (items.length === 0) {
-      return DEFAULT_FALLBACK_TRENDING.slice(0, safeLimit).map((q, idx) => ({
-        query: q,
-        score: safeLimit - idx,
-        count: safeLimit - idx,
-      }));
-    }
-    return items;
+    return parseSortedSetWithScores(results, 'query') as TrendingQuery[];
   } catch (error) {
     console.error('Failed to get zero-result queries:', error);
-    return DEFAULT_FALLBACK_TRENDING.slice(0, safeLimit).map((q, idx) => ({
-      query: q,
-      score: safeLimit - idx,
-      count: safeLimit - idx,
-    }));
+    return [];
   }
 }
 

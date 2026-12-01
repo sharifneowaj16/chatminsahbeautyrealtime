@@ -10,6 +10,7 @@ import { SHOP_LISTING_CACHE_CONTROL, getShopPayloadHeaders } from '@/lib/shopPer
 import crypto from 'node:crypto';
 import { normalizeShopSort } from '@/lib/search/sort';
 import { cacheDeletePattern, cacheGetOrSet } from '@/lib/cache/redis';
+import { resolveProductOffer } from '@/lib/commerce/product-offer';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,10 +74,10 @@ type ShopFacets = {
 
 type BasicFacetRecord = { id: string; name: string; slug: string };
 
-const SHOP_PRICE_RANGES: Array<{ label: string; value: string; min?: number; max?: number }> = [
-  { label: 'Under ৳500', value: 'under-500', max: 500 },
-  { label: '৳500–৳1000', value: '500-1000', min: 500, max: 1000 },
-  { label: '৳1000–৳2000', value: '1000-2000', min: 1000, max: 2000 },
+const SHOP_PRICE_RANGES: Array<{ label: string; value: string; min?: number; max?: number; maxExclusive?: boolean }> = [
+  { label: 'Under ৳500', value: 'under-500', max: 500, maxExclusive: true },
+  { label: '৳500–৳1000', value: '500-1000', min: 500, max: 1000, maxExclusive: true },
+  { label: '৳1000–৳2000', value: '1000-2000', min: 1000, max: 2000, maxExclusive: true },
   { label: 'Above ৳2000', value: 'over-2000', min: 2000 },
 ];
 
@@ -88,7 +89,8 @@ const SHOP_RATING_RANGES: Array<{ label: string; value: string; min: number }> =
 function mergePriceFilter(
   where: Prisma.ProductWhereInput,
   min?: number,
-  max?: number
+  max?: number,
+  maxExclusive = false
 ): Prisma.ProductWhereInput {
   const currentPrice =
     where.price && typeof where.price === 'object' && !Array.isArray(where.price)
@@ -100,7 +102,7 @@ function mergePriceFilter(
     price: {
       ...currentPrice,
       ...(min != null ? { gte: min } : {}),
-      ...(max != null ? { lte: max } : {}),
+      ...(max != null ? (maxExclusive ? { lt: max } : { lte: max }) : {}),
     },
   };
 }
@@ -119,7 +121,7 @@ async function buildProductFacets(where: Prisma.ProductWhereInput): Promise<Shop
     }),
     Promise.all(
       SHOP_PRICE_RANGES.map((range) =>
-        prisma.product.count({ where: mergePriceFilter(where, range.min, range.max) })
+        prisma.product.count({ where: mergePriceFilter(where, range.min, range.max, range.maxExclusive) })
       )
     ),
     prisma.product.count({ where: { ...where, quantity: { gt: 0 } } }),
@@ -239,7 +241,10 @@ export async function GET(request: NextRequest) {
     const brand = searchParams.get('brand')?.trim() || '';
     const featured = searchParams.get('featured') || '';
     const isNew = searchParams.get('new') || '';
-    const activeOnly = searchParams.get('activeOnly') !== 'false';
+    const requestedInactive = searchParams.get('activeOnly') === 'false';
+    const verifiedAdmin = requestedInactive ? await getVerifiedAdmin(request).catch(() => null) : null;
+    const isAdminRequest = Boolean(verifiedAdmin);
+    const activeOnly = requestedInactive && isAdminRequest ? false : true;
     const listingView = searchParams.get('view') === 'listing';
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
     const requestedLimit = Number.parseInt(searchParams.get('limit') || '20', 10);
@@ -250,6 +255,9 @@ export async function GET(request: NextRequest) {
     const slugParam = searchParams.get('slug')?.trim() || '';
     const minPrice = getNumericFilter(searchParams.get('minPrice'));
     const maxPrice = getNumericFilter(searchParams.get('maxPrice'));
+    const minRating = getNumericFilter(searchParams.get('rating'));
+    const minDiscount = getNumericFilter(searchParams.get('discount'));
+    const tagsParam = searchParams.get('tags')?.trim() || '';
     const inStock = searchParams.get('inStock') === 'true';
     const skinType = searchParams.get('skinType');
     const skinConcern = searchParams.get('skinConcern');
@@ -325,8 +333,29 @@ export async function GET(request: NextRequest) {
         OR: [
           { discountPercentage: { gt: 0 } },
           { flashSaleEligible: true },
+          { salePrice: { not: null } },
         ],
       });
+    }
+
+    if (minRating != null && minRating > 0) {
+      andFilters.push({ averageRating: { gte: minRating } });
+    }
+
+    if (minDiscount != null && minDiscount > 0) {
+      andFilters.push({ discountPercentage: { gte: minDiscount } });
+    }
+
+    if (tagsParam) {
+      const tagValues = getCsvFilterValues(tagsParam);
+      if (tagValues.length > 0) {
+        andFilters.push({
+          OR: tagValues.flatMap((tag) => [
+            { searchTags: { has: tag } },
+            { metaKeywords: { contains: tag, mode: 'insensitive' as const } },
+          ]),
+        });
+      }
     }
 
     if (andFilters.length > 0) {
@@ -383,8 +412,16 @@ export async function GET(request: NextRequest) {
         sku: true,
         name: true,
         price: true,
+        salePrice: true,
+        offerStartDate: true,
+        offerEndDate: true,
         compareAtPrice: true,
+        discountPercentage: true,
         quantity: true,
+        trackInventory: true,
+        allowBackorder: true,
+        skinType: true,
+        primaryConcern: true,
         categoryId: true,
         brandId: true,
         isActive: true,
@@ -416,16 +453,20 @@ export async function GET(request: NextRequest) {
         category: { select: { id: true, name: true, slug: true } },
         brand: { select: { id: true, name: true, slug: true } },
         variants: {
+          where: { isActive: true, deletedAt: null },
           select: {
             id: true,
             sku: true,
             name: true,
             price: true,
+            salePrice: true,
             quantity: true,
+            isActive: true,
+            deletedAt: true,
             attributes: true,
             image: true,
           },
-          take: 8,
+          take: 16,
         },
       },
     } satisfies Prisma.ProductFindManyArgs;
@@ -440,16 +481,20 @@ export async function GET(request: NextRequest) {
         category: { select: { id: true, name: true, slug: true } },
         brand: { select: { id: true, name: true, slug: true } },
         variants: {
+          ...(activeOnly ? { where: { isActive: true, deletedAt: null } } : {}),
           select: {
             id: true,
             sku: true,
             name: true,
             price: true,
+            salePrice: true,
             quantity: true,
+            isActive: true,
+            deletedAt: true,
             attributes: true,
             image: true,
           },
-          take: 20,
+          take: 25,
         },
       },
     } satisfies Prisma.ProductFindManyArgs;
@@ -474,8 +519,14 @@ export async function GET(request: NextRequest) {
       if (listingView) {
         const product = rawProduct as ListingProduct;
         const mainImage = product.images.find((image) => image.isDefault) || product.images[0];
-        const price = product.price.toNumber();
-        const compareAtPrice = product.compareAtPrice ? product.compareAtPrice.toNumber() : null;
+        const offer = resolveProductOffer({ product });
+        const price = offer.effectivePrice;
+        const compareAtBase = Math.max(offer.compareAtPrice ?? 0, offer.saleState === 'active' ? offer.regularPrice : 0);
+        const compareAtPrice = compareAtBase > price ? compareAtBase : offer.compareAtPrice;
+        const computedDiscount =
+          compareAtPrice && compareAtPrice > price
+            ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
+            : 0;
         const trustBadges = resolveProductTrustBadges({
           ...product,
           price,
@@ -488,6 +539,8 @@ export async function GET(request: NextRequest) {
           name: product.name,
           price,
           originalPrice: compareAtPrice,
+          discount: computedDiscount,
+          discountPercentage: computedDiscount,
           image: mainImage?.url || '',
           images: product.images.map((image) => ({
             url: image.url,
@@ -530,16 +583,19 @@ export async function GET(request: NextRequest) {
           freeShippingEligible: trustBadges.freeShippingEligible,
           tags: product.metaKeywords || '',
           hasVariants: product.variants.length > 0,
-          variants: product.variants.map((variant) => ({
-            id: variant.id,
-            sku: variant.sku,
-            name: variant.name,
-            price: variant.price?.toNumber() ?? price,
-            stock: variant.quantity,
-            quantity: variant.quantity,
-            attributes: variant.attributes || {},
-            image: variant.image || null,
-          })),
+          variants: product.variants.map((variant) => {
+            const vOffer = resolveProductOffer({ product, variant });
+            return {
+              id: variant.id,
+              sku: variant.sku,
+              name: variant.name,
+              price: vOffer.effectivePrice,
+              stock: vOffer.availableQuantity,
+              quantity: vOffer.availableQuantity,
+              attributes: variant.attributes || {},
+              image: variant.image || null,
+            };
+          }),
           createdAt: product.createdAt.toISOString(),
           updatedAt: product.updatedAt.toISOString(),
         };
@@ -566,7 +622,7 @@ export async function GET(request: NextRequest) {
         originalPrice: compareAtPrice,
         compareAtPrice,
         salePrice: product.salePrice ? product.salePrice.toNumber() : null,
-        costPrice: product.costPrice ? product.costPrice.toNumber() : null,
+        ...(isAdminRequest ? { costPrice: product.costPrice ? product.costPrice.toNumber() : null } : {}),
         discountPercentage: product.discountPercentage?.toNumber() || 0,
         image: mainImage?.url || '',
         images: product.images.map((image) => ({
@@ -742,7 +798,12 @@ export async function POST(request: NextRequest) {
     }
 
     const product = await createAdminProduct(await request.json());
-    void cacheDeletePattern('shop:v1:products:*');
+    void Promise.allSettled([
+      cacheDeletePattern('shop:v1:products:*'),
+      cacheDeletePattern('cache:search:p1:*'),
+      cacheDeletePattern('cache:suggest:*'),
+      cacheDeletePattern('search:v1:trending:*'),
+    ]);
 
     return NextResponse.json(
       { success: true, product: { id: product.id, slug: product.slug, name: product.name } },

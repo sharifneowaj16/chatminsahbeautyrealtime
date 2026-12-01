@@ -10,7 +10,7 @@ import prisma from '@/lib/prisma';
 import { redis } from '@/lib/cache/redis';
 
 const FAILED_QUERIES_KEY = 'search:failed_queries';
-const QUERY_CTR_PREFIX = 'search:ctr:';
+const QUERY_CTR_PREFIX = 'search:ctr:stats:';
 
 // ─── Track zero-result queries ─────────────────────────────────────────
 

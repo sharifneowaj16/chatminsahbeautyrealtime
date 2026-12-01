@@ -65,6 +65,9 @@ export default function ActiveFilters({ totalProducts }: ActiveFiltersProps) {
       case 'saleOnly':
         delete newFilters.saleOnly;
         break;
+      case 'discount':
+        delete newFilters.discount;
+        break;
     }
 
     // Reset to page 1 when filters change

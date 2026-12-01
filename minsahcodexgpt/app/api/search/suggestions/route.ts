@@ -17,9 +17,14 @@ export const dynamic = 'force-dynamic';
 
 interface ProductSuggestSource {
   id: string;
+  sku?: string;
   name: string;
   slug: string;
+  brand?: string;
+  category?: string;
+  categoryName?: string;
   price: number;
+  compareAtPrice?: number | null;
   images?: string[];
   image?: string;
   isActive?: boolean;
@@ -67,9 +72,13 @@ type ApiSuggestion =
     type: 'product';
     text: string;
     productId: string;
+    sku?: string;
     productName: string;
     slug: string;
+    brand?: string;
+    category?: string;
     price: number;
+    compareAtPrice?: number | null;
     image?: string;
     score?: number | null;
     badges?: string[];
@@ -313,9 +322,13 @@ export async function GET(request: NextRequest) {
             type: 'product',
             text: p.name,
             productId: p.id,
+            sku: p.sku || undefined,
             productName: p.name,
             slug: p.slug,
+            brand: p.brand || undefined,
+            category: p.category || undefined,
             price: p.price,
+            compareAtPrice: p.compareAtPrice ?? null,
             image: p.image || p.images?.[0],
             rating: p.rating,
             reviewCount: p.reviewCount,
@@ -420,14 +433,31 @@ async function hydrateVariantsIfMissing(suggestions: ApiSuggestion[]): Promise<A
         quantity: true,
         image: true,
         attributes: true,
+        product: {
+          select: {
+            offerStartDate: true,
+            offerEndDate: true,
+          },
+        },
       },
       take: 60,
     });
 
+    const now = new Date();
     const variantsByProduct = new Map<string, ProductSuggestionVariant[]>();
     for (const v of rawVariants) {
       const list = variantsByProduct.get(v.productId) || [];
-      const vPrice = v.salePrice ? Number(v.salePrice) : v.price ? Number(v.price) : 0;
+      const baseVPrice = v.price ? Number(v.price) : 0;
+      const saleCandidate = v.salePrice ? Number(v.salePrice) : null;
+      const startsAt = v.product?.offerStartDate ? new Date(v.product.offerStartDate) : null;
+      const endsAt = v.product?.offerEndDate ? new Date(v.product.offerEndDate) : null;
+      const saleWindowActive =
+        saleCandidate != null &&
+        saleCandidate > 0 &&
+        saleCandidate < baseVPrice &&
+        (!startsAt || now >= startsAt) &&
+        (!endsAt || now <= endsAt);
+      const vPrice = saleWindowActive ? saleCandidate : baseVPrice;
       list.push({
         id: v.id,
         sku: v.sku,
@@ -458,34 +488,99 @@ async function hydrateVariantsIfMissing(suggestions: ApiSuggestion[]): Promise<A
   }
 }
 
+const SUGGESTION_SOURCE_FIELDS = [
+  'id',
+  'sku',
+  'name',
+  'slug',
+  'brand',
+  'category',
+  'categoryName',
+  'price',
+  'compareAtPrice',
+  'images',
+  'image',
+  'isActive',
+  'deletedAt',
+  'status',
+  'visibility',
+  'isFeatured',
+  'isFlashSale',
+  'isNewArrival',
+  'hasVariants',
+  'inStock',
+  'quantity',
+  'stock',
+  'rating',
+  'reviewCount',
+  'variants',
+];
+
 async function fetchProductSuggestions(query: string, limit: number): Promise<ApiSuggestion[]> {
   try {
     const response = await esClient.search({
       index: PRODUCT_INDEX,
+      size: limit,
+      query: {
+        bool: {
+          filter: buildActiveProductESFilters(),
+          must: [
+            {
+              multi_match: {
+                query,
+                type: 'bool_prefix',
+                fields: [
+                  'name.sayt^4',
+                  'name.sayt._2gram^3',
+                  'name.sayt._3gram^2.5',
+                  'name.autocomplete^3',
+                  'bengaliName.sayt^3.5',
+                  'brand.sayt^2.5',
+                  'sku^4',
+                ],
+              },
+            },
+          ],
+        },
+      },
       suggest: {
         product_suggest: {
           prefix: query,
           completion: {
             field: 'suggest',
-            // Fetch extra options because inactive/deleted products are filtered after completion suggest.
             size: Math.min(limit * 4, 40),
             skip_duplicates: true,
           },
         },
       },
-      _source: ['id', 'name', 'slug', 'price', 'images', 'image', 'isActive', 'deletedAt', 'status', 'visibility', 'isFeatured', 'isFlashSale', 'isNewArrival', 'hasVariants', 'inStock', 'quantity', 'stock', 'rating', 'reviewCount', 'variants'],
-    });
+      _source: SUGGESTION_SOURCE_FIELDS,
+    }) as ProductSearchResponse & { suggest?: ElasticsearchSuggestResponse };
 
-    const suggestData = response.suggest as ElasticsearchSuggestResponse;
-    const options = (suggestData.product_suggest?.[0]?.options ?? [])
+    const suggestData = response.suggest as ElasticsearchSuggestResponse | undefined;
+    const completionItems = (suggestData?.product_suggest?.[0]?.options ?? [])
       .filter((option) => isActiveSearchHit(option._source))
-      .slice(0, limit);
+      .map((option) =>
+        mapProductSourceToSuggestion(option._source, {
+          text: option.text,
+          score: option._score,
+          source: 'elasticsearch_autocomplete',
+        })
+      )
+      .filter((item): item is ApiSuggestion => Boolean(item));
 
-    return options.map((option) => mapProductSourceToSuggestion(option._source, {
-      text: option.text,
-      score: option._score,
-      source: 'elasticsearch_autocomplete',
-    })).filter((item): item is ApiSuggestion => Boolean(item));
+    const saytItems = (response.hits?.hits ?? [])
+      .map((hit) => hit._source)
+      .filter((src): src is ProductSuggestSource => Boolean(src && isActiveSearchHit(src)))
+      .map((src) =>
+        mapProductSourceToSuggestion(src, {
+          text: src.name,
+          score: null,
+          source: 'elasticsearch_autocomplete',
+        })
+      )
+      .filter((item): item is ApiSuggestion => Boolean(item));
+
+    return dedupeSuggestions([...completionItems, ...saytItems], limit);
   } catch (error) {
     console.error('❌ Product suggestions fetch error:', error);
     return [];
@@ -508,7 +603,7 @@ async function fetchTrendingProductSuggestions(limit: number): Promise<ApiSugges
         },
       },
       size: trendingProductIds.length,
-      _source: ['id', 'name', 'slug', 'price', 'images', 'image', 'isActive', 'deletedAt', 'status', 'visibility', 'isFeatured', 'isFlashSale', 'isNewArrival', 'hasVariants', 'inStock', 'quantity', 'stock', 'rating', 'reviewCount', 'variants'],
+      _source: SUGGESTION_SOURCE_FIELDS,
     }) as ProductSearchResponse;
 
     const byId = new Map<string, ProductSuggestSource>();
@@ -552,9 +647,13 @@ function mapProductSourceToSuggestion(
     type: 'product',
     text: options.text,
     productId: source.id,
+    sku: source.sku || undefined,
     productName: source.name,
     slug: source.slug,
+    brand: source.brand || undefined,
+    category: source.categoryName || source.category || undefined,
     price: source.price ?? 0,
+    compareAtPrice: source.compareAtPrice ?? null,
     image: source.images?.[0] || source.image,
     score: options.score,
     badges,

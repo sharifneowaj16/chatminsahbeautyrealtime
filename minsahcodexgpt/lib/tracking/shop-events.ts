@@ -86,7 +86,7 @@ function ensurePublicSort(sortValue: string | null | undefined) {
 
 export function buildShopItem(product: Product, index?: number, listName = 'Shop Product Grid'): ShopItemPayload {
   return {
-    item_id: product.id,
+    item_id: product.sku || product.id,
     item_name: product.name,
     brand: product.brand || undefined,
     category: product.category || undefined,

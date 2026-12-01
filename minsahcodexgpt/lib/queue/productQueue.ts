@@ -103,8 +103,10 @@ export function getProductQueue(): Queue<ProductJobData> {
 
 
 function makeJobId(action: 'index' | 'delete' | 'reindex', productIdOrStamp: string): string {
+  // BullMQ v5 forbids colons in custom jobIds
+  const safeId = String(productIdOrStamp).replace(/[^A-Za-z0-9_-]/g, '_');
   const random = Math.random().toString(36).slice(2, 10);
-  return `${action}:${productIdOrStamp}:${Date.now()}:${random}`;
+  return `${action}-${safeId}-${Date.now()}-${random}`;
 }
 
 /**

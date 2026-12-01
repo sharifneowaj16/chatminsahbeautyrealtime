@@ -43,38 +43,7 @@ export interface MobileDrawerProduct {
   badge?: string;
 }
 
-const defaultFeaturedProducts: MobileDrawerProduct[] = [
-  {
-    id: 'prod-ds-serum',
-    name: 'Advanced Niacinamide Glow Serum',
-    slug: 'advanced-niacinamide-glow-serum',
-    price: 1450,
-    image: '/images/categories/Serum.png',
-    category: 'Serum Formula',
-    code: 'NS-01®',
-    badge: 'Best Seller',
-  },
-  {
-    id: 'prod-sunscreen',
-    name: 'Ultra-Light Invisible Sunscreen SPF50+',
-    slug: 'ultra-light-invisible-sunscreen-spf50',
-    price: 1250,
-    image: '/images/categories/Sunscreen.png',
-    category: 'UV Protection',
-    code: 'SP-50®',
-    badge: 'Popular',
-  },
-  {
-    id: 'prod-lip-tint',
-    name: 'Velvet Hydrating Lip Tint',
-    slug: 'velvet-hydrating-lip-tint',
-    price: 850,
-    image: '/images/categories/Lip_Care.png',
-    category: 'Lip Care',
-    code: 'LT-03®',
-    badge: 'Trending',
-  },
-];
+let cachedDrawerFeatured: MobileDrawerProduct[] | null = null;
 
 const fallbackCategories: MobileDrawerCategory[] = [
   { id: 'cat-skincare', name: 'Skincare', href: '/shop?category=Skincare', image: '/images/categories/Skincare.png' },
@@ -110,17 +79,44 @@ export default function MobileNavDrawer({
 }: MobileNavDrawerProps) {
   const [activeTab, setActiveTab] = useState<ActiveTab>('shop');
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [featuredProducts, setFeaturedProducts] = useState<MobileDrawerProduct[]>(
+    () => cachedDrawerFeatured ?? []
+  );
   const { couponsEnabled, coupons, freeDelivery, bundles } = useOfferEngine();
 
-  // Lock body scroll when open
+  // Fetch real featured products once when drawer opens
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isOpen || cachedDrawerFeatured) return;
+    const controller = new AbortController();
+    fetch('/api/products?featured=true&limit=4&activeOnly=true&view=listing', {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const list = Array.isArray(data?.products) ? data.products : [];
+        const mapped: MobileDrawerProduct[] = list.map((p: any) => ({
+          id: String(p.id),
+          name: String(p.name || ''),
+          slug: String(p.slug || p.id),
+          price: Number(p.price) || 0,
+          image: String(p.image || '/images/placeholder.png'),
+          category: p.category || 'Popular',
+          badge: p.discount > 0 ? `${p.discount}% OFF` : p.isNew ? 'New' : undefined,
+        }));
+        cachedDrawerFeatured = mapped;
+        setFeaturedProducts(mapped);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [isOpen]);
+
+  // Lock body scroll only while open and restore previous state
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [isOpen]);
 
@@ -247,9 +243,9 @@ export default function MobileNavDrawer({
           {activeTab === 'shop' && (
             <div className="space-y-1.5">
               <div className="text-[10px] font-mono uppercase tracking-widest text-emerald-300 font-semibold mb-2 flex items-center gap-1">
-                <Sparkles size={11} /> Featured Formulations
+                <Sparkles size={11} /> Featured Products
               </div>
-              {defaultFeaturedProducts.map((item) => (
+              {featuredProducts.map((item) => (
                 <Link
                   key={item.id}
                   href={`/products/${item.slug || item.id}`}
@@ -402,7 +398,7 @@ export default function MobileNavDrawer({
                 <p className="text-[11px] text-white/90">
                   Free nationwide shipping on orders {'\u2265'}{' '}
                   <span className="font-price font-bold text-emerald-300">
-                    {'\u09F3'}{freeDelivery.nationwideThreshold.toLocaleString()}
+                    {'\u09F3'}{freeDelivery.nationwideThreshold.toLocaleString('en-US')}
                   </span>
                 </p>
               </div>

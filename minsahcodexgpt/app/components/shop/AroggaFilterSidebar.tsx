@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Search, ChevronRight } from 'lucide-react';
 
 export interface FacetOption {
@@ -76,6 +76,11 @@ export default function AroggaFilterSidebar({
   const [brandSearch, setBrandSearch] = useState('');
   const [customMin, setCustomMin] = useState(priceMin);
   const [customMax, setCustomMax] = useState(priceMax);
+
+  useEffect(() => {
+    setCustomMin(priceMin);
+    setCustomMax(priceMax);
+  }, [priceMin, priceMax]);
 
   // Filter brands by internal search query
   const filteredBrands = useMemo(() => {

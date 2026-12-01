@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useEffect } from "react";
+import { Search, X } from "lucide-react";
 
 interface IOSSmoothSearchBarProps {
   query: string;
@@ -30,9 +31,7 @@ export function IOSSmoothSearchBar({
   return (
     <div className="h-16 px-4 flex items-center gap-2.5 bg-[#FAF9F6]/95 backdrop-blur-2xl border-b border-[#E2DED8]/60 shadow-xs z-50">
       <form onSubmit={onSubmit} className="flex-1 relative flex items-center">
-        <span className="material-symbols-outlined absolute left-3.5 text-[20px] text-[#4b6723] pointer-events-none transition-transform duration-300">
-          search
-        </span>
+        <Search className="w-4 h-4 absolute left-3.5 text-[#4b6723] pointer-events-none" />
         <input
           ref={inputRef}
           type="text"
@@ -40,17 +39,17 @@ export function IOSSmoothSearchBar({
           onChange={(e) => onChangeQuery(e.target.value)}
           aria-label="Search catalog input"
           autoComplete="off"
-          placeholder="Search 100% authentic K-Beauty..."
-          className="w-full pl-10 pr-9 py-2.5 rounded-full bg-[#efeeeb] text-[#1a1c1a] placeholder:text-[#43483f]/70 text-xs font-medium border border-[#E2DED8]/50 focus:outline-none focus:border-[#4b6723] focus:ring-2 focus:ring-[#4b6723]/20 shadow-inner transition-all duration-200"
+          placeholder="Search skincare, makeup, brands..."
+          className="w-full pl-10 pr-9 py-2.5 rounded-full bg-[#efeeeb] text-[#1a1c1a] placeholder:text-[#43483f]/70 text-[16px] sm:text-xs font-medium border border-[#E2DED8]/50 focus:outline-none focus:border-[#4b6723] focus:ring-2 focus:ring-[#4b6723]/20 shadow-inner transition-all duration-200"
         />
         {query && (
           <button
             type="button"
             aria-label="Clear search"
             onClick={onClear}
-            className="material-symbols-outlined absolute right-3 text-[16px] text-[#43483f] hover:text-[#062402] transition-colors cursor-pointer"
+            className="absolute right-3 p-0.5 text-[#43483f] hover:text-[#062402] transition-colors cursor-pointer"
           >
-            cancel
+            <X className="w-4 h-4" />
           </button>
         )}
       </form>
