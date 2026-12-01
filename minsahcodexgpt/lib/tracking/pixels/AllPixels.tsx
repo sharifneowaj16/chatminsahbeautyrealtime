@@ -9,6 +9,7 @@ import { TrackingConsentBanner, TrackingConsentModeScript } from './TrackingCons
 const AttributionCookieCapture = dynamic(() => import('./AttributionCookieCapture'), { ssr: false });
 const MetaPixelProvider = dynamic(() => import('@/components/tracking/MetaPixelProvider'), { ssr: false });
 const MetaDebugPanel = dynamic(() => import('./MetaDebugPanel'), { ssr: false });
+const SearchDebugPanel = dynamic(() => import('@/components/search/SearchDebugPanel'), { ssr: false });
 const MetaEventBridge = dynamic(
   () => import('@/components/tracking/MetaEventBridge').then((module) => module.MetaEventBridge),
   { ssr: false },
@@ -247,6 +248,7 @@ export default function AllPixels() {
                 : undefined
         }
       />
+      <SearchDebugPanel />
     </>
   );
 }

@@ -3,6 +3,7 @@
 import type { Product } from '@/types/product';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
 import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
+import { recordSearchDebugEntry } from '@/lib/search/debug-store';
 
 
 type ShopEventName =
@@ -224,6 +225,17 @@ function pushShopEvent(eventName: ShopEventName, payload: Record<string, unknown
 
   if (canRunClientTracking()) {
     dispatchPostHogShopEvent(eventName, enrichedPayload);
+  }
+
+  if (['search', 'view_item_list', 'select_item', 'filter_apply', 'empty_result'].includes(eventName)) {
+    recordSearchDebugEntry({
+      kind: 'ANALYTICS',
+      query: String(enrichedPayload.search_term || enrichedPayload.filter_name || enrichedPayload.item_list_name || eventName),
+      status: `${eventName} (${ga4Ready ? 'GA4:ON' : 'GA4:OFF'})`,
+      health: canRunClientTracking() ? 'ok' : 'warn',
+      source: 'GA4+PostHog',
+      detail: canRunClientTracking() ? 'Captured to dataLayer/gtag + PostHog' : 'Client tracking blocked (staff/consent)',
+    });
   }
 
   const body = JSON.stringify({
