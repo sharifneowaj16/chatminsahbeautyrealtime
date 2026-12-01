@@ -12,8 +12,8 @@
  *   npx tsx scripts/migrate-to-v9.ts
  */
 
-import { testConnection, indexExists, PRODUCT_INDEX } from '../lib/elasticsearch';
-import { createProductIndex, indexAllProducts } from '../lib/elasticsearch/indexing';
+import { testConnection, PRODUCT_INDEX } from '../lib/elasticsearch';
+import { reindexAllProducts } from '../lib/elasticsearch/indexing';
 import { esClient } from '../lib/elasticsearch';
 
 async function main() {
@@ -39,53 +39,19 @@ async function main() {
 
   console.log('✅ Connected to Elasticsearch\n');
 
-  // Step 2: Check existing index
-  console.log('📦 Step 2: Checking existing index...');
-  const exists = await indexExists(PRODUCT_INDEX);
-
-  if (exists) {
-    // Count existing documents so we can verify after migration
-    const countResponse = await esClient.count({ index: PRODUCT_INDEX });
-    const existingCount = countResponse.count;
-    console.log(`   Found existing index with ${existingCount} documents`);
-
-    console.log('   🗑️  Deleting old index to apply new synonym settings...');
-    await esClient.indices.delete({ index: PRODUCT_INDEX });
-    console.log('   ✅ Old index deleted\n');
-  } else {
-    console.log('   No existing index found — creating fresh\n');
-  }
-
-  // Step 3: Create new index with v9 mappings (synonym filter + beauty_search analyzer)
-  console.log('📦 Step 3: Creating new index with v9 mappings...');
-  const indexCreated = await createProductIndex();
-
-  if (!indexCreated) {
-    console.error('❌ Failed to create product index');
+  // Step 2: Run alias-safe zero-downtime reindex (works for both concrete index & alias)
+  console.log('📦 Step 2: Running zero-downtime alias reindex with ES 9.2 mappings...');
+  const reindexed = await reindexAllProducts();
+  if (!reindexed) {
+    console.error('❌ Failed to reindex products');
     process.exit(1);
   }
 
-  console.log('✅ New index created with:');
-  console.log('   - beauty_synonym_filter (70+ synonym mappings)');
-  console.log('   - beauty_search analyzer for query-time expansion');
-  console.log('   - Updated name/description search analyzers\n');
-
-  // Step 4: Re-index all products from database
-  console.log('📊 Step 4: Re-indexing all products from database...');
-  const productsIndexed = await indexAllProducts();
-
-  if (!productsIndexed) {
-    console.error('❌ Failed to index products');
-    console.error('💡 Check database connection and product data');
-    process.exit(1);
-  }
-
-  // Step 5: Verify the new index has the synonym filter
-  console.log('\n🔍 Step 5: Verifying index settings...');
+  // Step 3: Verify settings across concrete indices behind alias
+  console.log('\n🔍 Step 3: Verifying index settings...');
   try {
     const settings = await esClient.indices.getSettings({ index: PRODUCT_INDEX });
-    const indexSettings = settings[PRODUCT_INDEX]?.settings as any;
-    const hasSynonyms = JSON.stringify(indexSettings).includes('beauty_synonym_filter');
+    const hasSynonyms = JSON.stringify(settings).includes('beauty_synonym_filter');
 
     if (hasSynonyms) {
       console.log('✅ Synonym filter confirmed in index settings');

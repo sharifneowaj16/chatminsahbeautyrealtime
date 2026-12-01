@@ -219,9 +219,11 @@ function toTrendingSuggestion(
 export async function GET(request: NextRequest) {
   try {
     const query = request.nextUrl.searchParams.get('q') || '';
-    const limit = Math.max(1, Math.min(parseInt(request.nextUrl.searchParams.get('limit') || '5', 10), 12));
+    const parsedLimit = Number.parseInt(request.nextUrl.searchParams.get('limit') || '5', 10);
+    const limit = Math.max(1, Math.min(Number.isFinite(parsedLimit) ? parsedLimit : 5, 12));
     const trending = request.nextUrl.searchParams.get('trending') === 'true';
-    const trendingLimit = Math.max(1, Math.min(parseInt(request.nextUrl.searchParams.get('trendingLimit') || '8', 10), 12));
+    const parsedTrendingLimit = Number.parseInt(request.nextUrl.searchParams.get('trendingLimit') || '8', 10);
+    const trendingLimit = Math.max(1, Math.min(Number.isFinite(parsedTrendingLimit) ? parsedTrendingLimit : 8, 12));
     const normalizedQuery = normalizeQuery(query);
 
     if (trending || !normalizedQuery) {
@@ -242,7 +244,7 @@ export async function GET(request: NextRequest) {
       // Tier 2: Redis L2 Cache (1-2ms)
       const trendingL2Hit = await cacheGet<any>(trendingL2Key);
       if (trendingL2Hit) {
-        searchSuggestL1Cache.set(trendingL1Key, trendingL2Hit, 120_000);
+        searchSuggestL1Cache.set(trendingL1Key, trendingL2Hit, 30_000);
         const response = jsonCached({
           ...trendingL2Hit,
           source: 'l2_redis_cache',
@@ -269,7 +271,7 @@ export async function GET(request: NextRequest) {
       };
 
       // Populate L1 (2m) and L2 Redis (15m)
-      searchSuggestL1Cache.set(trendingL1Key, payload, 120_000);
+      searchSuggestL1Cache.set(trendingL1Key, payload, 30_000);
       await cacheSet(trendingL2Key, payload, 900);
 
       const response = jsonCached(payload);
@@ -294,7 +296,7 @@ export async function GET(request: NextRequest) {
     // ── Tier 2: Redis L2 Cache (1-2ms response) ────────────────────────
     const l2Hit = await cacheGet<any>(l2Key);
     if (l2Hit) {
-      searchSuggestL1Cache.set(l1Key, l2Hit, 120_000);
+      searchSuggestL1Cache.set(l1Key, l2Hit, 30_000);
       const response = jsonCached({
         ...l2Hit,
         source: 'l2_redis_cache',
@@ -388,7 +390,7 @@ export async function GET(request: NextRequest) {
     };
 
     // Populate L1 (2 mins) and L2 Redis (15 mins = 900 seconds)
-    searchSuggestL1Cache.set(l1Key, payload, 120_000);
+    searchSuggestL1Cache.set(l1Key, payload, 30_000);
     await cacheSet(l2Key, payload, 900);
 
     const response = jsonCached(payload);
@@ -533,7 +535,6 @@ async function fetchProductSuggestions(query: string, limit: number): Promise<Ap
                   'name.sayt^4',
                   'name.sayt._2gram^3',
                   'name.sayt._3gram^2.5',
-                  'name.autocomplete^3',
                   'bengaliName.sayt^3.5',
                   'brand.sayt^2.5',
                   'sku^4',
@@ -550,6 +551,11 @@ async function fetchProductSuggestions(query: string, limit: number): Promise<Ap
             field: 'suggest',
             size: Math.min(limit * 4, 40),
             skip_duplicates: true,
+            fuzzy: {
+              fuzziness: 'AUTO',
+              min_length: 3,
+              prefix_length: 1,
+            },
           },
         },
       },

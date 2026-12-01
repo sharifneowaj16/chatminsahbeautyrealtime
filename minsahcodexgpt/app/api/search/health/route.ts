@@ -53,22 +53,31 @@ export async function GET(request: NextRequest) {
 
     let documentCount = 0;
     let clusterHealth = 'unknown';
+    let liveEsVersion = process.env.ELASTICSEARCH_VERSION || 'unknown';
     let indexHealth: { sizeInBytes: number; documentsCount: number } | null = null;
 
     if (connected && exists) {
       try {
-        const [countRes, healthRes] = await Promise.all([
+        const [countRes, healthRes, infoRes, indexStats] = await Promise.all([
           esClient.count({ index: PRODUCT_INDEX }),
-          esClient.cluster.health()
+          esClient.cluster.health(),
+          esClient.info().catch(() => null),
+          esClient.indices.stats({ index: PRODUCT_INDEX }),
         ]);
-        
+
         documentCount = countRes.count;
         clusterHealth = healthRes.status;
+        if (infoRes?.version?.number) {
+          liveEsVersion = infoRes.version.number;
+        }
 
-        // Get index health
-        const indexStats = await esClient.indices.stats({ index: PRODUCT_INDEX });
+        // Alias-safe: when PRODUCT_INDEX is an alias pointing to products_v*, sum concrete index stats
+        const totalStoreBytes = Object.values(indexStats.indices ?? {}).reduce(
+          (sum, entry) => sum + (entry?.total?.store?.size_in_bytes ?? 0),
+          0
+        );
         indexHealth = {
-          sizeInBytes: indexStats.indices?.[PRODUCT_INDEX]?.total?.store?.size_in_bytes || 0,
+          sizeInBytes: totalStoreBytes,
           documentsCount: documentCount,
         };
       } catch (error) {
@@ -99,7 +108,7 @@ export async function GET(request: NextRequest) {
       elasticsearch: {
         connected,
         clusterHealth,
-        version: process.env.ELASTICSEARCH_VERSION || 'unknown',
+        version: liveEsVersion,
       },
       index: {
         name: PRODUCT_INDEX,

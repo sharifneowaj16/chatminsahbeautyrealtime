@@ -5,7 +5,8 @@ import {
   reindexAllProducts,
   indexProduct,
   updateProduct,
-  deleteProduct
+  deleteProduct,
+  productInclude
 } from '@/lib/elasticsearch/indexing';
 import { testConnection, indexExists, PRODUCT_INDEX } from '@/lib/elasticsearch';
 import prisma from '@/lib/prisma';
@@ -102,7 +103,8 @@ export async function POST(request: NextRequest) {
         }
 
         const product = await prisma.product.findUnique({
-          where: { id: productId }
+          where: { id: productId },
+          include: productInclude,
         });
 
         if (!product) {

@@ -93,7 +93,11 @@ export default function GoogleAnalyticsRouteTracker() {
     const currentPath = pathname || window.location.pathname;
     if (!currentPath || currentPath.startsWith('/admin') || !canRunClientTracking()) return;
 
-    const key = `${currentPath}?${searchParams.toString()}`;
+    // On /shop, filter/sort/page query changes are tracked via filter_apply/sort_apply/page_change.
+    // Only re-fire GA4 page_view (and Enhanced Measurement view_search_results) when route, ?q=, or ?category= changes.
+    const key = currentPath.startsWith('/shop')
+      ? `${currentPath}?q=${searchParams.get('q') || ''}&category=${searchParams.get('category') || ''}`
+      : `${currentPath}?${searchParams.toString()}`;
     if (lastPageKey.current === key) return;
     lastPageKey.current = key;
 

@@ -27,14 +27,10 @@ export async function GET(request: NextRequest) {
   if (response) return response;
 
   try {
-    const days = parseInt(
-      request.nextUrl.searchParams.get('days') || '30',
-      10
-    );
-    const limit = parseInt(
-      request.nextUrl.searchParams.get('limit') || '20',
-      10
-    );
+    const parsedDays = Number.parseInt(request.nextUrl.searchParams.get('days') || '30', 10);
+    const parsedLimit = Number.parseInt(request.nextUrl.searchParams.get('limit') || '20', 10);
+    const days = Math.max(1, Math.min(Number.isFinite(parsedDays) ? parsedDays : 30, 365));
+    const limit = Math.max(1, Math.min(Number.isFinite(parsedLimit) ? parsedLimit : 20, 100));
 
     const [topQueries, failedQueries, funnel] = await Promise.all([
       getTopSearchQueries(limit, days),

@@ -24,6 +24,7 @@ export default function ActiveFilters({ totalProducts }: ActiveFiltersProps) {
     switch (filter.param) {
       case 'category':
         delete newFilters.category;
+        delete newFilters.subcategory;
         break;
       case 'subcategory':
         delete newFilters.subcategory;
@@ -129,7 +130,7 @@ export default function ActiveFilters({ totalProducts }: ActiveFiltersProps) {
             variant="primary"
             onClick={() => removeFilter(filter)}
             aria-label={`Remove ${filter.label} filter`}
-            className="rounded-full bg-gradient-to-r from-minsah-primary to-minsah-secondary px-3 py-1.5 text-sm shadow-sm hover:from-minsah-dark hover:to-minsah-primary hover:shadow"
+            className="group rounded-full bg-gradient-to-r from-minsah-primary to-minsah-secondary px-3 py-1.5 text-sm shadow-sm hover:from-minsah-dark hover:to-minsah-primary hover:shadow"
           >
             <span>{filter.label}</span>
             <X size={14} className="transition-transform duration-200 group-hover:rotate-90" aria-hidden="true" />

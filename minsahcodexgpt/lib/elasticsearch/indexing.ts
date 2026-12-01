@@ -17,7 +17,7 @@ import prisma from '../prisma';
 
 // ─── Prisma include for full product data ──────────────────────────────
 
-const productInclude = {
+export const productInclude = {
   images: { orderBy: { sortOrder: 'asc' as const } },
   category: { include: { parent: { include: { parent: true } } } },
   brand: true,
@@ -118,14 +118,20 @@ export async function updateProduct(
       return await deleteProduct(productId);
     }
 
-    await esClient.update({
-      index: PRODUCT_INDEX,
-      id: productId,
-      doc: updates,
+    const fullProduct = await prisma.product.findUnique({
+      where: { id: productId },
+      include: productInclude,
     });
 
-    console.log(`✅ Product ${productId} updated`);
-    return true;
+    if (!fullProduct || !isSellableSearchProduct(fullProduct)) {
+      return await deleteProduct(productId);
+    }
+
+    const ok = await indexProduct(fullProduct);
+    if (ok) {
+      await invalidateSearchCaches();
+    }
+    return ok;
   } catch (error) {
     console.error(`❌ Error updating product ${productId}:`, error);
     return false;
@@ -216,10 +222,12 @@ export async function indexAllProducts(targetIndex: string = PRODUCT_INDEX): Pro
 
     let skip = 0;
     let indexed = 0;
+    let hadBulkErrors = false;
 
     while (skip < total) {
       const products = await prisma.product.findMany({
         where: ACTIVE_PRODUCT_PRISMA_WHERE,
+        orderBy: { id: 'asc' },
         skip,
         take: BATCH_SIZE,
         include: productInclude,
@@ -238,6 +246,7 @@ export async function indexAllProducts(targetIndex: string = PRODUCT_INDEX): Pro
       const result = await esClient.bulk({ operations, refresh: false });
 
       if (result.errors) {
+        hadBulkErrors = true;
         const erroredDocuments = result.items.filter(
           (item) => item.index?.error
         );
@@ -256,7 +265,7 @@ export async function indexAllProducts(targetIndex: string = PRODUCT_INDEX): Pro
     const stats = await esClient.count({ index: targetIndex });
     console.log(`✅ Total documents in ${targetIndex}: ${stats.count}`);
 
-    return true;
+    return !hadBulkErrors;
   } catch (error) {
     console.error('❌ Error indexing all products:', error);
     return false;

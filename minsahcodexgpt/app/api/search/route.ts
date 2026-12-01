@@ -3,7 +3,6 @@ import { esClient, PRODUCT_INDEX } from '@/lib/elasticsearch';
 import { cacheGet, cacheSet } from '@/lib/cache/redis';
 import { sanitizeQuery, validateNumericParam, validateSearchParams } from '@/lib/elasticsearch/utils';
 import { searchMetrics } from '@/lib/elasticsearch/metrics';
-import { BehaviorTracker } from '@/lib/tracking/behavior';
 import { buildActiveProductESFilters } from '@/lib/search/activeProductFilter';
 import { trackSearchQuery, trackZeroResultQuery } from '@/lib/elasticsearch/trending';
 import { trackFailedQuery, trackQueryImpression } from '@/lib/elasticsearch/searchAnalytics';
@@ -350,18 +349,16 @@ export async function GET(request: NextRequest) {
     const minDiscountParam = searchParams.get('discount');
     const minDiscount = minDiscountParam ? parseFloat(minDiscountParam) : null;
 
-    const page = validateNumericParam(searchParams.get('page'), 1, 1, 1000);
     const limit = validateNumericParam(searchParams.get('limit'), 20, 1, 100);
+    const maxSafePage = Math.max(1, Math.floor(10_000 / limit));
+    const page = validateNumericParam(searchParams.get('page'), 1, 1, maxSafePage);
     const sort = normalizeShopSort(searchParams.get('sort') || 'relevance');
 
-    // ✅ Get user behavior for personalization (returns null server-side, handled below)
-    const behavior = BehaviorTracker.getBehavior();
-    const userCategories = behavior?.categoriesViewed || [];
-    const isPersonalized = userCategories.length > 0;
-    const isCacheable = !isPersonalized && page === 1;
+    const userCategories: string[] = [];
+    const isPersonalized = false;
+    const isCacheable = page === 1;
 
     // ── Tier 2: Page 1 Only Redis Result Cache (Natural 2m TTL) ────────
-    // Normalize query parameters (trim, lowercase, whitespace collapse) to prevent duplicate Redis cache entries
     const cacheKeyEntries = Array.from(searchParams.entries())
       .filter(([k]) => !['t', '_r', 'timestamp', 'cacheBuster'].includes(k))
       .map(([k, v]) => {
@@ -377,10 +374,27 @@ export async function GET(request: NextRequest) {
       const cachedResult = await cacheGet<any>(searchCacheKey);
       if (cachedResult) {
         const cachedDuration = Date.now() - startTime;
+        const cachedTotal = Number(cachedResult.exactTotal ?? cachedResult.total ?? 0);
+        searchMetrics.add({
+          query: query || '[empty]',
+          duration: cachedDuration,
+          resultCount: cachedTotal,
+          filters: Array.isArray(cachedResult.meta?.filters) ? cachedResult.meta.filters : [],
+          timestamp: new Date(),
+          success: true,
+        });
+        if (query.trim()) {
+          void Promise.allSettled([
+            trackSearchQuery(query),
+            trackQueryImpression(query),
+            cachedTotal === 0 ? trackZeroResultQuery(query) : Promise.resolve(),
+            cachedTotal === 0 ? trackFailedQuery(query) : Promise.resolve(),
+          ]);
+        }
         return NextResponse.json(cachedResult, {
           headers: getShopPayloadHeaders(cachedResult, {
             'X-Search-Duration': String(cachedDuration),
-            'X-Result-Count': String(cachedResult.pagination?.total || 0),
+            'X-Result-Count': String(cachedTotal),
             'X-Search-Source': 'redis-cache',
             'X-Search-Cache': 'HIT-REDIS',
             'Cache-Control': SHOP_LISTING_CACHE_CONTROL,
@@ -415,9 +429,6 @@ export async function GET(request: NextRequest) {
             'bengaliName^4.5',
             'sku^4.5',
             'name.autocomplete^4',
-            'name.sayt^3.5',
-            'name.sayt._2gram^3',
-            'name.sayt._3gram^2.5',
             'brand^3.5',
             'brand.keyword^4',
             'brandSlug^2.5',
@@ -438,6 +449,21 @@ export async function GET(request: NextRequest) {
           ],
           type: 'best_fields',
         }
+      });
+
+      // ES 9.2 search_as_you_type dedicated bool_prefix boost (official Elastic recommendation)
+      should.push({
+        multi_match: {
+          query: query,
+          type: 'bool_prefix',
+          fields: [
+            'name.sayt^3.5',
+            'name.sayt._2gram^3',
+            'name.sayt._3gram^2.5',
+            'bengaliName.sayt^3.5',
+            'brand.sayt^2.5',
+          ],
+        },
       });
 
       // Boost exact phrase matches
@@ -519,9 +545,9 @@ export async function GET(request: NextRequest) {
         filter.push({
           bool: {
             should: [
-              { terms: { skinType: skinTypeValues } },
+              { terms: { skinType: skinTypeValues.map((v) => v.toLowerCase()) } },
               { terms: { tags: skinTypeValues } },
-              { terms: { searchTags: skinTypeValues } },
+              { terms: { 'searchTags.keyword': skinTypeValues } },
             ],
             minimum_should_match: 1,
           },
@@ -535,10 +561,10 @@ export async function GET(request: NextRequest) {
         filter.push({
           bool: {
             should: [
-              { terms: { skinConcern: concernValues } },
-              { terms: { skinConcerns: concernValues } },
+              { terms: { skinConcern: concernValues.map((v) => v.toLowerCase()) } },
+              { terms: { skinConcerns: concernValues.map((v) => v.toLowerCase()) } },
               { terms: { tags: concernValues } },
-              { terms: { searchTags: concernValues } },
+              { terms: { 'searchTags.keyword': concernValues } },
             ],
             minimum_should_match: 1,
           },
@@ -682,6 +708,7 @@ export async function GET(request: NextRequest) {
     // ========================================
     const searchBody: any = {
       _source: SHOP_SEARCH_SOURCE_FIELDS,
+      track_total_hits: true,
       query: searchQuery,
       from: (page - 1) * limit,
       size: limit,
@@ -951,17 +978,7 @@ export async function GET(request: NextRequest) {
       ]);
     }
 
-    // ✅ Track search in behavior system (no-op on server, runs client-side only)
-    if (query.trim()) {
-      BehaviorTracker.trackEvent('Search', {
-        query,
-        resultCount: totalHits,
-        filters: filtersUsed,
-        hadResults: totalHits > 0,
-        usedFallback: !!zeroResultsFallback,
-        source: 'elasticsearch',
-      });
-    }
+    // Search client telemetry is emitted in HomeSearch / ShopGrid (GA4 + PostHog)
 
     // ========================================
     // RETURN RESPONSE

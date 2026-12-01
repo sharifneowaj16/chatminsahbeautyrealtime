@@ -1010,12 +1010,7 @@ export default function ShopGrid() {
   }, [displayProducts, loading, error, q, totalCount, shopAnalyticsFilters]);
 
   if (loading) {
-    return (
-      <>
-        {renderMobileStickyControls()}
-        <ProductGridSkeleton count={8} />
-      </>
-    );
+    return <ProductGridSkeleton count={8} />;
   }
 
   // Handler for spell correction click
@@ -1095,12 +1090,7 @@ export default function ShopGrid() {
   ].filter(Boolean) as Array<{ label: string; onClick: () => void }>;
 
   if (error) {
-    return (
-      <>
-        {renderMobileStickyControls()}
-        <ShopErrorState onRetry={() => setRetryNonce((value) => value + 1)} />
-      </>
-    );
+    return <ShopErrorState onRetry={() => setRetryNonce((value) => value + 1)} />;
   }
 
   const toggleSelection = (

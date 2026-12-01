@@ -31,7 +31,7 @@ export function buildFilterAggregations(): Record<string, any> {
   return {
     categories: {
       terms: {
-        field: 'category',
+        field: 'categorySlug',
         size: 50,
         order: { _count: 'desc' },
       },
@@ -154,7 +154,7 @@ export async function getAvailableFilters(
   }
 
   if (appliedFilters.category) {
-    filter.push({ term: { category: appliedFilters.category } });
+    filter.push({ term: { categorySlug: appliedFilters.category } });
   }
   if (appliedFilters.brand) {
     filter.push({ term: { 'brand.keyword': appliedFilters.brand } });

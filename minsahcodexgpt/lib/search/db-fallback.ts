@@ -95,8 +95,10 @@ export type DatabaseSearchFallbackResponse = {
     compareAtPrice: number | null;
     discount: number;
     category: string;
+    categorySlug?: string;
     subcategory: string;
     brand: string;
+    brandSlug?: string;
     images: string[];
     image: string;
     inStock: boolean;
@@ -245,6 +247,14 @@ function transformFallbackProduct(product: FallbackProduct): DatabaseSearchFallb
     ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
     : 0;
   const hierarchy = buildCategoryHierarchy(product.category ?? null);
+  const slugHierarchy: string[] = [];
+  if (product.category) {
+    slugHierarchy.push(product.category.slug);
+    if (product.category.parent) {
+      slugHierarchy.unshift(product.category.parent.slug);
+      if (product.category.parent.parent) slugHierarchy.unshift(product.category.parent.parent.slug);
+    }
+  }
   const images = (product.images ?? []).map((image) => image.url).filter(Boolean);
   const activeVariants = (product.variants ?? []).filter((v) => v.isActive !== false && v.deletedAt == null);
   const stock = activeVariants.length > 0
@@ -266,8 +276,10 @@ function transformFallbackProduct(product: FallbackProduct): DatabaseSearchFallb
     compareAtPrice,
     discount,
     category: hierarchy[0] ?? '',
+    categorySlug: slugHierarchy[0] ?? '',
     subcategory: hierarchy[1] ?? hierarchy[0] ?? '',
     brand: product.brand?.name ?? '',
+    brandSlug: product.brand?.slug ?? '',
     images,
     image: images[0] ?? '',
     inStock: stock > 0,
@@ -485,6 +497,7 @@ function buildWhere(params: SearchParamsLike): Record<string, unknown> {
       andFilters.push({
         OR: concernValues.flatMap((concern) => [
           { searchTags: { has: concern } },
+          { primaryConcern: { contains: concern, mode: 'insensitive' } },
           { metaKeywords: { contains: concern, mode: 'insensitive' } },
         ]),
       });
@@ -674,8 +687,24 @@ export async function executeDatabaseSearchFallback(
       reason,
     },
     facets: {
-      categories: countFacet(facetProducts.map((product) => product.category)),
-      brands: countFacet(facetProducts.map((product) => product.brand)),
+      categories: Array.from(
+        facetProducts.reduce((map, p) => {
+          const val = p.categorySlug || p.category;
+          if (!val) return map;
+          const prev = map.get(val);
+          map.set(val, { label: p.category || val, value: val, count: (prev?.count ?? 0) + 1 });
+          return map;
+        }, new Map<string, { label: string; value: string; count: number }>()).values()
+      ).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 20),
+      brands: Array.from(
+        facetProducts.reduce((map, p) => {
+          const val = p.brandSlug || p.brand;
+          if (!val) return map;
+          const prev = map.get(val);
+          map.set(val, { label: p.brand || val, value: val, count: (prev?.count ?? 0) + 1 });
+          return map;
+        }, new Map<string, { label: string; value: string; count: number }>()).values()
+      ).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).slice(0, 20),
       priceRanges: buildPriceRanges(facetProducts),
       skinTypes: facetSkinTypes,
       concerns: facetConcerns,

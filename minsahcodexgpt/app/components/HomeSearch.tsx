@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { formatPrice } from '@/utils/currency';
 import { buildCatalogPath, buildCatalogSearchPath } from '@/lib/catalog-navigation';
+import { trackShopSearch, trackShopSelectItem } from '@/lib/tracking/shop-events';
 import { useCart } from '@/contexts/CartContext';
 import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -323,18 +324,63 @@ export default function HomeSearch({
       const q = (query ?? searchQuery).trim();
       if (!q) return;
 
+      trackShopSearch(q, isMobileFullScreen ? 'mobile_header_search' : 'desktop_header_search');
       addRecentSearch(q);
       setShowSuggestions(false);
       setActiveIndex(-1);
       onCloseMobile?.();
       router.push(buildCatalogSearchPath(q));
     },
-    [searchQuery, router, addRecentSearch, onCloseMobile]
+    [searchQuery, router, addRecentSearch, onCloseMobile, isMobileFullScreen]
   );
 
   const selectProduct = useCallback(
     (prod: ProductSuggestion, position: number) => {
       const label = getSuggestionText(prod);
+      trackShopSelectItem(
+        {
+          id: prod.productId,
+          name: label,
+          slug: prod.slug,
+          brand: prod.brand || '',
+          brandSlug: '',
+          price: prod.price,
+          image: prod.image || '',
+          images: prod.image ? [prod.image] : [],
+          sku: prod.sku || prod.productId,
+          stock: prod.stock ?? (prod.inStock === false ? 0 : 1),
+          category: prod.category || '',
+          categorySlug: '',
+          rating: prod.rating ?? 0,
+          reviewCount: prod.reviewCount ?? 0,
+          description: '',
+          shortDescription: '',
+          isNew: false,
+          isBestSeller: false,
+          isExclusive: false,
+          isTrending: false,
+          skinConcerns: [],
+          tags: [],
+          isVegan: false,
+          isCrueltyFree: false,
+          isOrganic: false,
+          isHalalCertified: false,
+          isBSTIApproved: false,
+          isImported: false,
+          hasVariants: Boolean(prod.hasVariants),
+          freeShippingEligible: false,
+          isCODAvailable: true,
+          isSameDayDelivery: false,
+          deliveryDays: 2,
+          isEMIAvailable: false,
+          views: 0,
+          salesCount: 0,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        position,
+        normalizedQuery.length >= 2 ? 'Search Autocomplete' : 'Popular Search Products'
+      );
       if (normalizedQuery.length >= 2) {
         reportSearchClick({
           query: normalizedQuery,
@@ -413,8 +459,10 @@ export default function HomeSearch({
 
       if (isMobileFullScreen) {
         onCloseMobile?.();
-        openCartDrawer();
+      } else {
+        setShowSuggestions(false);
       }
+      openCartDrawer();
 
       setTimeout(() => setAddingProductId(null), 900);
     },
@@ -665,6 +713,10 @@ export default function HomeSearch({
           if (lastRequestedQueryRef.current !== normalizedQuery) return;
           const resultList = Array.isArray(data?.suggestions) ? data.suggestions : [];
           const fallbackMsg = data?.fallback?.applied ? data.fallback.message || '' : '';
+          if (searchMemoryCache.size >= 100) {
+            const oldestKey = searchMemoryCache.keys().next().value;
+            if (oldestKey !== undefined) searchMemoryCache.delete(oldestKey);
+          }
           searchMemoryCache.set(normalizedQuery, { suggestions: resultList, fallbackMessage: fallbackMsg });
           setSuggestions(resultList);
         })
@@ -817,7 +869,7 @@ export default function HomeSearch({
             }
             touchStartYRef.current = null;
           }}
-          className="shrink-0 bg-[#062402] border-b border-[#D4F6A2]/20 shadow-md"
+          className="shrink-0 bg-[#062402] pt-[env(safe-area-inset-top,0px)] border-b border-[#D4F6A2]/20 shadow-md"
         >
           <div className="mx-auto mt-2 mb-1 h-1 w-10 rounded-full bg-white/35" aria-hidden="true" />
           <form
@@ -830,13 +882,13 @@ export default function HomeSearch({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/12 text-white active:scale-95 transition"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/12 text-white active:scale-95 transition"
               aria-label="Close search"
             >
               <ArrowLeft size={19} />
             </button>
 
-            <div className="flex h-10 flex-1 items-center rounded-full bg-white px-3.5 shadow-xs focus-within:ring-2 focus-within:ring-[#D4F6A2]">
+            <div className="flex h-11 flex-1 items-center rounded-full bg-white px-3.5 shadow-xs focus-within:ring-2 focus-within:ring-[#D4F6A2]">
               <Search size={16} className="mr-2 shrink-0 text-[#062402]" />
               <input
                 ref={inputRef}
@@ -859,7 +911,7 @@ export default function HomeSearch({
                     clearSearch();
                     inputRef.current?.focus();
                   }}
-                  className="p-1 text-stone-400 hover:text-stone-700"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-stone-400 hover:text-stone-700"
                   aria-label="Clear search text"
                 >
                   <X size={16} />
@@ -870,7 +922,7 @@ export default function HomeSearch({
             <button
               type="button"
               onClick={startVoiceSearch}
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition active:scale-95 ${
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition active:scale-95 ${
                 isListening
                   ? 'border-[#D4F6A2] bg-[#D4F6A2] text-[#062402] animate-pulse'
                   : 'border-[#D4F6A2]/30 bg-white/12 text-[#D4F6A2]'
@@ -1183,36 +1235,40 @@ export default function HomeSearch({
                     </div>
                   )}
 
-                  {isLoading && productSuggestions.length === 0 ? (
-                    <SearchRowsSkeleton count={4} />
-                  ) : productSuggestions.length > 0 ? (
-                    <div className="space-y-1.5" role="listbox" id={listboxId}>
-                      {productSuggestions.map((prod, idx) =>
-                        renderCompactProductRow(prod, idx, activeIndex === idx, false)
-                      )}
-                    </div>
-                  ) : (
-                    <div className="py-6 text-center text-xs text-stone-500">
-                      <p className="font-semibold text-slate-800">
-                        No instant match for &ldquo;{normalizedQuery}&rdquo;
-                      </p>
-                      <p className="mt-1 text-[11px]">Press Enter to search the full store.</p>
-                    </div>
-                  )}
+                  <div className="space-y-2" role="listbox" id={listboxId}>
+                    {isLoading && productSuggestions.length === 0 ? (
+                      <SearchRowsSkeleton count={4} />
+                    ) : productSuggestions.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {productSuggestions.map((prod, idx) =>
+                          renderCompactProductRow(prod, idx, activeIndex === idx, false)
+                        )}
+                      </div>
+                    ) : (
+                      <div className="py-6 text-center text-xs text-stone-500">
+                        <p className="font-semibold text-slate-800">
+                          No instant match for &ldquo;{normalizedQuery}&rdquo;
+                        </p>
+                        <p className="mt-1 text-[11px]">Press Enter to search the full store.</p>
+                      </div>
+                    )}
 
-                  <button
-                    id={`${listboxId}-option-${productSuggestions.length}`}
-                    type="button"
-                    onClick={() => navigateToSearch()}
-                    className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
-                      activeIndex === productSuggestions.length
-                        ? 'bg-[#1c3a13] text-[#D4F6A2] ring-2 ring-[#D4F6A2]'
-                        : 'bg-[#062402] text-[#D4F6A2] hover:bg-[#153410]'
-                    }`}
-                  >
-                    <span>See all results for &ldquo;{normalizedQuery}&rdquo;</span>
-                    <ArrowRight size={14} />
-                  </button>
+                    <button
+                      id={`${listboxId}-option-${productSuggestions.length}`}
+                      role="option"
+                      aria-selected={activeIndex === productSuggestions.length}
+                      type="button"
+                      onClick={() => navigateToSearch()}
+                      className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-bold transition ${
+                        activeIndex === productSuggestions.length
+                          ? 'bg-[#1c3a13] text-[#D4F6A2] ring-2 ring-[#D4F6A2]'
+                          : 'bg-[#062402] text-[#D4F6A2] hover:bg-[#153410]'
+                      }`}
+                    >
+                      <span>See all results for &ldquo;{normalizedQuery}&rdquo;</span>
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="ios-scrollbar grid max-h-[60vh] grid-cols-1 divide-y divide-stone-200/80 overflow-y-auto md:grid-cols-12 md:divide-x md:divide-y-0">

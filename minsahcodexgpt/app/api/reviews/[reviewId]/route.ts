@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
+import { enqueueProductIndex } from '@/lib/queue/productQueue';
 
 async function updateProductReviewStats(tx: Prisma.TransactionClient, productId: string) {
   const remainingReviews = await tx.review.findMany({
@@ -74,6 +75,7 @@ export async function PUT(
       return savedReview;
     });
 
+    void enqueueProductIndex(review.productId, 'review updated');
     return NextResponse.json({ review: updatedReview });
   } catch (error) {
     console.error('Error updating review:', error);
@@ -113,6 +115,7 @@ export async function DELETE(
       await updateProductReviewStats(tx, review.productId);
     });
 
+    void enqueueProductIndex(review.productId, 'review deleted');
     return NextResponse.json({ message: 'Review deleted successfully' });
   } catch (error) {
     console.error('Error deleting review:', error);
@@ -153,6 +156,7 @@ export async function PATCH(
       return saved;
     });
 
+    void enqueueProductIndex(review.productId, 'review approval status updated');
     return NextResponse.json({ success: true, review: updated });
   } catch (error) {
     console.error('Error in review PATCH:', error);

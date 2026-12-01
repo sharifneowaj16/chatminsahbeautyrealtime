@@ -310,8 +310,8 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* iOS Safari auto-zoom prevention: ensure at least 16px font-size on mobile touch inputs */
-@media screen and (max-width: 768px) {
+/* iOS Safari auto-zoom prevention: ensure at least 16px font-size on mobile & iPad touch inputs */
+@media screen and (max-width: 1024px) {
   .minsah-field,
   input[type="text"],
   input[type="email"],

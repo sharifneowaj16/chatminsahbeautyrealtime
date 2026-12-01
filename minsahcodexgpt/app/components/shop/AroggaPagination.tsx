@@ -58,7 +58,7 @@ export default function AroggaPagination({
         disabled={currentPage <= 1}
         onClick={() => onPageChange(currentPage - 1)}
         aria-label="Previous page"
-        className="flex h-9 sm:h-10 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 sm:px-3.5 font-medium text-stone-700 hover:border-[#1c3a13] hover:text-[#1c3a13] disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs"
+        className="flex min-h-11 min-w-11 sm:min-h-10 items-center justify-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 sm:px-3.5 font-medium text-stone-700 hover:border-[#1c3a13] hover:text-[#1c3a13] disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs"
       >
         <ChevronLeft size={16} />
         <span className="hidden sm:inline">Previous</span>
@@ -85,7 +85,7 @@ export default function AroggaPagination({
               aria-current={isActive ? 'page' : undefined}
               aria-label={`Page ${pageNum}`}
               onClick={() => onPageChange(pageNum)}
-              className={`flex h-9 sm:h-10 min-w-9 sm:min-w-10 items-center justify-center rounded-lg font-semibold transition-colors shadow-2xs ${
+              className={`flex min-h-11 min-w-11 sm:min-h-10 sm:min-w-10 items-center justify-center rounded-lg font-semibold transition-colors shadow-2xs ${
                 isActive
                   ? 'bg-[#1c3a13] text-white border border-[#1c3a13]'
                   : 'border border-stone-200 bg-white text-stone-700 hover:border-[#1c3a13] hover:text-[#1c3a13]'
@@ -103,7 +103,7 @@ export default function AroggaPagination({
         disabled={currentPage >= totalPages}
         onClick={() => onPageChange(currentPage + 1)}
         aria-label="Next page"
-        className="flex h-9 sm:h-10 items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 sm:px-3.5 font-medium text-stone-700 hover:border-[#1c3a13] hover:text-[#1c3a13] disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs"
+        className="flex min-h-11 min-w-11 sm:min-h-10 items-center justify-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 sm:px-3.5 font-medium text-stone-700 hover:border-[#1c3a13] hover:text-[#1c3a13] disabled:opacity-40 disabled:pointer-events-none transition-colors shadow-2xs"
       >
         <span className="hidden sm:inline">Next</span>
         <ChevronRight size={16} />

@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { adminHasPermission, getVerifiedAdmin } from '@/lib/auth/admin-request';
+import { enqueueProductReindex } from '@/lib/queue/productQueue';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -88,6 +89,7 @@ export async function DELETE(
       }),
     ]);
 
+    void enqueueProductReindex('category deleted');
     return NextResponse.json({ message: 'Category deleted successfully' });
   } catch (error) {
     console.error('Error deleting category:', error);
@@ -196,6 +198,7 @@ export async function PUT(
       }
     });
 
+    void enqueueProductReindex('category updated');
     return NextResponse.json({ message: 'Category updated successfully' });
   } catch (error) {
     console.error('Error updating category:', error);

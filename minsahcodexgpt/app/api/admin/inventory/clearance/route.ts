@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import { enqueueProductIndex } from '@/lib/queue/productQueue';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      void enqueueProductIndex(updated.id, 'clearance sale applied');
       return NextResponse.json({
         success: true,
         message: `Clearance flash sale applied: ${pct}% off for ${product.name}`,
@@ -137,6 +139,7 @@ export async function POST(request: NextRequest) {
         },
       });
 
+      void enqueueProductIndex(updated.id, 'clearance sale removed');
       return NextResponse.json({
         success: true,
         message: `Clearance sale removed for ${product.name}`,

@@ -19,10 +19,8 @@ const TRENDING_RESPONSE_TTL_SECONDS = 60;
 
 export async function GET(request: NextRequest) {
   try {
-    const limit = Math.max(1, Math.min(parseInt(
-      request.nextUrl.searchParams.get('limit') || '10',
-      10
-    ), 50));
+    const parsedLimit = Number.parseInt(request.nextUrl.searchParams.get('limit') || '10', 10);
+    const limit = Math.max(1, Math.min(Number.isFinite(parsedLimit) ? parsedLimit : 10, 50));
 
     const payload = await cacheGetOrSet(
       `search:v1:trending:limit:${limit}`,

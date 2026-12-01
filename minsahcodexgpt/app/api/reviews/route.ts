@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
+import { enqueueProductIndex } from '@/lib/queue/productQueue';
 
 async function updateProductReviewStats(tx: Prisma.TransactionClient, productId: string) {
   const remainingReviews = await tx.review.findMany({
@@ -98,6 +99,7 @@ export async function POST(request: NextRequest) {
       return createdReview;
     });
 
+    void enqueueProductIndex(productId, 'review created');
     return NextResponse.json({ review }, { status: 201 });
   } catch (error) {
     console.error('Error creating review:', error);

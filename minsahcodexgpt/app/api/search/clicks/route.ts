@@ -1,12 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { BehaviorTracker } from '@/lib/tracking/behavior';
-import { TRACKING_EVENTS } from '@/types/tracking';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/auth/session';
 import { requireAdminPermission } from '@/app/api/admin/_utils';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
-import { buildMetaCatalogData } from '@/lib/tracking/meta-content-id';
-import { getServerMetaCatalogIdSource } from '@/lib/tracking/meta-content-id-server';
 import {
   attachTrackingCookies,
   buildTrackingIdentity,
@@ -25,7 +21,7 @@ export async function POST(request: NextRequest) {
   const identity = buildTrackingIdentity(request);
 
   try {
-    const body = await request.json() as PublicClickTrackingPayload;
+    const body = (await request.json()) as PublicClickTrackingPayload;
     const sanitized = sanitizeClickPayload(body);
 
     if (!sanitized.ok) {
@@ -66,7 +62,6 @@ export async function POST(request: NextRequest) {
       return response;
     }
 
-    // ✅ Get user ID if authenticated
     const userId = await getAuthenticatedUserId(request);
 
     const duplicate = await isDuplicateClick({
@@ -88,26 +83,6 @@ export async function POST(request: NextRequest) {
       return response;
     }
 
-    const eventValue = click.price ?? Number(activeProduct.price?.toString?.() ?? 0);
-    const catalogData = buildMetaCatalogData(
-      [{
-        productId: activeProduct.id,
-        productSku: activeProduct.sku,
-        quantity: 1,
-        price: eventValue,
-      }],
-      getServerMetaCatalogIdSource()
-    );
-
-    // No-op server-side (window check inside); safe for legacy behavior.
-    BehaviorTracker.trackEvent(TRACKING_EVENTS.VIEW_CONTENT, {
-      ...(catalogData ?? {}),
-      content_name: click.productName || activeProduct.name,
-      content_category: click.category || activeProduct.category?.name || undefined,
-      value: eventValue,
-      currency: 'BDT',
-    });
-
     await recordValidatedSearchClick({
       click,
       userId,
@@ -127,7 +102,6 @@ export async function POST(request: NextRequest) {
     });
     attachTrackingCookies(response, identity);
     return response;
-
   } catch (error: any) {
     console.error('❌ Click tracking error:', error);
     const response = NextResponse.json(
@@ -154,9 +128,9 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const query = searchParams.get('query');
     const productId = searchParams.get('productId');
-    const limit = parseInt(searchParams.get('limit') || '20');
+    const parsedLimit = Number.parseInt(searchParams.get('limit') || '20', 10);
+    const limit = Math.max(1, Math.min(Number.isFinite(parsedLimit) ? parsedLimit : 20, 100));
 
-    // ✅ Top queries by total clicks (aggregate view)
     if (!query && !productId) {
       const topMetrics = await prisma.searchClickMetrics.groupBy({
         by: ['query'],
@@ -169,7 +143,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({
         success: true,
         type: 'top_queries',
-        data: topMetrics.map(m => ({
+        data: topMetrics.map((m) => ({
           query: m.query,
           uniqueProductsClicked: m._count.productId,
           totalClicks: m._sum.clicks ?? 0,
@@ -179,7 +153,6 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // ✅ Metrics for a specific search query
     if (query) {
       const queryMetrics = await prisma.searchClickMetrics.findMany({
         where: { query: query.toLowerCase().trim() },
@@ -188,8 +161,8 @@ export async function GET(request: NextRequest) {
         include: {
           product: {
             select: { id: true, name: true, slug: true, price: true },
-          }
-        }
+          },
+        },
       });
 
       const totalClicks = queryMetrics.reduce((sum, m) => sum + m.clicks, 0);
@@ -205,7 +178,7 @@ export async function GET(request: NextRequest) {
           uniqueProductsClicked: queryMetrics.length,
           avgResultCount,
           ctr: Math.round(ctr * 100) / 100,
-          topClickedProducts: queryMetrics.map(m => ({
+          topClickedProducts: queryMetrics.map((m) => ({
             productId: m.productId,
             productName: m.product?.name,
             productSlug: m.product?.slug,
@@ -214,11 +187,10 @@ export async function GET(request: NextRequest) {
             revenue: m.revenue,
             avgPosition: m.avgPosition,
           })),
-        }
+        },
       });
     }
 
-    // ✅ Metrics for a specific product across all queries
     if (productId) {
       const productMetrics = await prisma.searchClickMetrics.findMany({
         where: { productId },
@@ -238,13 +210,13 @@ export async function GET(request: NextRequest) {
           totalClicks,
           totalConversions,
           conversionRate: Math.round(conversionRate * 100) / 100,
-          queriesThatLeadHere: productMetrics.map(m => ({
+          queriesThatLeadHere: productMetrics.map((m) => ({
             query: m.query,
             clicks: m.clicks,
             conversions: m.conversions,
             avgPosition: m.avgPosition,
           })),
-        }
+        },
       });
     }
 
@@ -252,7 +224,6 @@ export async function GET(request: NextRequest) {
       { success: false, error: 'Provide query or productId parameter' },
       { status: 400 }
     );
-
   } catch (error: any) {
     console.error('❌ CTR analytics error:', error);
     return NextResponse.json(

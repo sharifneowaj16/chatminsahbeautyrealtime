@@ -290,7 +290,7 @@ export const productIndexMapping = {
       createdAt:       { type: 'date' as const },
       updatedAt:       { type: 'date' as const },
       // Spell suggestion field
-      suggest:         { type: 'completion' as const, analyzer: 'simple', preserve_separators: true, preserve_position_increments: true, max_input_length: 50 },
+      suggest:         { type: 'completion' as const, analyzer: 'standard', preserve_separators: true, preserve_position_increments: true, max_input_length: 50 },
       // Trending / popularity score (for Daraz-level trending)
       popularityScore: { type: 'float' as const },
       searchClickCount: { type: 'integer' as const },

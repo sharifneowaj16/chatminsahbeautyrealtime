@@ -59,11 +59,13 @@ function sanitizeValue(value: unknown, key = '', depth = 0): unknown {
 
 function writeLog(level: LogLevel, event: string, metadata: LogMetadata = {}) {
   const sanitizedMetadata = sanitizeValue(metadata);
+  const nowIso = new Date().toISOString();
   const record = {
     ...(sanitizedMetadata && typeof sanitizedMetadata === 'object' && !Array.isArray(sanitizedMetadata)
       ? sanitizedMetadata
       : {}),
-    timestamp: new Date().toISOString(),
+    '@timestamp': nowIso,
+    timestamp: nowIso,
     level,
     event,
     service: 'minsah-web',
