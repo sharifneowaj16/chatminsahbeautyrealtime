@@ -18,7 +18,7 @@ export function DesktopComparePrice({ className = '' }: DesktopComparePriceProps
     <span
       className={`font-inter text-sm md:text-[15px] text-stone-400 dark:text-stone-500 line-through ${className}`}
     >
-      ৳{Math.round(offer.compareAtPrice).toLocaleString()}
+      ৳{Math.round(offer.compareAtPrice).toLocaleString('en-US')}
     </span>
   );
 }

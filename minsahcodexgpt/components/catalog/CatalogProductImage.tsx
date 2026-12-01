@@ -57,7 +57,8 @@ export default function CatalogProductImage({
   fit = 'contain',
   padding = 'md',
 }: CatalogProductImageProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const hasError = Boolean(src && failedSrc === src);
   const normalizedSrc = hasError || !src?.trim() ? '/images/placeholder.png' : src.trim();
   const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
   const paddingClass = getPaddingClass(padding);
@@ -74,7 +75,7 @@ export default function CatalogProductImage({
         sizes={sizes}
         priority={priority}
         quality={quality}
-        onError={() => setHasError(true)}
+        onError={() => setFailedSrc(src ?? null)}
         className={imageClassName}
       />
     );
@@ -91,7 +92,7 @@ export default function CatalogProductImage({
         loading={priority ? 'eager' : 'lazy'}
         decoding="async"
         fetchPriority={priority ? 'high' : 'auto'}
-        onError={() => setHasError(true)}
+        onError={() => setFailedSrc(src ?? null)}
         className={imageClassName}
       />
     );

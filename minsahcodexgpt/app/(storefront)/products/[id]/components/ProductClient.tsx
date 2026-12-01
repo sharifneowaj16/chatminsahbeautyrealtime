@@ -1,6 +1,9 @@
 "use client";
 
-import { ProductOfferProvider } from '@/components/offer/ProductOfferProvider';
+import {
+  ProductOfferProvider,
+  useProductOfferContext,
+} from '@/components/offer/ProductOfferProvider';
 
 /* eslint-disable react-hooks/preserve-manual-memoization */
 
@@ -185,6 +188,8 @@ interface ProductClientProps {
   relatedProducts: RelatedProduct[];
   frequentlyBoughtTogether: FrequentlyBoughtProduct[];
   productUrl: string;
+  initialVariantId?: string | null;
+  whatsappNumber?: string | null;
 }
 
 function humanizeKey(key: string) {
@@ -238,62 +243,83 @@ function getVariantDisplayLabel(variant: Variant) {
   return attributeLabel || variant.name;
 }
 
-export default function ProductClient({
+export default function ProductClient(props: ProductClientProps) {
+  return (
+    <ProductOfferProvider
+      product={props.product}
+      productOffer={(props.product as any).offer}
+      rating={props.rating}
+      initialVariantId={props.initialVariantId}
+      whatsappNumber={props.whatsappNumber}
+    >
+      <ProductClientInner {...props} />
+    </ProductOfferProvider>
+  );
+}
+
+function ProductClientInner({
   product,
   reviews,
   rating,
   relatedProducts,
   frequentlyBoughtTogether,
 }: ProductClientProps) {
-  const initialVariant =
-    product.variants.length === 1 ? product.variants[0] : null;
-  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(
-    initialVariant?.id ?? null,
-  );
+  const {
+    selectedVariantId,
+    setSelectedVariantId,
+    offer,
+    quantity,
+    setQuantity,
+  } = useProductOfferContext();
+
   const baseDisplayPrice =
     product.salePrice && product.salePrice > 0
       ? product.salePrice
       : product.price;
-  const [currentPrice, setCurrentPrice] = useState(
-    initialVariant?.price ?? baseDisplayPrice,
-  );
-  const [quantity, setQuantity] = useState(1);
   const [variantImageOverride, setVariantImageOverride] = useState<string | null>(null);
 
   const handleVariantChange = useCallback(
-    (variantId: string | null, newPrice: number) => {
+    (variantId: string | null) => {
       setSelectedVariantId(variantId);
-      setCurrentPrice(newPrice);
+      setVariantImageOverride(null);
     },
-    [],
+    [setSelectedVariantId],
   );
 
   const handleImageChange = useCallback((imageUrl: string | null) => {
     setVariantImageOverride(imageUrl);
   }, []);
 
-  const handleQuantityChange = useCallback((newQty: number) => {
-    setQuantity(newQty);
-  }, []);
-
+  const handleQuantityChange = useCallback(
+    (newQty: number) => {
+      setQuantity(newQty);
+    },
+    [setQuantity],
+  );
 
   const viewedProductKeysRef = useRef<Set<string>>(new Set());
 
   const selectedVariantObj =
     product.variants.find((variant) => variant.id === selectedVariantId) ??
     null;
+  const currentPrice =
+    offer?.effectivePrice ?? selectedVariantObj?.price ?? baseDisplayPrice;
   const requiresVariantSelection =
     product.variants.length > 0 && !selectedVariantId;
-  const activeStock = selectedVariantObj
-    ? selectedVariantObj.stock
-    : product.stock;
-  const activeInStock = selectedVariantObj
-    ? selectedVariantObj.stock > 0
-    : product.inStock;
+  const activeStock =
+    offer?.availableQuantity ??
+    (selectedVariantObj ? selectedVariantObj.stock : product.stock);
+  const activeInStock =
+    offer != null
+      ? offer.canPurchase
+      : selectedVariantObj
+        ? selectedVariantObj.stock > 0
+        : product.inStock;
 
+  const effectiveCompareSource = offer?.compareAtPrice ?? product.originalPrice;
   const comparePrice =
-    product.originalPrice && product.originalPrice > currentPrice
-      ? product.originalPrice
+    effectiveCompareSource && effectiveCompareSource > currentPrice
+      ? effectiveCompareSource
       : null;
 
   const variantNameLabel = selectedVariantObj
@@ -353,8 +379,7 @@ export default function ProductClient({
 
 
   return (
-    <ProductOfferProvider product={product} productOffer={(product as any).offer} rating={rating}>
-      <>
+    <>
       <ProductStickyHeader
         productName={displayTitle}
         price={currentPrice}
@@ -480,6 +505,5 @@ export default function ProductClient({
         quantity={quantity}
       />
     </>
-    </ProductOfferProvider>
   );
 }

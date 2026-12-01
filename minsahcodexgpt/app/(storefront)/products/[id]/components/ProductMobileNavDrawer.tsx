@@ -42,15 +42,13 @@ export default function ProductMobileNavDrawer({
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const { coupons, freeDelivery } = useOfferEngine();
 
-  // Lock body scroll when open
+  // Lock body scroll when open (restores prior overflow state)
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [isOpen]);
 

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { ShoppingBag } from 'lucide-react';
-import { useProductOffer } from '@/components/offer/useProductOffer';
+import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
 
 export interface MobileBuyButtonProps {
   onAddToCart?: (quantity: number) => void;
@@ -10,18 +10,18 @@ export interface MobileBuyButtonProps {
 }
 
 export function MobileBuyButton({ onAddToCart, className = '' }: MobileBuyButtonProps) {
-  const { offer } = useProductOffer();
-  const [quantity, setQuantity] = useState(1);
+  const { offer, quantity, setQuantity, variants, selectedVariant } = useProductOfferContext();
+  const needsVariant = variants.length > 0 && !selectedVariant;
 
   const increase = () => {
-    setQuantity((prev) => (offer.availableQuantity ? Math.min(prev + 1, offer.availableQuantity) : prev + 1));
+    setQuantity(offer.availableQuantity ? Math.min(quantity + 1, offer.availableQuantity) : quantity + 1);
   };
   const decrease = () => {
-    setQuantity((prev) => Math.max(1, prev - 1));
+    setQuantity(Math.max(1, quantity - 1));
   };
 
   const handleAction = () => {
-    if (!offer.canPurchase) return;
+    if (!needsVariant && !offer.canPurchase) return;
     onAddToCart?.(quantity);
   };
 
@@ -56,20 +56,22 @@ export function MobileBuyButton({ onAddToCart, className = '' }: MobileBuyButton
       <button
         type="button"
         onClick={handleAction}
-        disabled={!offer.canPurchase}
+        disabled={!needsVariant && !offer.canPurchase}
         className={`flex-1 h-12 rounded-full text-[15px] font-semibold tracking-tight transition-all flex items-center justify-center gap-2 shadow-md ${
-          offer.canPurchase
+          needsVariant || offer.canPurchase
             ? 'bg-[#1c3a13] text-white active:scale-[0.99] dark:bg-emerald-600'
             : 'bg-stone-200 text-stone-500 cursor-not-allowed dark:bg-zinc-700 dark:text-stone-400'
         }`}
       >
         <ShoppingBag size={17} className="shrink-0" />
         <span>
-          {offer.canPurchase
-            ? offer.availability === 'preorder'
-              ? `Pre-order • ৳${totalPrice.toLocaleString()}`
-              : `Add to Cart • ৳${totalPrice.toLocaleString()}`
-            : 'Out of Stock'}
+          {needsVariant
+            ? 'Select Option to Add'
+            : offer.canPurchase
+              ? offer.availability === 'preorder'
+                ? `Pre-order • ৳${totalPrice.toLocaleString('en-US')}`
+                : `Add to Cart • ৳${totalPrice.toLocaleString('en-US')}`
+              : 'Out of Stock'}
         </span>
       </button>
     </div>

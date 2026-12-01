@@ -105,51 +105,53 @@ export function SeedBenefitsSection({
     return undefined;
   }, [product?.usageInstructions]);
 
-  const sanitizedProductName = cleanProductName(product?.name) || "this formulation";
+  const sanitizedProductName = cleanProductName(product?.name) || "this product";
+  const hasRealTimeline = Boolean(resolvedTimelineStages && resolvedTimelineStages.length > 0);
+  const hasRealUsage = Boolean(resolvedDosageText || usageData);
+  const hasRealMediaOrFaq = Boolean((videoUrl && videoUrl.trim()) || (resolvedFaqs && resolvedFaqs.length > 0));
+
+  // Keep product page short, clean, and order-focused when no real benefits/FAQ/video data is set
+  if (!hasRealTimeline && !hasRealUsage && !hasRealMediaOrFaq) {
+    return null;
+  }
 
   return (
     <section
-      aria-label="Benefits that build over time"
-      className={`w-full bg-[#F4F3EE] py-14 sm:py-20 lg:py-24 border-y border-[#1C3A13]/8 transition-colors ${className}`}
+      aria-label="Product Benefits and FAQ"
+      className={`w-full bg-[#F4F3EE] py-12 sm:py-16 lg:py-20 border-y border-[#1C3A13]/8 transition-colors ${className}`}
     >
       <div className="w-full max-w-[1440px] mx-auto px-4 lg:px-8">
-        
-        {/* Phase 1: Header Fold */}
         <SeedBenefitsHeader
           productName={sanitizedProductName}
-          resultsIntro={resultsIntro || "Results you can feel in as little as 7 days.*"}
+          resultsIntro={resultsIntro || ""}
         />
 
-        {/* 2-Column Responsive Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-start">
-          
-          {/* Left Column: Timeline + Dosage Box */}
-          <div className="flex flex-col space-y-8 sm:space-y-10 order-2 lg:order-1">
-            {/* Phase 2: 4-Stage Timeline */}
-            <SeedTimelineList
-              stages={resolvedTimelineStages}
-            />
+          {(hasRealTimeline || hasRealUsage) && (
+            <div className="flex flex-col space-y-8 sm:space-y-10 order-2 lg:order-1">
+              {hasRealTimeline && (
+                <SeedTimelineList stages={resolvedTimelineStages} />
+              )}
 
-            {/* Phase 4: Usage & Ritual Box (Calls How to Apply Drawer) */}
-            <SeedUsageBox
-              productName={sanitizedProductName}
-              dosageText={resolvedDosageText}
-              usageData={usageData}
-            />
-          </div>
+              {hasRealUsage && (
+                <SeedUsageBox
+                  productName={sanitizedProductName}
+                  dosageText={resolvedDosageText}
+                  usageData={usageData}
+                />
+              )}
+            </div>
+          )}
 
-          {/* Right Column: Single Video + Capsule FAQs + WhatsApp Trigger (Sticky on Desktop) */}
           <div className="flex flex-col order-1 lg:order-2 lg:sticky lg:top-28 lg:self-start">
             <SeedMediaMatrix
               videoUrl={videoUrl}
               posterUrl={posterUrl}
-              faqs={resolvedFaqs}
+              faqs={resolvedFaqs ?? []}
               productName={sanitizedProductName}
             />
           </div>
-
         </div>
-
       </div>
     </section>
   );

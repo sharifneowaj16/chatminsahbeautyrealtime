@@ -56,11 +56,11 @@ export default function SeedHeroGallery({
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  // Image load error tracking
-  const [erroredImages, setErroredImages] = useState<Record<number, boolean>>({});
+  // Image load error tracking keyed by URL (prevents stale errors when variant image changes)
+  const [erroredUrls, setErroredUrls] = useState<Record<string, boolean>>({});
 
-  const handleImageError = (index: number) => {
-    setErroredImages((prev) => ({ ...prev, [index]: true }));
+  const handleImageError = (url: string) => {
+    setErroredUrls((prev) => ({ ...prev, [url]: true }));
   };
 
   // Sync mobile scroll position to activeIndex
@@ -130,11 +130,12 @@ export default function SeedHeroGallery({
       if (e.key === 'ArrowRight') nextLightbox();
       if (e.key === 'ArrowLeft') prevLightbox();
     };
+    const prevOverflow = document.body.style.overflow;
     window.addEventListener('keydown', handleKeyDown);
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [isLightboxOpen, nextLightbox, prevLightbox]);
 
@@ -163,7 +164,7 @@ export default function SeedHeroGallery({
           onClick={() => openLightbox(0)}
           className="group relative w-full aspect-[4/3] overflow-hidden rounded-[24px] bg-[#F4F4EE] dark:bg-zinc-900 border border-stone-200/80 dark:border-white/10 shadow-xs cursor-zoom-in transition-all duration-300 hover:border-stone-300 dark:hover:border-white/20"
         >
-          {!erroredImages[0] ? (
+          {!erroredUrls[primaryImage] ? (
             <Image
               src={primaryImage}
               alt={`${productName} - Main Formulation View`}
@@ -171,7 +172,7 @@ export default function SeedHeroGallery({
               priority
               sizes="(max-width: 1280px) 65vw, 884px"
               className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.02]"
-              onError={() => handleImageError(0)}
+              onError={() => handleImageError(primaryImage)}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-[#F4F4EE] dark:bg-zinc-900 text-stone-500 dark:text-stone-400 font-sans text-sm">
@@ -204,7 +205,7 @@ export default function SeedHeroGallery({
                   onClick={() => openLightbox(actualIndex)}
                   className="group relative w-full aspect-[4/3] overflow-hidden rounded-[24px] bg-[#F4F4EE] dark:bg-zinc-900 border border-stone-200/80 dark:border-white/10 shadow-xs cursor-zoom-in transition-all duration-300 hover:border-stone-300 dark:hover:border-white/20"
                 >
-                  {!erroredImages[actualIndex] ? (
+                  {!erroredUrls[imgUrl] ? (
                     <Image
                       src={imgUrl}
                       alt={`${productName} - Detail Showcase ${actualIndex + 1}`}
@@ -212,7 +213,7 @@ export default function SeedHeroGallery({
                       loading="lazy"
                       sizes="(max-width: 1280px) 32vw, 430px"
                       className="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                      onError={() => handleImageError(actualIndex)}
+                      onError={() => handleImageError(imgUrl)}
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-[#F4F4EE] dark:bg-zinc-900 text-stone-500 dark:text-stone-400 font-sans text-xs">
@@ -254,7 +255,7 @@ export default function SeedHeroGallery({
               className="relative shrink-0 w-[85vw] sm:w-[78vw] aspect-[4/4.5] overflow-hidden rounded-[20px] bg-[#F4F4EE] dark:bg-zinc-900 border border-stone-200/80 dark:border-white/10 shadow-md cursor-pointer"
               style={{ scrollSnapAlign: 'center' }}
             >
-              {!erroredImages[idx] ? (
+              {!erroredUrls[imgUrl] ? (
                 <Image
                   src={imgUrl}
                   alt={`${productName} - Slide ${idx + 1}`}
@@ -263,7 +264,7 @@ export default function SeedHeroGallery({
                   loading={idx === 0 ? undefined : 'lazy'}
                   sizes="(max-width: 640px) 85vw, 78vw"
                   className="object-cover object-center"
-                  onError={() => handleImageError(idx)}
+                  onError={() => handleImageError(imgUrl)}
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-[#F4F4EE] dark:bg-zinc-900 text-stone-500 dark:text-stone-400 font-sans text-sm">
@@ -375,7 +376,7 @@ export default function SeedHeroGallery({
             className="relative h-[80vh] w-[90vw] sm:w-[85vw] max-w-5xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {!erroredImages[lightboxIndex] ? (
+            {!erroredUrls[validImages[lightboxIndex]] ? (
               <Image
                 src={validImages[lightboxIndex]}
                 alt={`${productName} - Fullscreen View ${lightboxIndex + 1}`}

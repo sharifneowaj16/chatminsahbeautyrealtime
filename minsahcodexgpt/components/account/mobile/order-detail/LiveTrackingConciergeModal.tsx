@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { X, PhoneCall, MessageCircle, ChevronRight } from 'lucide-react';
+import { buildWhatsAppUrl, getWhatsAppNumber } from '@/lib/whatsapp';
 
 interface LiveTrackingConciergeModalProps {
   isOpen: boolean;
@@ -13,10 +14,13 @@ interface LiveTrackingConciergeModalProps {
 export default function LiveTrackingConciergeModal({
   isOpen,
   onClose,
-  whatsappUrl = 'https://wa.me/8801700000000',
-  hotlinePhone = '+8801700646724',
+  whatsappUrl,
+  hotlinePhone,
 }: LiveTrackingConciergeModalProps) {
   if (!isOpen) return null;
+  const resolvedWaUrl = whatsappUrl || buildWhatsAppUrl('Assalamu Alaikum Minsah Beauty, I need help tracking my delivery.');
+  const envPhone = getWhatsAppNumber();
+  const resolvedPhone = hotlinePhone || (envPhone ? `+${envPhone}` : null);
 
   return (
     <div
@@ -51,38 +55,42 @@ export default function LiveTrackingConciergeModal({
         </p>
 
         <div className="flex flex-col gap-2 pt-1">
-          <a
-            href={`tel:${hotlinePhone}`}
-            className="p-3.5 rounded-2xl bg-[#efeeeb] flex items-center justify-between hover:bg-[#EAF7D8] transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <PhoneCall className="w-5 h-5 text-[#4b6723]" />
-              <div>
-                <span className="text-xs font-bold text-[#062402] block">Hotline Support</span>
-                <span className="text-[10px] text-[#43483f]">+880 1700-MINSAH</span>
+          {resolvedPhone && (
+            <a
+              href={`tel:${resolvedPhone}`}
+              className="p-3.5 rounded-2xl bg-[#efeeeb] flex items-center justify-between hover:bg-[#EAF7D8] transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <PhoneCall className="w-5 h-5 text-[#4b6723]" />
+                <div>
+                  <span className="text-xs font-bold text-[#062402] block">Hotline Support</span>
+                  <span className="text-[10px] text-[#43483f]">{resolvedPhone}</span>
+                </div>
               </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[#43483f]" />
-          </a>
+              <ChevronRight className="w-4 h-4 text-[#43483f]" />
+            </a>
+          )}
 
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
-            className="p-3.5 rounded-2xl bg-[#efeeeb] flex items-center justify-between hover:bg-[#EAF7D8] transition-all"
-          >
-            <div className="flex items-center gap-3">
-              <MessageCircle className="w-5 h-5 text-[#4b6723]" />
-              <div>
-                <span className="text-xs font-bold text-[#062402] block">
-                  WhatsApp Instant Desk
-                </span>
-                <span className="text-[10px] text-[#43483f]">Typical reply time: 2 mins</span>
+          {resolvedWaUrl && (
+            <a
+              href={resolvedWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onClose}
+              className="p-3.5 rounded-2xl bg-[#efeeeb] flex items-center justify-between hover:bg-[#EAF7D8] transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <MessageCircle className="w-5 h-5 text-[#4b6723]" />
+                <div>
+                  <span className="text-xs font-bold text-[#062402] block">
+                    Chat on WhatsApp
+                  </span>
+                  <span className="text-[10px] text-[#43483f]">Direct support</span>
+                </div>
               </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[#43483f]" />
-          </a>
+              <ChevronRight className="w-4 h-4 text-[#43483f]" />
+            </a>
+          )}
         </div>
       </div>
     </div>

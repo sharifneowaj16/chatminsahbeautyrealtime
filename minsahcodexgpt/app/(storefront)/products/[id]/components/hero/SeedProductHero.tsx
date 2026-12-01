@@ -10,6 +10,7 @@ import { ProductVariantItem } from './SeedVariantRail';
 import { BundleProductCandidate } from './SeedBundleDrawer';
 import { useSplitScrollTrigger } from './useSplitScrollTrigger';
 import { cleanProductName } from './cleanProductName';
+import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
 
 export type GalleryImageItem = string | { url: string; alt?: string };
 
@@ -71,16 +72,21 @@ export default function SeedProductHero({
     rightStyle,
   } = useSplitScrollTrigger();
 
-  // Active Main Image (Synchronized with selected variant)
-  const [activeImageOverride, setActiveImageOverride] = useState<string | null>(null);
-  // Active Variant Price (Synchronized with selected variant)
-  const [activeVariantPrice, setActiveVariantPrice] = useState<number>(product.price);
+  const { selectedVariant, setSelectedVariantId, offer } = useProductOfferContext();
 
-  // Gallery Images Array (Real product images only)
+  // Optional hover/manual override layered cleanly over the selected variant image
+  const [activeImageOverride, setActiveImageOverride] = useState<string | null>(null);
+  const resolvedImageOverride = activeImageOverride || selectedVariant?.image || null;
+  const resolvedVariantPrice = offer?.effectivePrice ?? selectedVariant?.price ?? product.price;
+  const resolvedStock =
+    offer?.availableQuantity ??
+    (selectedVariant ? Number(selectedVariant.stock ?? 0) : 0);
+
+  // Gallery Images Array (Real product images only, prioritized by selected variant image)
   const normalizedGalleryImages: string[] = useMemo(() => {
     const list: string[] = [];
-    if (activeImageOverride) {
-      list.push(activeImageOverride);
+    if (resolvedImageOverride) {
+      list.push(resolvedImageOverride);
     } else if (product.image) {
       list.push(product.image);
     }
@@ -97,7 +103,7 @@ export default function SeedProductHero({
     }
 
     return list;
-  }, [product.image, product.images, activeImageOverride]);
+  }, [product.image, product.images, resolvedImageOverride]);
 
   // Clean product name (strips (Standard Delivery) or (Free Delivery) forever)
   const cleanName = cleanProductName(product.name);
@@ -106,10 +112,10 @@ export default function SeedProductHero({
   const mainBundleItem: BundleProductCandidate = useMemo(() => ({
     id: product.id,
     name: cleanName,
-    price: activeVariantPrice || product.price,
+    price: resolvedVariantPrice || product.price,
     costPrice: product.costPrice,
-    image: activeImageOverride || product.image || '/images/categories/Skincare.png',
-    stock: 100,
+    image: resolvedImageOverride || product.image || '/images/categories/Skincare.png',
+    stock: resolvedStock,
     hasFreeDelivery: Boolean(product.deliveryOfferType === 'FREE' || product.deliveryOfferEnabled),
     weight: product.weight,
     shippingWeight: product.shippingWeight,
@@ -118,7 +124,8 @@ export default function SeedProductHero({
     deliveryChargeInsideDhaka: product.deliveryChargeInsideDhaka,
     deliveryChargeOutsideDhaka: product.deliveryChargeOutsideDhaka,
     variants: variants,
-  }), [product.id, cleanName, product.costPrice, product.image, product.deliveryOfferEnabled, product.deliveryOfferType, product.deliveryOfferAmount, product.deliveryChargeInsideDhaka, product.deliveryChargeOutsideDhaka, product.weight, product.shippingWeight, activeVariantPrice, activeImageOverride, variants]);
+    selectedVariantId: selectedVariant?.id ?? null,
+  }), [product.id, cleanName, product.price, product.costPrice, product.image, product.deliveryOfferEnabled, product.deliveryOfferType, product.deliveryOfferAmount, product.deliveryChargeInsideDhaka, product.deliveryChargeOutsideDhaka, product.weight, product.shippingWeight, resolvedVariantPrice, resolvedImageOverride, resolvedStock, variants, selectedVariant?.id]);
 
   // Paired Product Candidate
   const pairedBundleItem: BundleProductCandidate | null = useMemo(() => {
@@ -159,7 +166,7 @@ export default function SeedProductHero({
           <SeedHeroGallery
             images={normalizedGalleryImages}
             productName={cleanName}
-            overrideImage={activeImageOverride}
+            overrideImage={resolvedImageOverride}
           />
         </div>
 
@@ -192,7 +199,8 @@ export default function SeedProductHero({
               onImageChange?.(img);
             }}
             onVariantChange={(vId, pPrice, vStock) => {
-              setActiveVariantPrice(pPrice);
+              setActiveImageOverride(null);
+              setSelectedVariantId(vId);
               onVariantChange?.(vId, pPrice, vStock);
             }}
             onQuantityChange={onQuantityChange}
@@ -204,10 +212,10 @@ export default function SeedProductHero({
             productName={cleanName}
             keyBenefits={product.keyBenefits || undefined}
             specs={{
-              volume: formatField(product.shippingWeight) || '30*2 ml / 80*2 ml (Double Sealed Container)',
-              skinType: formatField(product.skinType) || 'Suitable for All Skin Types (Sensitive Safe)',
-              shelfLife: formatField(product.shelfLife) || '24–36 Months from Manufacturing Date',
-              originCountry: formatField(product.originCountry) || 'Direct Authorized Channel',
+              volume: formatField(product.shippingWeight) || undefined,
+              skinType: formatField(product.skinType) || undefined,
+              shelfLife: formatField(product.shelfLife) || undefined,
+              originCountry: formatField(product.originCountry) || undefined,
             }}
             ingredients={product.ingredients || undefined}
           />
@@ -216,8 +224,8 @@ export default function SeedProductHero({
           <SeedHeroActionReel
             productId={product.id}
             productName={cleanName}
-            productPrice={product.price}
-            productImage={product.image}
+            productPrice={resolvedVariantPrice}
+            productImage={resolvedImageOverride || product.image}
             reels={product.descriptionSections}
           />
 
@@ -227,7 +235,8 @@ export default function SeedProductHero({
             pairedProduct={pairedBundleItem}
             catalogCandidates={relatedProductsList}
             onMainVariantChange={(vId, pPrice, vStock) => {
-              setActiveVariantPrice(pPrice);
+              setActiveImageOverride(null);
+              setSelectedVariantId(vId);
               onVariantChange?.(vId, pPrice, vStock);
             }}
           />

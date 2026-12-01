@@ -41,7 +41,16 @@ const nextConfig: NextConfig = {
   },
 
   // NEXT_PUBLIC_* values are read from the deployment environment.
-  // Do not hard-code them here: doing so overrides local/staging configuration at build time.
+  // Bridge lowercase/non-prefixed `whatsapp=` env var safely without hardcoding any number.
+  env: {
+    NEXT_PUBLIC_WHATSAPP_NUMBER:
+      process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ||
+      process.env.NEXT_PUBLIC_WHATSAPP ||
+      process.env.WHATSAPP_NUMBER ||
+      process.env.WHATSAPP ||
+      process.env.whatsapp ||
+      "",
+  },
 
   experimental: {
     serverActions: { bodySizeLimit: "10mb" },

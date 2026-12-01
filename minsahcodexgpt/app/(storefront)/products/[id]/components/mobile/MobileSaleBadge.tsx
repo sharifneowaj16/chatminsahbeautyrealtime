@@ -10,18 +10,21 @@ export interface MobileSaleBadgeProps {
 export function MobileSaleBadge({ className = '' }: MobileSaleBadgeProps) {
   const { offer } = useProductOffer();
 
-  if (offer.saleState !== 'active') return null;
+  const compareBase = Math.max(offer.regularPrice, offer.compareAtPrice ?? 0);
+  const hasRealDiscount =
+    (offer.saleState === 'active' || (offer.compareAtPrice != null && offer.compareAtPrice > offer.effectivePrice)) &&
+    compareBase > offer.effectivePrice;
 
-  const discountPercent =
-    offer.compareAtPrice && offer.compareAtPrice > offer.effectivePrice
-      ? Math.round(((offer.compareAtPrice - offer.effectivePrice) / offer.compareAtPrice) * 100)
-      : null;
+  if (!hasRealDiscount) return null;
+
+  const discountPct = Math.round(((compareBase - offer.effectivePrice) / compareBase) * 100);
+  if (discountPct <= 0) return null;
 
   return (
     <span
-      className={`inline-flex items-center rounded-full bg-rose-500 text-white px-2 py-0.5 text-[11px] font-bold tracking-wide shadow-xs ${className}`}
+      className={`inline-flex items-center rounded-full bg-[#D4F6A2] text-[#1c3a13] px-2.5 py-0.5 text-[11px] font-bold tracking-wide shadow-xs ${className}`}
     >
-      {discountPercent ? `${discountPercent}% OFF` : 'SALE'}
+      Save {discountPct}%
     </span>
   );
 }

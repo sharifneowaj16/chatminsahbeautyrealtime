@@ -2,14 +2,16 @@
 
 import React from 'react';
 import { ShieldCheck, Headphones, MessageCircle } from 'lucide-react';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 interface OrderHistoryGuaranteesProps {
   whatsappUrl?: string;
 }
 
 export default function OrderHistoryGuarantees({
-  whatsappUrl = 'https://wa.me/8801700000000',
+  whatsappUrl,
 }: OrderHistoryGuaranteesProps) {
+  const resolvedWaUrl = whatsappUrl || buildWhatsAppUrl('Assalamu Alaikum Minsah Beauty, I need help with my order.');
   return (
     <div className="flex flex-col gap-3 pb-8">
       {/* 100% Genuine Worldwide Authenticity */}
@@ -49,15 +51,17 @@ export default function OrderHistoryGuarantees({
           </div>
         </div>
 
-        <a
-          href={whatsappUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="py-2.5 px-4 rounded-full bg-[#062402] text-white text-xs font-bold active:scale-95 transition-all shadow-sm flex items-center gap-1.5 shrink-0"
-        >
-          <MessageCircle className="w-4 h-4 text-[#c7edb5]" />
-          <span>WhatsApp</span>
-        </a>
+        {resolvedWaUrl && (
+          <a
+            href={resolvedWaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="py-2.5 px-4 rounded-full bg-[#062402] text-white text-xs font-bold active:scale-95 transition-all shadow-sm flex items-center gap-1.5 shrink-0"
+          >
+            <MessageCircle className="w-4 h-4 text-[#c7edb5]" />
+            <span>WhatsApp</span>
+          </a>
+        )}
       </div>
     </div>
   );

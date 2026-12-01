@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { Zap } from 'lucide-react';
+import { MessageCircle, Zap } from 'lucide-react';
+import { buildProductWhatsAppUrl } from '@/lib/whatsapp';
 import { useCart } from '@/contexts/CartContext';
 import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
@@ -58,10 +59,28 @@ export default function SeedHeroBuyBox({
   const { addItem } = useCart();
   const { openDrawer: openCartDrawer } = useCartDrawer();
   const { offer } = useProductOffer();
-  const { product: offerProduct } = useProductOfferContext();
+  const { product: offerProduct, whatsappNumber } = useProductOfferContext();
   const { selectedVariant, variants } = useSelectedVariant();
   const funnelMode = useCheckoutFunnelMode();
   const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
+  const [variantError, setVariantError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (selectedVariant) {
+      setVariantError(null);
+    }
+  }, [selectedVariant]);
+
+  const directWhatsAppUrl = useMemo(
+    () =>
+      buildProductWhatsAppUrl({
+        productName: cleanProductName(name),
+        variantName: selectedVariant?.name ?? null,
+        price: offer.effectivePrice,
+        overrideNumber: whatsappNumber,
+      }),
+    [name, offer.effectivePrice, selectedVariant?.name, whatsappNumber],
+  );
 
   const expressVariants = useMemo<BuyNowVariantOption[]>(
     () =>
@@ -108,8 +127,18 @@ export default function SeedHeroBuyBox({
     offer.canPurchase || expressVariants.some((variant) => variant.stock > 0);
 
   const handleAddToCart = (quantity: number = 1) => {
+    if (variants.length > 0 && !selectedVariant) {
+      setVariantError('অর্ডার করার আগে অনুগ্রহ করে একটি অপশন/শেড সিলেক্ট করুন।');
+      if (typeof document !== 'undefined') {
+        const selectorEl = document.querySelector('[data-variant-selector="true"]');
+        selectorEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+
     if (!offer.canPurchase) return;
 
+    setVariantError(null);
     const cartItem = createStandardCartItem({
       product: {
         id: productId,
@@ -138,13 +167,15 @@ export default function SeedHeroBuyBox({
     openCartDrawer();
   };
 
+  const activeSku = selectedVariant?.sku || sku;
+
   return (
     <div className={`w-full flex flex-col font-sans ${className}`}>
       {/* 1. BRAND / SKU PILL */}
-      {(sku || category) && (
+      {(activeSku || category) && (
         <div className="mb-2">
           <span className="inline-flex items-center rounded-full border border-[#1c3a13]/25 dark:border-emerald-400/50 bg-[#1c3a13]/5 dark:bg-emerald-950/20 px-2.5 py-0.5 text-xs lg:text-[13px] font-medium tracking-wide text-[#1c3a13] dark:text-emerald-300 select-none">
-            {sku ? `SKU: ${sku}` : category}
+            {activeSku ? `SKU: ${activeSku}` : category}
           </span>
         </div>
       )}
@@ -164,6 +195,15 @@ export default function SeedHeroBuyBox({
       {/* 3.5 PRODUCT OFFER BANNER */}
       <OfferSlot placement="product_page" className="mb-4" />
 
+      {variantError && (
+        <div
+          role="alert"
+          className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"
+        >
+          {variantError}
+        </div>
+      )}
+
       {/* 4. DESKTOP COLUMN (hidden lg:block) */}
       <div className="hidden lg:block mb-4">
         <DesktopPriceBlock onAddToCart={handleAddToCart} />
@@ -176,7 +216,7 @@ export default function SeedHeroBuyBox({
 
       {/* 6. FUNNEL 2: BUY NOW BOTTOM-SHEET MODAL TRIGGER (PostHog flag / ?funnel=buy_now_modal) */}
       {funnelMode === 'buy_now_modal' && canExpressOrder && (
-        <div className="mb-4">
+        <div className="mb-3">
           <button
             type="button"
             onClick={() => setIsBuyNowOpen(true)}
@@ -185,6 +225,21 @@ export default function SeedHeroBuyBox({
             <Zap size={17} className="shrink-0" aria-hidden="true" />
             <span>এখনই অর্ডার করুন (ক্যাশ অন ডেলিভারি)</span>
           </button>
+        </div>
+      )}
+
+      {/* 6.5 DIRECT 1-CLICK WHATSAPP ORDER / INQUIRY (Env-configured only, zero popup) */}
+      {directWhatsAppUrl && (
+        <div className="mb-4">
+          <a
+            href={directWhatsAppUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/45 bg-[#25D366]/10 px-4 text-xs sm:text-sm font-bold text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99]"
+          >
+            <MessageCircle size={16} className="shrink-0" aria-hidden="true" />
+            <span>WhatsApp-এ সরাসরি অর্ডার / প্রশ্ন করুন</span>
+          </a>
         </div>
       )}
 

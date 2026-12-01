@@ -63,17 +63,17 @@ export default function SeedHeroBundleCard({
     () => pairedVariants[0]?.id ?? null
   );
 
-  // Synchronize main variant when mainProduct.price or mainVariants changes
+  // Synchronize main variant strictly by selectedVariantId (never by price collision)
   useEffect(() => {
-    if (mainVariants.length > 0) {
-      const matchByPrice = mainVariants.find((v) => v.price === mainProduct.price);
-      if (matchByPrice) {
-        setSelectedMainVariantId(matchByPrice.id);
-      } else if (!selectedMainVariantId || !mainVariants.some((v) => v.id === selectedMainVariantId)) {
-        setSelectedMainVariantId(mainVariants[0].id);
+    if (mainVariants.length === 0) return;
+    if (mainProduct.selectedVariantId && mainVariants.some((v) => v.id === mainProduct.selectedVariantId)) {
+      if (selectedMainVariantId !== mainProduct.selectedVariantId) {
+        setSelectedMainVariantId(mainProduct.selectedVariantId);
       }
+    } else if (!selectedMainVariantId || !mainVariants.some((v) => v.id === selectedMainVariantId)) {
+      setSelectedMainVariantId(mainVariants[0].id);
     }
-  }, [mainProduct.price, mainVariants, selectedMainVariantId]);
+  }, [mainProduct.selectedVariantId, mainVariants, selectedMainVariantId]);
 
   // Synchronize paired variant when pairedVariants changes
   useEffect(() => {
@@ -95,11 +95,18 @@ export default function SeedHeroBundleCard({
     return pairedVariants.find((v) => v.id === selectedPairedVariantId) || (pairedVariants.length > 0 ? pairedVariants[0] : null);
   }, [activePairedProduct, pairedVariants, selectedPairedVariantId]);
 
-  const effectiveMainPrice = activeMainVariant?.price ?? mainProduct.price;
+  const effectiveMainPrice =
+    (activeMainVariant as any)?.offer?.effectivePrice ?? activeMainVariant?.price ?? mainProduct.price;
   const effectiveMainImage = activeMainVariant?.image || mainProduct.image;
+  const effectiveMainStock =
+    (activeMainVariant as any)?.offer?.availableQuantity ?? activeMainVariant?.stock ?? mainProduct.stock;
 
-  const effectivePairedPrice = activePairedVariant?.price ?? activePairedProduct?.price ?? 0;
+  const effectivePairedPrice =
+    (activePairedVariant as any)?.offer?.effectivePrice ?? activePairedVariant?.price ?? activePairedProduct?.price ?? 0;
   const effectivePairedImage = activePairedVariant?.image || activePairedProduct?.image || '';
+  const effectivePairedStock =
+    (activePairedVariant as any)?.offer?.availableQuantity ?? activePairedVariant?.stock ?? activePairedProduct?.stock ?? 0;
+  const isBaseBundleInStock = effectiveMainStock > 0 && effectivePairedStock > 0;
 
   const handleMainVariantSelect = (varId: string) => {
     setSelectedMainVariantId(varId);
@@ -187,14 +194,9 @@ export default function SeedHeroBundleCard({
       totalSellingPrice - (mainCost + pairedCost) - totalStoreAbsorbedDelivery
     );
 
-    // Dynamic bundle discount rule from Admin Offer Engine:
+    // Dynamic bundle discount rule from Admin Offer Engine (exact parity with SeedBundleDrawer):
     const twoStepDiscountRate = (bundleConfig?.twoStepDiscountPercent ?? 15) / 100;
-    const targetSavings = Math.max(
-      Math.round(availableMargin * twoStepDiscountRate),
-      Math.round(totalSellingPrice * 0.05)
-    );
-    const maxSafeDiscount = Math.round(availableMargin * 0.8);
-    const customerSavings = availableMargin > 0 ? Math.min(targetSavings, maxSafeDiscount) : 0;
+    const customerSavings = Math.round(availableMargin * twoStepDiscountRate);
     const finalPayable = Math.max(0, totalSellingPrice - customerSavings);
 
     // Free delivery conditions: 1) finalPayable >= nationwideThreshold, or 2) mainProduct / pairedProduct has special free delivery flag
@@ -242,7 +244,7 @@ export default function SeedHeroBundleCard({
 
   // Direct 1-Click Add 2-Step Bundle to Bag
   const handleAddBaseBundle = async () => {
-    if (!activePairedProduct) return;
+    if (!activePairedProduct || !isBaseBundleInStock) return;
 
     const discountRatio =
       calculation.totalSellingPrice > 0
@@ -441,12 +443,15 @@ export default function SeedHeroBundleCard({
               <button
                 type="button"
                 onClick={handleAddBaseBundle}
+                disabled={!isBaseBundleInStock}
                 data-sticky-sentinel="bundle-cta"
-                className="w-full h-11 sm:h-12 flex items-center justify-center gap-2 rounded-full bg-[#122A16] hover:bg-[#0c1d0f] dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white font-bold text-xs sm:text-[13px] tracking-wide shadow-md active:scale-[0.99] transition-all cursor-pointer"
+                className="w-full h-11 sm:h-12 flex items-center justify-center gap-2 rounded-full bg-[#122A16] hover:bg-[#0c1d0f] dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white font-bold text-xs sm:text-[13px] tracking-wide shadow-md active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ShoppingBag size={15} />
                 <span className="font-inter font-bold">
-                  Add Both to Bag • ৳{Math.round(calculation.finalPayable)}
+                  {isBaseBundleInStock
+                    ? `Add Both to Bag • ৳${Math.round(calculation.finalPayable).toLocaleString('en-US')}`
+                    : 'Bundle Option Out of Stock'}
                 </span>
               </button>
 

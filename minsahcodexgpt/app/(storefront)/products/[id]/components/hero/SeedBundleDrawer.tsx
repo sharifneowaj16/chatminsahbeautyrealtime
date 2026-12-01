@@ -97,11 +97,12 @@ export default function SeedBundleDrawer({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
+    const prevOverflow = document.body.style.overflow;
     window.addEventListener('keydown', handleKeyDown);
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [isOpen, onClose]);
 
@@ -276,8 +277,8 @@ export default function SeedBundleDrawer({
           ? {
               id: activeVar.id,
               name: activeVar.name,
-              price: p.price,
-              image: p.image,
+              price: (activeVar as any).offer?.effectivePrice ?? activeVar.price ?? p.price,
+              image: activeVar.image || p.image,
               sku: activeVar.sku,
               stock: activeVar.stock,
               attributes: activeVar.attributes,

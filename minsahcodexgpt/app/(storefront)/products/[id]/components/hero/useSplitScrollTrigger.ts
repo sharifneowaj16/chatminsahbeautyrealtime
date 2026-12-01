@@ -192,13 +192,9 @@ export function useSplitScrollTrigger() {
    * These provide a correct first paint before useEffect runs.         *
    * calculate() then owns all values via direct DOM mutation.           *
    * ─────────────────────────────────────────────────────────────────── */
-  const leftStyle: React.CSSProperties = isDesktop
-    ? { position: 'sticky', top: `${NAV_OFFSET}px`, alignSelf: 'flex-start' }
-    : {};
-
-  const rightStyle: React.CSSProperties = isDesktop
-    ? {}   // Right column: normal document flow — scrolls freely
-    : {};
+  // Keep inline style objects empty so React re-renders never overwrite calculate()'s direct DOM sticky top
+  const leftStyle: React.CSSProperties = {};
+  const rightStyle: React.CSSProperties = {};
 
   return {
     containerRef,

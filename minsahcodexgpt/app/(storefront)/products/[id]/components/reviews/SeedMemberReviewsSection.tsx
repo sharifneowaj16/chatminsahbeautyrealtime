@@ -60,6 +60,11 @@ export function SeedMemberReviewsSection({
   const [sortBy, setSortBy] = useState<ReviewSortOption>("highest_rating");
   const [currentPage, setCurrentPage] = useState(1);
   const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
+  const [reviewFeedback, setReviewFeedback] = useState<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const [addedReviewsCount, setAddedReviewsCount] = useState(0);
 
   // Filter & Sort Pipeline
   const filteredAndSortedReviews = useMemo(() => {
@@ -131,33 +136,104 @@ export function SeedMemberReviewsSection({
     setCurrentPage(1);
   };
 
-  // Handle new review submission
-  const handleNewReviewSubmit = (newRev: NewReviewSubmission) => {
-    const created: ReviewItem = {
-      id: `rev-${Date.now()}`,
-      userName: newRev.userName,
-      country: "BD",
-      rating: newRev.rating,
-      title: newRev.title,
-      content: newRev.content,
-      verified: true,
-      createdAt: new Date().toISOString(),
-      photos: newRev.photoUrls,
-      helpfulCount: 0,
-    };
-    setReviewsPool((prev) => [created, ...prev]);
+  // Handle new review submission (persists via POST /api/reviews)
+  const handleNewReviewSubmit = async (newRev: NewReviewSubmission) => {
+    setReviewFeedback(null);
+    if (!product.id) {
+      setReviewFeedback({ tone: 'error', message: 'Product ID missing. Unable to save review.' });
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: product.id,
+          rating: newRev.rating,
+          title: newRev.title,
+          comment: newRev.content,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          res.status === 401
+            ? 'রিভিউ দিতে অনুগ্রহ করে আপনার অ্যাকাউন্টে লগইন করুন।'
+            : res.status === 403
+              ? 'শুধুমাত্র ডেলিভারড অর্ডারের ক্রেতারাই রিভিউ দিতে পারবেন।'
+              : data.error || 'রিভিউ সেভ করা যায়নি, আবার চেষ্টা করুন।';
+        setReviewFeedback({ tone: 'error', message: msg });
+        return;
+      }
+
+      const saved = data.review;
+      const created: ReviewItem = {
+        id: saved?.id || `rev-${Date.now()}`,
+        userName: newRev.userName || 'Verified Buyer',
+        country: "BD",
+        rating: saved?.rating ?? newRev.rating,
+        title: saved?.title ?? newRev.title,
+        content: saved?.comment ?? newRev.content,
+        verified: Boolean(saved?.isVerified ?? true),
+        createdAt: saved?.createdAt || new Date().toISOString(),
+        photos: newRev.photoUrls,
+        helpfulCount: 0,
+      };
+      setReviewsPool((prev) => [created, ...prev]);
+      setAddedReviewsCount((c) => c + 1);
+      setReviewFeedback({ tone: 'success', message: 'ধন্যবাদ! আপনার রিভিউ সফলভাবে সেভ হয়েছে।' });
+    } catch {
+      setReviewFeedback({ tone: 'error', message: 'নেটওয়ার্ক ত্রুটি হয়েছে, আবার চেষ্টা করুন।' });
+    }
   };
 
-  // Resolved Rating Data
-  const averageScore = ratingData?.average ?? product.rating ?? 0;
-  const totalReviewsCount = ratingData?.total != null ? ratingData.total : (typeof product.reviews === "number" ? product.reviews : reviewsPool.length);
-  const distributionData = ratingData?.distribution || {
-    5: 0,
-    4: 0,
-    3: 0,
-    2: 0,
-    1: 0,
-  };
+  // Resolved Rating Data (updates immediately after saving a new review)
+  const baseTotal =
+    ratingData?.total != null
+      ? ratingData.total
+      : typeof product.reviews === "number"
+        ? product.reviews
+        : reviewsPool.length - addedReviewsCount;
+  const totalReviewsCount = Math.max(reviewsPool.length, baseTotal + addedReviewsCount);
+
+  const distributionData = useMemo(() => {
+    if (addedReviewsCount === 0 && ratingData?.distribution) {
+      return ratingData.distribution;
+    }
+    const baseDist: Record<number, number> = {
+      5: ratingData?.distribution?.[5] ?? 0,
+      4: ratingData?.distribution?.[4] ?? 0,
+      3: ratingData?.distribution?.[3] ?? 0,
+      2: ratingData?.distribution?.[2] ?? 0,
+      1: ratingData?.distribution?.[1] ?? 0,
+    };
+    reviewsPool.slice(0, addedReviewsCount).forEach((rev) => {
+      const star = Math.max(1, Math.min(5, Math.round(rev.rating)));
+      baseDist[star] = (baseDist[star] || 0) + 1;
+    });
+    return baseDist;
+  }, [addedReviewsCount, ratingData?.distribution, reviewsPool]);
+
+  const averageScore = useMemo(() => {
+    if (addedReviewsCount === 0) {
+      return ratingData?.average ?? product.rating ?? 0;
+    }
+    const weighted =
+      5 * (distributionData[5] || 0) +
+      4 * (distributionData[4] || 0) +
+      3 * (distributionData[3] || 0) +
+      2 * (distributionData[2] || 0) +
+      1 * (distributionData[1] || 0);
+    const denom =
+      (distributionData[5] || 0) +
+      (distributionData[4] || 0) +
+      (distributionData[3] || 0) +
+      (distributionData[2] || 0) +
+      (distributionData[1] || 0);
+    return denom > 0 ? Number((weighted / denom).toFixed(1)) : 0;
+  }, [addedReviewsCount, distributionData, product.rating, ratingData?.average]);
 
   return (
     <section
@@ -174,6 +250,19 @@ export function SeedMemberReviewsSection({
           totalReviews={totalReviewsCount}
           distribution={distributionData}
         />
+
+        {reviewFeedback && (
+          <div
+            role="status"
+            className={`rounded-2xl border px-4 py-3 text-xs sm:text-sm font-semibold ${
+              reviewFeedback.tone === 'success'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : 'border-rose-300 bg-rose-50 text-rose-900'
+            }`}
+          >
+            {reviewFeedback.message}
+          </div>
+        )}
 
         {/* Phase 2: Power Review Filters (Search, Topics, Stars, Sort, Write Review) */}
         {reviewsPool.length > 0 && (

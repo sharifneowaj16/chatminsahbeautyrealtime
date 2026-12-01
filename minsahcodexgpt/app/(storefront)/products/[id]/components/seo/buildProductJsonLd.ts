@@ -73,33 +73,41 @@ export function buildDynamicProductJsonLd(input: BuildDynamicProductJsonLdInput)
     }
   }
 
-  // Build dynamic offers strictly from resolver
-  let resolvedOffers: Record<string, unknown> | Array<Record<string, unknown>>;
-
+  // Build valid Schema.org ProductGroup (hasVariant) for multi-variant, or Product (offers) for single-SKU
   const variants = Array.isArray(product.variants) ? product.variants : [];
+  let resolvedOffers: Record<string, unknown> | undefined;
+  let resolvedVariants: Array<Record<string, unknown>> | undefined;
+
   if (variants.length > 0) {
     const baseProductUrl = productUrl.split('?')[0];
-    resolvedOffers = variants.map((v: any) => {
+    resolvedVariants = variants.map((v: any) => {
       const vOffer: ProductOfferSnapshot = v.offer ?? resolveProductOffer({ product: product as any, variant: v, now });
-      const offerUrl = `${baseProductUrl}?variant=${encodeURIComponent(v.id)}`;
+      const variantUrl = `${baseProductUrl}?variant=${encodeURIComponent(v.id)}`;
       const validUntil = vOffer.saleEndsAt
         ? new Date(vOffer.saleEndsAt).toISOString().split('T')[0]
         : defaultValidUntil;
 
       return {
-        '@type': 'Offer',
-        '@id': `${offerUrl}#offer`,
-        url: offerUrl,
+        '@type': 'Product',
+        '@id': `${variantUrl}#product`,
+        url: variantUrl,
         sku: v.sku || v.id,
-        name: v.name,
-        price: vOffer.effectivePrice,
-        priceCurrency: vOffer.currency,
-        priceValidUntil: validUntil,
-        availability: schemaOrgAvailability(vOffer.availability),
-        itemCondition: schemaOrgCondition(product.condition),
-        seller: {
-          '@type': 'Organization',
-          name: 'Minsah Beauty',
+        name: `${product.name} - ${v.name}`,
+        image: v.image ? [v.image] : images.length > 0 ? images : undefined,
+        offers: {
+          '@type': 'Offer',
+          '@id': `${variantUrl}#offer`,
+          url: variantUrl,
+          sku: v.sku || v.id,
+          price: vOffer.effectivePrice,
+          priceCurrency: vOffer.currency,
+          priceValidUntil: validUntil,
+          availability: schemaOrgAvailability(vOffer.availability),
+          itemCondition: schemaOrgCondition(product.condition),
+          seller: {
+            '@type': 'Organization',
+            name: 'Minsah Beauty',
+          },
         },
       };
     });
@@ -129,6 +137,7 @@ export function buildDynamicProductJsonLd(input: BuildDynamicProductJsonLdInput)
     '@context': 'https://schema.org',
     '@type': variants.length > 0 ? 'ProductGroup' : 'Product',
     '@id': `${productUrl}#product`,
+    ...(variants.length > 0 ? { productGroupID: product.sku || product.id } : {}),
     name: product.name,
     description: product.description || product.shortDescription || '',
     sku: product.sku || product.id,
@@ -159,13 +168,16 @@ export function buildDynamicProductJsonLd(input: BuildDynamicProductJsonLdInput)
     };
   }
 
-  // Merge supplemental data while STRICTLY enforcing offers and core identifiers from resolver
-  const merged = {
+  // Merge supplemental data while STRICTLY enforcing offers/hasVariant and core identifiers from resolver
+  const merged: Record<string, unknown> = {
     ...baseSchema,
     ...supplementalData,
     ...baseSchema, // Re-apply base to preserve context, type, and id
-    offers: resolvedOffers, // GUARANTEE resolver is single source of truth for pricing/offers
+    ...(resolvedVariants ? { hasVariant: resolvedVariants } : { offers: resolvedOffers }),
   };
+  if (resolvedVariants) {
+    delete merged.offers;
+  }
 
   return merged;
 }

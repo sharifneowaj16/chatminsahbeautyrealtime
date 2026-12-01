@@ -84,27 +84,27 @@ export function resolveDeliveryPromise(input: ResolveDeliveryPromiseInput = {}):
   const sameDayDispatch = isFastZone && isBeforeCutoff;
 
   const fastZoneBeforeNote: DeliveryPromiseBilingualText = {
-    bn: 'Order before 3 PM: 1-day delivery (Dispatched today)',
+    bn: 'বিকাল ৩টার আগে অর্ডার করলে ১ দিনে ডেলিভারি (আজই ডিসপ্যাচ)',
     en: 'Order before 3 PM: 1-day delivery (Dispatched today)',
   };
 
   const fastZoneAfterNote: DeliveryPromiseBilingualText = {
-    bn: 'Order after 3 PM: 2-day delivery (Dispatched tomorrow)',
+    bn: 'বিকাল ৩টার পরে অর্ডার করলে ২ দিনে ডেলিভারি (আগামীকাল ডিসপ্যাচ)',
     en: 'Order after 3 PM: 2-day delivery (Dispatched tomorrow)',
   };
 
   const outsideDhakaNote: DeliveryPromiseBilingualText = {
-    bn: 'Outside Dhaka: 2-day (48 hrs) delivery',
+    bn: 'ঢাকার বাইরে: ২ দিনে (৪৮ ঘণ্টায়) ডেলিভারি',
     en: 'Outside Dhaka: 2-day (48 hrs) delivery',
   };
 
   const fridayNote: DeliveryPromiseBilingualText = {
-    bn: 'Friday delivery available',
+    bn: 'শুক্রবারেও ডেলিভারি চালু আছে',
     en: 'Friday delivery available',
   };
 
   const disclaimer: DeliveryPromiseBilingualText = {
-    bn: 'Delivery time may vary slightly due to courier routing or adverse weather',
+    bn: 'কুরিয়ার রাউটিং বা আবহাওয়ার কারণে ডেলিভারি সময়ে সামান্য পরিবর্তন হতে পারে',
     en: 'Delivery time may vary slightly due to courier routing or adverse weather',
   };
 

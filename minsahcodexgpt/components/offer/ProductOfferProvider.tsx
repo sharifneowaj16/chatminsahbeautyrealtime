@@ -1,6 +1,15 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  Suspense,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useSearchParams } from 'next/navigation';
 import type { ProductOfferSnapshot } from '@/lib/commerce/product-offer';
 import type { ProductRatingSnapshot } from '@/lib/commerce/product-rating';
@@ -15,6 +24,9 @@ export interface ProductOfferContextValue {
   offer: ProductOfferSnapshot;
   productOffer: ProductOfferSnapshot;
   rating?: ProductRatingSnapshot | any | null;
+  quantity: number;
+  setQuantity: (qty: number) => void;
+  whatsappNumber?: string | null;
 }
 
 const ProductOfferContext = createContext<ProductOfferContextValue | null>(null);
@@ -24,7 +36,23 @@ export interface ProductOfferProviderProps {
   productOffer?: ProductOfferSnapshot;
   rating?: ProductRatingSnapshot | any | null;
   initialVariantId?: string | null;
+  whatsappNumber?: string | null;
   children: React.ReactNode;
+}
+
+function VariantUrlParamSync({
+  onUrlVariantParam,
+}: {
+  onUrlVariantParam: (param: string | null) => void;
+}) {
+  const searchParams = useSearchParams();
+  const urlParam = searchParams?.get('variant') ?? null;
+
+  useEffect(() => {
+    onUrlVariantParam(urlParam);
+  }, [urlParam, onUrlVariantParam]);
+
+  return null;
 }
 
 export function ProductOfferProvider({
@@ -32,36 +60,45 @@ export function ProductOfferProvider({
   productOffer,
   rating,
   initialVariantId,
+  whatsappNumber = null,
   children,
 }: ProductOfferProviderProps) {
-  const searchParams = useSearchParams();
-  const variants = useMemo(() => (Array.isArray(product?.variants) ? product.variants : []), [product?.variants]);
+  const variants = useMemo(
+    () => (Array.isArray(product?.variants) ? product.variants : []),
+    [product?.variants]
+  );
 
-  // Derived fallback product offer snapshot
   const resolvedProductOffer = useMemo(() => {
     return productOffer || product.offer;
   }, [productOffer, product.offer]);
 
-  // Determine initial variant selection from URL, props, or single-variant auto-selection
   const initialSelection = useMemo(() => {
-    const urlVariantParam = searchParams?.get('variant') || initialVariantId;
-    return resolveInitialVariantSelection({ variants, urlVariantParam });
-  }, [variants, searchParams, initialVariantId]);
+    return resolveInitialVariantSelection({
+      variants,
+      urlVariantParam: initialVariantId ?? null,
+    });
+  }, [variants, initialVariantId]);
 
   const [selectedVariantId, setSelectedVariantIdState] = useState<string | null>(initialSelection);
+  const [quantity, setQuantityState] = useState<number>(1);
+  const lastSeenUrlParamRef = useRef<string | null>(initialVariantId ?? null);
 
-  // Sync state if URL search param changes
-  useEffect(() => {
-    const urlParam = searchParams?.get('variant');
-    if (urlParam) {
+  // Only sync from Next.js searchParams when the URL query parameter genuinely changes
+  // (prevents snap-back to the initial ad ?variant= after the user selects a new variant)
+  const handleUrlVariantParam = useCallback(
+    (urlParam: string | null) => {
+      if (urlParam === lastSeenUrlParamRef.current) return;
+      lastSeenUrlParamRef.current = urlParam;
+      if (!urlParam) return;
       const match = variants.find((v) => v.id === urlParam || v.sku === urlParam);
-      if (match && match.id !== selectedVariantId) {
+      if (match) {
         setSelectedVariantIdState(match.id);
       }
-    }
-  }, [searchParams, variants, selectedVariantId]);
+    },
+    [variants]
+  );
 
-  const setSelectedVariantId = (id: string | null) => {
+  const setSelectedVariantId = useCallback((id: string | null) => {
     setSelectedVariantIdState(id);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -72,7 +109,7 @@ export function ProductOfferProvider({
       }
       window.history.replaceState({}, '', url.toString());
     }
-  };
+  }, []);
 
   const selectedVariant = useMemo(() => {
     if (!selectedVariantId) return null;
@@ -87,22 +124,65 @@ export function ProductOfferProvider({
     });
   }, [resolvedProductOffer, variants, selectedVariantId]);
 
-  const value = useMemo<ProductOfferContextValue>(() => ({
-    product,
-    variants,
-    selectedVariantId,
-    setSelectedVariantId,
-    selectedVariant,
-    offer: activeOffer,
-    productOffer: resolvedProductOffer,
-    rating,
-  }), [product, variants, selectedVariantId, selectedVariant, activeOffer, resolvedProductOffer, rating]);
+  const maxPurchasableQty =
+    activeOffer && activeOffer.availableQuantity > 0 ? activeOffer.availableQuantity : null;
+
+  const setQuantity = useCallback(
+    (nextQty: number) => {
+      const safe = Math.max(1, Math.floor(Number.isFinite(nextQty) ? nextQty : 1));
+      setQuantityState(maxPurchasableQty ? Math.min(safe, maxPurchasableQty) : safe);
+    },
+    [maxPurchasableQty]
+  );
+
+  // Clamp quantity whenever switching to a lower-stock variant
+  useEffect(() => {
+    if (maxPurchasableQty && quantity > maxPurchasableQty) {
+      setQuantityState(maxPurchasableQty);
+    }
+  }, [maxPurchasableQty, quantity]);
+
+  const value = useMemo<ProductOfferContextValue>(
+    () => ({
+      product,
+      variants,
+      selectedVariantId,
+      setSelectedVariantId,
+      selectedVariant,
+      offer: activeOffer,
+      productOffer: resolvedProductOffer,
+      rating,
+      quantity,
+      setQuantity,
+      whatsappNumber,
+    }),
+    [
+      product,
+      variants,
+      selectedVariantId,
+      setSelectedVariantId,
+      selectedVariant,
+      activeOffer,
+      resolvedProductOffer,
+      rating,
+      quantity,
+      setQuantity,
+      whatsappNumber,
+    ]
+  );
 
   return (
     <ProductOfferContext.Provider value={value}>
+      <Suspense fallback={null}>
+        <VariantUrlParamSync onUrlVariantParam={handleUrlVariantParam} />
+      </Suspense>
       {children}
     </ProductOfferContext.Provider>
   );
+}
+
+export function useOptionalProductOfferContext(): ProductOfferContextValue | null {
+  return useContext(ProductOfferContext);
 }
 
 export function useProductOfferContext(): ProductOfferContextValue {

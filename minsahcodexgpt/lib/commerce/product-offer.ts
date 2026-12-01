@@ -109,14 +109,22 @@ export function resolveProductOffer(input: {
   const isVariant = Boolean(variant);
 
   // 1. Regular Price & Compare-At Price
-  const basePrice = isVariant && variant?.price != null ? toNumber(variant.price) : toNumber(product.price);
+  const productBasePrice = toNumber(product.price);
+  const basePrice = isVariant && variant?.price != null ? toNumber(variant.price) : productBasePrice;
   const compareAt = isVariant && variant?.compareAtPrice != null
     ? toOptionalNumber(variant.compareAtPrice)
     : toOptionalNumber(product.compareAtPrice);
 
   // 2. Sale Price & State
+  // Only inherit product-level flat salePrice when the variant has the same regular price as the product
   const usesVariantSale = isVariant && variant?.salePrice != null;
-  const rawSalePrice = usesVariantSale ? variant?.salePrice : product.salePrice;
+  const variantMatchesProductBasePrice =
+    !isVariant || variant?.price == null || Math.abs(basePrice - productBasePrice) < 0.01;
+  const rawSalePrice = usesVariantSale
+    ? variant?.salePrice
+    : variantMatchesProductBasePrice
+      ? product.salePrice
+      : null;
   const offerStartDate = usesVariantSale
     ? (variant?.offerStartDate ? new Date(variant.offerStartDate) : null)
     : (product.offerStartDate ? new Date(product.offerStartDate) : null);

@@ -9,6 +9,7 @@ import { productPath } from '@/lib/product-url';
 import { getSiteUrl, safeCanonicalUrl } from '@/lib/seo';
 
 import { getProductDetail } from '@/lib/products/get-product';
+import { getWhatsAppNumber } from '@/lib/whatsapp';
 import { ProductJsonLd } from './components/seo/ProductJsonLd';
 import { buildProductOgOther } from './components/seo/buildProductOgOther';
 
@@ -40,6 +41,7 @@ const ATTRIBUTION_QUERY_KEYS = [
   'wbraid',
   'msclkid',
   'variant',
+  'funnel',
 ] as const;
 
 function withPreservedAttributionParams(
@@ -262,7 +264,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             {product.category && (
               <>
                 <Link
-                  href={`/shop?category=${product.categorySlug}`}
+                  href={`/shop?category=${encodeURIComponent(product.categorySlug || product.category)}`}
                   className="hover:text-[#1c3a13] transition"
                 >
                   {product.category}
@@ -285,6 +287,14 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
         relatedProducts={relatedProducts}
         frequentlyBoughtTogether={frequentlyBoughtTogether}
         productUrl={productUrl}
+        initialVariantId={
+          typeof resolvedSearchParams.variant === 'string'
+            ? resolvedSearchParams.variant
+            : Array.isArray(resolvedSearchParams.variant)
+              ? (resolvedSearchParams.variant[0] ?? null)
+              : null
+        }
+        whatsappNumber={getWhatsAppNumber()}
       />
 
       <div className="pb-28">

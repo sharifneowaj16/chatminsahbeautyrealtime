@@ -8,7 +8,7 @@ import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { safeImageUrl } from '@/lib/safe-image';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
 import { cleanProductName } from './cleanProductName';
-import { useProductOffer } from '@/components/offer/useProductOffer';
+import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
 
 export interface SeedMorphingStickyBarProps {
   productId: string;
@@ -53,14 +53,20 @@ export default function SeedMorphingStickyBar({
   productImage,
   price,
   compareAtPrice,
-  sku = 'DS-01®',
+  sku = null,
   variantId,
   variantName,
   inStock = true,
   quantity = 1,
   className = '',
 }: SeedMorphingStickyBarProps) {
-  const { offer } = useProductOffer();
+  const { offer, selectedVariant, variants, quantity: contextQuantity } = useProductOfferContext();
+  const resolvedVariantId = selectedVariant?.id ?? variantId ?? null;
+  const resolvedVariantName = selectedVariant?.name ?? variantName ?? null;
+  const resolvedImage = selectedVariant?.image || productImage;
+  const resolvedSku = selectedVariant?.sku || sku || undefined;
+  const resolvedQuantity = contextQuantity || quantity || 1;
+  const needsVariantSelection = variants.length > 0 && !resolvedVariantId;
   const [isVisible, setIsVisible] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
   const { addItem } = useCart();
@@ -205,12 +211,21 @@ export default function SeedMorphingStickyBar({
   // Handle 1-Click CTA click
   const handleCtaClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!offer.canPurchase || isAdding) return;
+    if (isAdding) return;
+
+    if (needsVariantSelection) {
+      const target =
+        document.querySelector('[data-variant-selector="true"]') ||
+        document.querySelector('h1');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (!offer.canPurchase) return;
 
     setIsAdding(true);
 
     try {
-      // Add item to cart context using canonical factory
       const cartItem = createStandardCartItem({
         product: {
           id: productId,
@@ -218,17 +233,29 @@ export default function SeedMorphingStickyBar({
           price: offer.effectivePrice,
           image: productImage,
           sku: sku || undefined,
+          stock: offer.availableQuantity,
         },
-        variant: variantId
+        variant: selectedVariant
           ? {
-            id: variantId,
-            name: variantName,
-            price: offer.effectivePrice,
-            image: productImage,
-            sku: sku || undefined,
+            id: selectedVariant.id,
+            name: selectedVariant.name,
+            price: selectedVariant.offer?.effectivePrice ?? selectedVariant.price ?? offer.effectivePrice,
+            image: selectedVariant.image || productImage,
+            sku: selectedVariant.sku || resolvedSku,
+            stock: selectedVariant.offer?.availableQuantity ?? selectedVariant.stock ?? 0,
+            attributes: selectedVariant.attributes,
           }
-          : null,
-        quantity: quantity || 1,
+          : resolvedVariantId
+            ? {
+              id: resolvedVariantId,
+              name: resolvedVariantName,
+              price: offer.effectivePrice,
+              image: resolvedImage,
+              sku: resolvedSku,
+            }
+            : null,
+        availableVariants: variants.length > 0 ? (variants as any[]) : undefined,
+        quantity: resolvedQuantity,
       });
 
       addItem(cartItem);
@@ -348,14 +375,13 @@ export default function SeedMorphingStickyBar({
     >
       <div
         className="relative h-full w-full overflow-hidden rounded-full bg-[rgba(20,26,18,0.78)] dark:bg-[rgba(10,14,10,0.85)] backdrop-blur-2xl saturate-190 border border-white/25 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.5),inset_0_1px_1px_0_rgba(255,255,255,0.32),inset_0_-1px_1px_0_rgba(0,0,0,0.25)] p-1.5 md:p-2"
-        onClick={animStage === 1 ? handleCtaClick : undefined}
       >
         {/* Dynamic Inner Row */}
         <div className="h-full w-full flex items-center justify-between gap-2.5 md:gap-3">
           {/* Left: Product Thumbnail Image */}
           <div className="relative h-10 w-10 md:h-12 md:w-12 rounded-full overflow-hidden bg-white/20 p-0.5 border border-white/25 shrink-0 aspect-square">
             <Image
-              src={safeImageUrl(productImage)}
+              src={safeImageUrl(resolvedImage)}
               alt={productName}
               fill
               sizes="48px"
@@ -398,21 +424,25 @@ export default function SeedMorphingStickyBar({
             <button
               type="button"
               onClick={handleCtaClick}
-              disabled={!offer.canPurchase || isAdding}
+              disabled={(!needsVariantSelection && !offer.canPurchase) || isAdding}
               style={{
                 fontFamily: '"Seed Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontWeight: 650,
               }}
               className="group flex items-center justify-center gap-1.5 px-3.5 md:px-5 min-w-[96px] md:min-w-[120px] h-[40px] md:h-[48px] rounded-full bg-white hover:bg-stone-100 text-[#1c3a13] font-bold text-xs md:text-sm tracking-tight shadow-[0_2px_10px_rgba(0,0,0,0.25)] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
-              aria-label="Add to Cart and Open Drawer"
+              aria-label={needsVariantSelection ? 'Select option' : 'Add to Cart and Open Drawer'}
             >
               {isAdding ? (
                 <span className="flex items-center gap-1">
                   <Check size={16} className="text-emerald-700 animate-bounce" />
                   <span>Added!</span>
                 </span>
+              ) : needsVariantSelection ? (
+                <span>Select Option</span>
+              ) : !offer.canPurchase ? (
+                <span>Out of Stock</span>
               ) : (
-                <span>Add to Cart</span>
+                <span>Add • ৳{Math.round(offer.effectivePrice).toLocaleString('en-US')}</span>
               )}
             </button>
           </div>

@@ -1,20 +1,37 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { WhatsAppConciergeModal } from './WhatsAppConciergeModal';
-import { ConciergeTopicKey } from './types';
+import { useEffect } from 'react';
+import { buildWhatsAppUrl, resolveClientWhatsAppNumber } from '@/lib/whatsapp';
+import type { ConciergeTopicKey } from './types';
+
+const TOPIC_MESSAGES: Record<ConciergeTopicKey, string> = {
+  unlock: 'Assalamu Alaikum Minsah Beauty, I need help signing in to my account.',
+  delivery: 'Assalamu Alaikum Minsah Beauty, I want an update on my delivery.',
+  routine: 'Assalamu Alaikum Minsah Beauty, I need a quick product recommendation.',
+  authenticity: 'Assalamu Alaikum Minsah Beauty, I want to verify my product authenticity.',
+};
 
 export function ConciergeModalCoordinator() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [initialTopic, setInitialTopic] = useState<ConciergeTopicKey>('unlock');
-  const [caseId, setCaseId] = useState('DH-9482');
-
   useEffect(() => {
     const handleOpen = (e: Event) => {
-      const custom = e as CustomEvent<{ topic?: ConciergeTopicKey; caseId?: string }>;
-      if (custom.detail?.topic) setInitialTopic(custom.detail.topic);
-      if (custom.detail?.caseId) setCaseId(custom.detail.caseId);
-      setIsOpen(true);
+      const custom = e as CustomEvent<{ topic?: ConciergeTopicKey; message?: string }>;
+      const msg =
+        custom.detail?.message ||
+        (custom.detail?.topic ? TOPIC_MESSAGES[custom.detail.topic] : null) ||
+        'Assalamu Alaikum Minsah Beauty, I need assistance.';
+
+      const immediateUrl = buildWhatsAppUrl(msg);
+      if (immediateUrl) {
+        window.open(immediateUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      void resolveClientWhatsAppNumber().then((num) => {
+        const url = buildWhatsAppUrl(msg, num);
+        if (url) {
+          window.open(url, '_blank', 'noopener,noreferrer');
+        }
+      });
     };
 
     const events = [
@@ -26,12 +43,5 @@ export function ConciergeModalCoordinator() {
     return () => events.forEach((evt) => window.removeEventListener(evt, handleOpen));
   }, []);
 
-  return (
-    <WhatsAppConciergeModal
-      isOpen={isOpen}
-      onClose={() => setIsOpen(false)}
-      initialTopic={initialTopic}
-      caseId={caseId}
-    />
-  );
+  return null;
 }

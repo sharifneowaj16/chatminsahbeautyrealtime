@@ -33,8 +33,8 @@ export interface SeedBenefitsHeaderProps {
  * - text-align: center
  */
 export function SeedBenefitsHeader({
-  productName = "DS-01®",
-  resultsIntro = "Results you can feel in as little as 7 days.*",
+  productName = "Minsah Beauty",
+  resultsIntro = "",
   className = "",
 }: SeedBenefitsHeaderProps) {
   const formattedName = productName.trim();

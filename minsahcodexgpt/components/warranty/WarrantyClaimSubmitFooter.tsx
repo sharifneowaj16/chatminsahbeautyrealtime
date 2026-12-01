@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { MessageCircle, ShieldCheck, Loader2 } from 'lucide-react';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 interface WarrantyClaimSubmitFooterProps {
   isSubmitting: boolean;
@@ -17,15 +18,17 @@ export default function WarrantyClaimSubmitFooter({
   return (
     <div className="pt-4 flex flex-col gap-2.5">
       <div className="flex items-center justify-between px-1 text-xs text-[#8a8f98]">
-        <a
-          href="https://wa.me/8801700000000"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 font-medium text-[#828fff] hover:text-white transition-colors"
-        >
-          <MessageCircle className="w-4 h-4 text-[#27a644]" />
-          <span>Need help? Chat on WhatsApp</span>
-        </a>
+        {buildWhatsAppUrl('Assalamu Alaikum Minsah Beauty, I need help with my warranty claim.') ? (
+          <a
+            href={buildWhatsAppUrl('Assalamu Alaikum Minsah Beauty, I need help with my warranty claim.')!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-medium text-[#828fff] hover:text-white transition-colors"
+          >
+            <MessageCircle className="w-4 h-4 text-[#27a644]" />
+            <span>Need help? Chat on WhatsApp</span>
+          </a>
+        ) : <span />}
         <span className="text-[11px] text-[#8a8f98] flex items-center gap-1 font-mono">
           <ShieldCheck className="w-3.5 h-3.5 text-[#27a644]" />
           <span>1-hr review</span>

@@ -13,7 +13,7 @@ export function DesktopVariantPriceRow({ className = '' }: DesktopVariantPriceRo
   if (!hasVariants) return null;
 
   return (
-    <div className={`space-y-2 mb-4 ${className}`}>
+    <div data-variant-selector="true" className={`space-y-2 mb-4 ${className}`}>
       <span className="text-xs font-semibold text-[#1c3a13]/80 dark:text-stone-300 block uppercase tracking-wider">
         Select Option
       </span>
@@ -40,7 +40,7 @@ export function DesktopVariantPriceRow({ className = '' }: DesktopVariantPriceRo
             >
               <span>{variant.name}</span>
               <span className={`font-bold ${isSelected ? 'text-white' : 'text-[#1c3a13]/70 dark:text-stone-400'}`}>
-                ৳{price.toLocaleString()}
+                ৳{price.toLocaleString('en-US')}
               </span>
             </button>
           );

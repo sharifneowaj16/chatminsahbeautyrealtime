@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowRight, MessageCircle } from 'lucide-react';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 interface ReturnFloatingActionFooterProps {
   canContinue: boolean;
@@ -30,17 +31,19 @@ export function ReturnFloatingActionFooter({
           <ArrowRight className="w-4 h-4 text-[#D4F6A2]" />
         </button>
 
-        <div className="text-center">
-          <a
-            href="https://wa.me/8801700000000?text=Hi%20Minsah%20Beauty,%20I%20need%20help%20with%20my%20return"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-emerald-600 transition-colors"
-          >
-            <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Need assistance? Chat with WhatsApp Concierge</span>
-          </a>
-        </div>
+        {buildWhatsAppUrl('Hi Minsah Beauty, I need help with my return') && (
+          <div className="text-center">
+            <a
+              href={buildWhatsAppUrl('Hi Minsah Beauty, I need help with my return')!}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-emerald-600 transition-colors"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Need assistance? Chat on WhatsApp</span>
+            </a>
+          </div>
+        )}
       </div>
     </div>
   );

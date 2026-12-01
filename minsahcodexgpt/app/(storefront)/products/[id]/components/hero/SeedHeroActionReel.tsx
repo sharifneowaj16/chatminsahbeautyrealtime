@@ -15,6 +15,7 @@ import { useCart } from '@/contexts/CartContext';
 import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { safeImageUrl } from '@/lib/safe-image';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
+import { useOptionalProductOfferContext } from '@/components/offer/ProductOfferProvider';
 
 export interface ActionReelItem {
   id: string;
@@ -48,6 +49,7 @@ export default function SeedHeroActionReel({
 }: SeedHeroActionReelProps) {
   const { addItem } = useCart();
   const { openDrawer: openCartDrawer } = useCartDrawer();
+  const offerCtx = useOptionalProductOfferContext();
 
   // Active Story Modal State
   const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
@@ -97,11 +99,6 @@ export default function SeedHeroActionReel({
     // C. If no reels are configured, return empty list (renders nothing)
     return [];
   }, [reels]);
-
-  // If explicitly disabled by admin, return null
-  if (!enabled || parsedReels.length === 0) {
-    return null;
-  }
 
   // Open Modal
   const openStory = (index: number) => {
@@ -201,11 +198,12 @@ export default function SeedHeroActionReel({
         togglePlayPause();
       }
     };
+    const prevOverflow = document.body.style.overflow;
     window.addEventListener('keydown', handleKeyDown);
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
+      document.body.style.overflow = prevOverflow;
     };
   }, [isStoryModalOpen, closeStory, nextStory, prevStory]);
 
@@ -226,22 +224,54 @@ export default function SeedHeroActionReel({
     touchStartXRef.current = null;
   };
 
-  // In-Video Quick Order Handler
+  // In-Video Quick Order Handler (respects active variant & stock)
   const handleOrderFromStory = (e: React.MouseEvent) => {
     e.stopPropagation();
+    const ctxVariants = offerCtx?.variants ?? [];
+    const ctxSelectedVariant = offerCtx?.selectedVariant ?? null;
+    const ctxOffer = offerCtx?.offer ?? null;
+
+    if (ctxVariants.length > 0 && !ctxSelectedVariant) {
+      closeStory();
+      document
+        .querySelector('[data-variant-selector="true"]')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (ctxOffer && !ctxOffer.canPurchase) return;
+
+    const effectivePrice = ctxOffer?.effectivePrice ?? productPrice;
     const cartItem = createStandardCartItem({
       product: {
         id: productId,
         name: productName,
-        price: productPrice,
+        price: effectivePrice,
         image: productImage,
+        stock: ctxOffer?.availableQuantity,
       },
+      variant: ctxSelectedVariant
+        ? {
+            id: ctxSelectedVariant.id,
+            name: ctxSelectedVariant.name,
+            price: ctxSelectedVariant.offer?.effectivePrice ?? ctxSelectedVariant.price ?? effectivePrice,
+            image: ctxSelectedVariant.image || productImage,
+            sku: ctxSelectedVariant.sku,
+            stock: ctxSelectedVariant.offer?.availableQuantity ?? ctxSelectedVariant.stock ?? 0,
+            attributes: ctxSelectedVariant.attributes,
+          }
+        : null,
+      availableVariants: ctxVariants.length > 0 ? (ctxVariants as any[]) : undefined,
       quantity: 1,
     });
     addItem(cartItem);
     closeStory();
     openCartDrawer();
   };
+
+  if (!enabled || parsedReels.length === 0) {
+    return null;
+  }
 
   const currentReel = parsedReels[activeStoryIndex] || parsedReels[0];
 

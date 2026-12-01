@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { buildWhatsAppUrl } from '@/lib/whatsapp';
 
 interface ReturnReasonMobileHeaderProps {
   orderId: string;
@@ -33,15 +34,17 @@ export function ReturnReasonMobileHeader({
           </div>
         </div>
 
-        <a
-          href="https://wa.me/8801700000000?text=Hi%20Minsah%20Beauty,%20I%20have%20a%20question%20about%20return%20process"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium"
-        >
-          <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Support</span>
-        </a>
+        {buildWhatsAppUrl(`Hi Minsah Beauty, I have a question about returning order #${orderNumber}`) && (
+          <a
+            href={buildWhatsAppUrl(`Hi Minsah Beauty, I have a question about returning order #${orderNumber}`)!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium"
+          >
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Support</span>
+          </a>
+        )}
       </div>
     </header>
   );

@@ -11,6 +11,8 @@ import {
   HelpCircle,
   Sparkles,
 } from "lucide-react";
+import { buildProductWhatsAppUrl } from "@/lib/whatsapp";
+import { useOptionalProductOfferContext } from "@/components/offer/ProductOfferProvider";
 
 export interface BenefitFaqItem {
   id?: string;
@@ -96,9 +98,11 @@ export function SeedMediaMatrix({
   const [hoveredFaqId, setHoveredFaqId] = useState<string | null>(null);
   const [showAllMobileFaqs, setShowAllMobileFaqs] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const offerCtx = useOptionalProductOfferContext();
+  const effectiveWhatsappNumber = whatsappNumber ?? offerCtx?.whatsappNumber ?? null;
 
   const hasVideo = Boolean(videoUrl && videoUrl.trim().length > 0);
-  const displayFaqs = faqs && faqs.length > 0 ? faqs : DEFAULT_FAQS;
+  const displayFaqs = Array.isArray(faqs) ? faqs : [];
 
   // Toggle Video Sound
   const handleToggleAudio = () => {
@@ -125,13 +129,15 @@ export function SeedMediaMatrix({
     setExpandedFaqId((prev) => (prev === id ? null : id));
   };
 
-  // Build WhatsApp URL
-  const targetWhatsappNumber = whatsappNumber || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "8801700000000";
-  const whatsappQueryUrl = useMemo(() => {
-    const cleanNumber = targetWhatsappNumber.replace(/[^0-9]/g, "");
-    const msg = `Hello Minsah Beauty, I have a question regarding the routine & benefits of: ${productName}`;
-    return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(msg)}`;
-  }, [targetWhatsappNumber, productName]);
+  // Build WhatsApp URL strictly from env (never falls back to fake number)
+  const whatsappQueryUrl = useMemo(
+    () =>
+      buildProductWhatsAppUrl({
+        productName,
+        overrideNumber: effectiveWhatsappNumber,
+      }),
+    [effectiveWhatsappNumber, productName]
+  );
 
   // Mobile Question Limit Logic
   // When video is active: show 3 items on mobile (unless expanded)
@@ -214,17 +220,19 @@ export function SeedMediaMatrix({
       >
         
         {/* Section Mini Header */}
+        {displayFaqs.length > 0 && (
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#1C3A13]" />
             <h4 className="text-[13px] sm:text-[14px] font-bold text-[#1C3A13] tracking-wide uppercase">
-              Routine &amp; Science FAQ
+              Product FAQ
             </h4>
           </div>
           <span className="text-[11px] font-medium text-[#1c3a13]/60">
             {displayFaqs.length} Questions
           </span>
         </div>
+        )}
 
         {/* Method 1: Natural Flowing Capsule FAQ List (No Inner Scroll-Trap) */}
         <div className="w-full flex flex-col space-y-2.5">
@@ -320,6 +328,7 @@ export function SeedMediaMatrix({
         {/* ─────────────────────────────────────────────────────────────
             3. WHATSAPP INQUIRY TRIGGER BUTTON
             ───────────────────────────────────────────────────────────── */}
+        {whatsappQueryUrl && (
         <div className="pt-2">
           <a
             href={whatsappQueryUrl}
@@ -346,6 +355,7 @@ export function SeedMediaMatrix({
             </span>
           </a>
         </div>
+        )}
 
       </div>
 
