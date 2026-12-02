@@ -72,7 +72,7 @@ async function captureInTransaction(tx: AttributionDb, raw: AttributionCaptureIn
     `UPDATE "MarketingAttribution" SET
       "visitorId"=COALESCE("visitorId",$2), "customerId"=COALESCE($3,"customerId"),
       "fbclid"=COALESCE($4,"fbclid"), "fbc"=COALESCE($5,"fbc"), "fbp"=COALESCE($6,"fbp"),
-      "utmSource"=$7, "utmMedium"=$8, "utmCampaign"=$9, "utmTerm"=$10, "utmContent"=$11,
+      "utmSource"=COALESCE($7,"utmSource"), "utmMedium"=COALESCE($8,"utmMedium"), "utmCampaign"=COALESCE($9,"utmCampaign"), "utmTerm"=COALESCE($10,"utmTerm"), "utmContent"=COALESCE($11,"utmContent"),
       "landingPage"=COALESCE($12,"landingPage"), "firstTouch"=$13::jsonb, "lastTouch"=$14::jsonb,
       "dataQuality"=$15::jsonb, "consentState"=$16, "lastTouchedAt"=$17,
       "captureCount"="captureCount"+1, "updatedAt"=NOW()

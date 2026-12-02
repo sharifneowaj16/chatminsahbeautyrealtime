@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DeliveryMessageResponse } from '@/lib/delivery-message/types';
 import {
   trackDeliveryMessageViewed,
@@ -24,6 +24,7 @@ export default function ProductDeliveryTopBar({
 }: ProductDeliveryTopBarProps) {
   const [message, setMessage] = useState<DeliveryMessageResponse | null>(initialMessage || null);
   const [loading, setLoading] = useState<boolean>(!initialMessage);
+  const lastTrackedViewKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -52,11 +53,15 @@ export default function ProductDeliveryTopBar({
         if (isMounted) {
           if (data?.messageType && data?.messageText?.trim() && data.active !== false) {
             setMessage(data);
-            trackDeliveryMessageViewed({
-              messageType: data.messageType,
-              productId,
-              productSlug: slug,
-            });
+            const viewKey = `${productId || slug || 'global'}:${data.messageType}`;
+            if (lastTrackedViewKeyRef.current !== viewKey) {
+              lastTrackedViewKeyRef.current = viewKey;
+              trackDeliveryMessageViewed({
+                messageType: data.messageType,
+                productId,
+                productSlug: slug,
+              });
+            }
           } else {
             setMessage(null);
           }

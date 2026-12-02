@@ -42,6 +42,17 @@ export function MobileStockBadge({ className = '' }: MobileStockBadgeProps) {
     );
   }
 
+  if (offer.availability === 'available for order') {
+    return (
+      <span
+        className={`inline-flex items-center gap-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 px-2 py-0.5 text-[11px] font-semibold border border-amber-500/30 ${className}`}
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+        Backorder
+      </span>
+    );
+  }
+
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full bg-stone-500/10 text-stone-600 dark:text-stone-400 px-2 py-0.5 text-[11px] font-semibold border border-stone-500/30 ${className}`}

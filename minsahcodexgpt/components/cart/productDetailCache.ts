@@ -24,6 +24,7 @@ interface ProductDetailResponse {
     stock?: number;
     sku?: string | null;
     weight?: number | null;
+    offer?: { effectivePrice?: number; availableQuantity?: number } | null;
     variants?: Array<{
       id: string;
       name?: string;
@@ -32,6 +33,7 @@ interface ProductDetailResponse {
       sku?: string | null;
       image?: string | null;
       weight?: number | null;
+      offer?: { effectivePrice?: number; availableQuantity?: number } | null;
       attributes?: Record<string, unknown> | null;
     }>;
   };
@@ -51,23 +53,25 @@ function normalizeAttributes(attributes: Record<string, unknown> | null | undefi
 
 function normalizeProductDetail(data: ProductDetailResponse, productId: string): ProductDetail {
   const product = data.product ?? {};
-  const basePrice = Number(product.price ?? 0);
+  const basePrice = Number(product.offer?.effectivePrice ?? product.price ?? 0);
+  const baseStock = Number(product.offer?.availableQuantity ?? product.stock ?? 0);
 
   return {
     id: product.id || productId,
     name: product.name || '',
     image: product.image || '',
     price: Number.isFinite(basePrice) ? basePrice : 0,
-    stock: Number(product.stock ?? 0),
+    stock: Number.isFinite(baseStock) ? baseStock : 0,
     sku: product.sku ?? null,
     weight: product.weight ?? null,
     variants: (product.variants ?? []).map((variant) => {
-      const variantPrice = Number(variant.price ?? basePrice);
+      const variantPrice = Number(variant.offer?.effectivePrice ?? variant.price ?? basePrice);
+      const variantStock = Number(variant.offer?.availableQuantity ?? variant.stock ?? 0);
       return {
         id: variant.id,
         name: variant.name || '',
         price: Number.isFinite(variantPrice) ? variantPrice : basePrice,
-        stock: Number(variant.stock ?? 0),
+        stock: Number.isFinite(variantStock) ? variantStock : 0,
         sku: variant.sku ?? undefined,
         image: variant.image ?? null,
         weight: variant.weight ?? product.weight ?? null,

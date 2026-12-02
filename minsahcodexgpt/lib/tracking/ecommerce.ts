@@ -30,6 +30,7 @@ type TrackableProductVariant = {
   sku?: string | null;
   name?: string | null;
   price?: number | null;
+  offer?: { effectivePrice?: number | null } | null;
   attributes?: Record<string, string> | null;
 };
 
@@ -39,6 +40,8 @@ type TrackableProduct = {
   name: string;
   price: number;
   salePrice?: number | null;
+  effectivePrice?: number | null;
+  checkoutFlow?: string | null;
   category?: string | null;
   brand?: string | null;
   variants?: TrackableProductVariant[];
@@ -178,11 +181,19 @@ export function trackAddToCart(item: TrackableCartItem, quantity = item.quantity
 export function trackAddToCartBundle(items: TrackableCartItem[], contentName = 'Product bundle') {
   if (items.length === 0) return;
 
-  const trackingItems = items.map((item) => ({
-    ...item,
-    quantity: Math.max(1, item.quantity),
-    item_price: item.price,
-  }));
+  const trackingItems = items.map((item) => {
+    const resolvedVariantSku = item.variantSku?.trim() || undefined;
+    const resolvedProductSku = item.productSku?.trim() || item.sku?.trim() || undefined;
+    const resolvedSku = resolvedVariantSku || resolvedProductSku;
+    return {
+      ...item,
+      sku: resolvedSku,
+      productSku: resolvedProductSku,
+      variantSku: resolvedVariantSku ?? null,
+      quantity: Math.max(1, item.quantity),
+      item_price: item.price,
+    };
+  });
   const value = trackingItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   trackCommerceItems('AddToCart', trackingItems, {
@@ -319,8 +330,12 @@ export function trackProductView(product: TrackableProduct) {
   const selectedVariant = product.selectedVariantId
     ? product.variants?.find((variant) => variant.id === product.selectedVariantId) ?? null
     : null;
-  const selectedVariantPrice = toMoney(selectedVariant?.price);
-  const basePrice = toMoney(product.salePrice && product.salePrice > 0 ? product.salePrice : product.price);
+  const selectedVariantPrice = toMoney(selectedVariant?.offer?.effectivePrice ?? selectedVariant?.price);
+  const resolvedProductPrice = toMoney(product.effectivePrice);
+  const basePrice =
+    resolvedProductPrice && resolvedProductPrice > 0
+      ? resolvedProductPrice
+      : toMoney(product.salePrice && product.salePrice > 0 ? product.salePrice : product.price);
   const price = selectedVariantPrice && selectedVariantPrice > 0 ? selectedVariantPrice : basePrice;
   if (!price || price <= 0) return;
 
@@ -355,6 +370,7 @@ export function trackProductView(product: TrackableProduct) {
       variant_attributes: compactStrings([variantSize, variantColor]).join(' / ') || undefined,
       sku: selectedVariant?.sku ?? product.sku ?? undefined,
       brand: product.brand ?? undefined,
+      ...(product.checkoutFlow ? { checkout_flow: product.checkoutFlow } : {}),
     },
   });
 

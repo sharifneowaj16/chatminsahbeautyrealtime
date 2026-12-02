@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Tag, Zap, Gift, Truck, Check, Copy } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
 import { useOfferEngine } from '@/contexts/OfferEngineContext';
+import { DELIVERY_CONFIG } from '@/lib/commerce/offer-engine';
 
 interface ProductOffersDrawerProps {
   isOpen: boolean;
@@ -21,7 +22,11 @@ export default function ProductOffersDrawer({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const copyVoucher = (code: string) => {
-    navigator.clipboard.writeText(code);
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(code).catch(() => {});
+      }
+    } catch {}
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 2000);
   };
@@ -38,8 +43,8 @@ export default function ProductOffersDrawer({
 
   if (!isOpen) return null;
 
-  const nationwideThreshold = freeDelivery?.nationwideThreshold ?? freeDeliveryConfig.nationwideThreshold ?? 2500;
-  const dhakaThreshold = freeDelivery?.dhakaThreshold ?? freeDeliveryConfig.dhakaThreshold ?? 1500;
+  const nationwideThreshold = freeDelivery?.nationwideThreshold ?? freeDeliveryConfig.nationwideThreshold ?? DELIVERY_CONFIG.NATIONWIDE_THRESHOLD;
+  const dhakaThreshold = freeDelivery?.dhakaThreshold ?? freeDeliveryConfig.dhakaThreshold ?? DELIVERY_CONFIG.DHAKA_METRO_THRESHOLD;
   const activeCoupons = coupons.filter((c) => c.isActive !== false);
 
   return (
@@ -105,7 +110,7 @@ export default function ProductOffersDrawer({
                   </span>
                 </div>
                 <p className="text-[11px] text-white/70 mt-0.5 truncate">
-                  {coupon.description || (coupon.type === 'percentage' ? `${coupon.value}% off` : `৳${coupon.value} off`)}
+                  {coupon.description || (coupon.type === 'free_shipping' ? 'Free delivery on eligible orders' : coupon.type === 'percentage' ? `${coupon.value}% off` : `৳${coupon.value} off`)}
                 </p>
               </div>
               <button

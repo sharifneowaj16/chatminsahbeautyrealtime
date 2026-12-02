@@ -32,10 +32,23 @@ export default function FacebookPixel({
       }
     }
 
-    const pageViewKey =
-      typeof window !== 'undefined'
-        ? `${window.location.pathname}${window.location.search}`
-        : pathname || '';
+    const pageViewKey = (() => {
+      if (typeof window === 'undefined') return pathname || '';
+      const currentPath = window.location.pathname || pathname || '';
+      if (currentPath.startsWith('/products/')) {
+        return currentPath;
+      }
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        for (const k of ['variant', 'mb_debug', 'mb_search_debug', 'mb_pdp_posthog-g4a_debug', 'mb_checkout_posthog-g4a_debug', 'mb_posthog_funnel_checkout_debug']) {
+          sp.delete(k);
+        }
+        const qs = sp.toString();
+        return qs ? `${currentPath}?${qs}` : currentPath;
+      } catch {
+        return currentPath;
+      }
+    })();
     if (lastPageViewKey.current === pageViewKey) return;
     lastPageViewKey.current = pageViewKey;
 
@@ -140,8 +153,13 @@ export default function FacebookPixel({
             }
             try {
               var fbclid = new URLSearchParams(window.location.search).get('fbclid');
-              if (fbclid && !mbReadCookie('_fbc')) {
-                mbSetCookie('_fbc', 'fb.1.' + Date.now() + '.' + fbclid, 7776000);
+              if (fbclid) {
+                var cleanFbclid = String(fbclid).trim().slice(0, 500);
+                var existingFbc = mbReadCookie('_fbc');
+                var existingFbclid = existingFbc ? existingFbc.split('.').slice(3).join('.') : '';
+                if (cleanFbclid && existingFbclid !== cleanFbclid) {
+                  mbSetCookie('_fbc', 'fb.1.' + Date.now() + '.' + cleanFbclid, 7776000);
+                }
               }
             } catch (e) {}
             var rawExternalId = mbNormalizeMetaExternalId(mbVid);

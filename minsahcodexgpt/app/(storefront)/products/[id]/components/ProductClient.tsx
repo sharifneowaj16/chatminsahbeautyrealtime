@@ -77,9 +77,9 @@ interface ActiveDeliveryOffer {
 
 interface RelatedProduct {
   id: string;
+  sku?: string;
   name: string;
   price: number;
-  costPrice?: number | null;
   weight?: number | null;
   shippingWeight?: string | null;
   deliveryOfferEnabled?: boolean | null;
@@ -357,7 +357,8 @@ function ProductClientInner({
       sku: product.sku,
       name: product.name,
       price: product.price,
-      salePrice: product.salePrice,
+      salePrice: offer?.salePrice ?? null,
+      effectivePrice: currentPrice,
       category: product.category,
       brand: product.brand,
       variants: product.variants,
@@ -368,7 +369,8 @@ function ProductClientInner({
     product.sku,
     product.name,
     product.price,
-    product.salePrice,
+    offer?.salePrice,
+    currentPrice,
     product.category,
     product.brand,
     product.variants,
@@ -416,7 +418,7 @@ function ProductClientInner({
             reviews: rating?.total != null ? rating.total : (product.reviews || null),
             price: baseDisplayPrice,
             compareAtPrice: comparePrice,
-            costPrice: (product as any).costPrice,
+            defaultDuoBundleQuote: (product as any).defaultDuoBundleQuote ?? null,
             image: product.image || '/images/categories/Skincare.png',
             images: galleryImages,
             shortDescription: product.shortDescription,
@@ -442,12 +444,12 @@ function ProductClientInner({
             relatedProducts && relatedProducts.length > 0
               ? relatedProducts.map((p) => ({
                 id: p.id,
+                sku: p.sku || undefined,
                 name: p.name,
                 price: p.price,
-                costPrice: p.costPrice ?? null,
                 image: p.image || '/images/categories/Skincare.png',
                 stock: p.stock,
-                hasFreeDelivery: Boolean(p.deliveryOfferType === 'FREE' || p.deliveryOfferEnabled),
+                hasFreeDelivery: Boolean(p.deliveryOfferEnabled && String(p.deliveryOfferType || '').toUpperCase() === 'FREE'),
                 weight: p.weight ?? null,
                 shippingWeight: p.shippingWeight ?? null,
                 deliveryOfferType: p.deliveryOfferType ?? null,

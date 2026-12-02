@@ -3,6 +3,8 @@ import type { NextRequest } from 'next/server';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
 import prisma from '@/lib/prisma';
 import { generateCanonicalLineKey } from '@/utils/cartItemHelper';
+import { resolveProductOffer } from '@/lib/commerce/product-offer';
+import { isDeliveryOfferActive } from '@/lib/delivery-pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,52 +40,64 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
-    // Format cart items
-    const items = cartItems.map((item) => ({
-      id: item.id,
-      productId: item.productId,
-      variantId: item.variantId,
-      quantity: item.quantity,
-      lineKey: item.lineKey,
-      pricingSource: item.pricingSource,
-      campaignRef: item.campaignRef,
-      bundleId: item.bundleId,
-      bundleGroupId: item.bundleGroupId,
-      bundleInstanceId: item.bundleInstanceId,
-      product: {
-        id: item.product.id,
-        name: item.product.name,
-        slug: item.product.slug,
-        price: item.product.price.toNumber(),
-        image: item.product.images[0]?.url || null,
-        brand: item.product.brand?.name || null,
-        sku: item.product.sku,
-        stock: item.product.quantity,
-        trackInventory: item.product.trackInventory,
-        allowBackorder: item.product.allowBackorder,
-        weight: item.product.weight ? item.product.weight.toNumber() : null,
-        shippingWeight: toOptionalNumber(item.product.shippingWeight),
-        variants: item.product.variants?.map((v) => ({
-          id: v.id,
-          name: v.name,
-          price: v.price ? v.price.toNumber() : item.product.price.toNumber(),
-          stock: v.quantity,
-          sku: v.sku,
-          attributes: v.attributes,
-          image: v.image || null,
-        })) || [],
-      },
-      variant: item.variant
-        ? {
-            id: item.variant.id,
-            name: item.variant.name,
-            price: item.variant.price?.toNumber() || item.product.price.toNumber(),
-            stock: item.variant.quantity,
-            sku: item.variant.sku,
-            attributes: item.variant.attributes,
-          }
-        : null,
-    }));
+    // Format cart items with authoritative active sale price & free delivery offer flag
+    const now = new Date();
+    const items = cartItems.map((item) => {
+      const prodOffer = resolveProductOffer({ product: item.product, now });
+      const varOffer = item.variant ? resolveProductOffer({ product: item.product, variant: item.variant, now }) : null;
+      const hasFreeDelivery =
+        isDeliveryOfferActive(item.product, now) &&
+        String(item.product.deliveryOfferType ?? '').toUpperCase() === 'FREE';
+      return {
+        id: item.id,
+        productId: item.productId,
+        variantId: item.variantId,
+        quantity: item.quantity,
+        lineKey: item.lineKey,
+        pricingSource: item.pricingSource,
+        campaignRef: item.campaignRef,
+        bundleId: item.bundleId,
+        bundleGroupId: item.bundleGroupId,
+        bundleInstanceId: item.bundleInstanceId,
+        product: {
+          id: item.product.id,
+          name: item.product.name,
+          slug: item.product.slug,
+          price: prodOffer.effectivePrice,
+          image: item.product.images[0]?.url || null,
+          brand: item.product.brand?.name || null,
+          sku: item.product.sku,
+          stock: prodOffer.availableQuantity,
+          trackInventory: item.product.trackInventory,
+          allowBackorder: item.product.allowBackorder,
+          hasFreeDelivery,
+          weight: item.product.weight ? item.product.weight.toNumber() : null,
+          shippingWeight: toOptionalNumber(item.product.shippingWeight),
+          variants: item.product.variants?.map((v) => {
+            const vOffer = resolveProductOffer({ product: item.product, variant: v, now });
+            return {
+              id: v.id,
+              name: v.name,
+              price: vOffer.effectivePrice,
+              stock: vOffer.availableQuantity,
+              sku: v.sku,
+              attributes: v.attributes,
+              image: v.image || null,
+            };
+          }) || [],
+        },
+        variant: item.variant
+          ? {
+              id: item.variant.id,
+              name: item.variant.name,
+              price: varOffer?.effectivePrice ?? prodOffer.effectivePrice,
+              stock: varOffer?.availableQuantity ?? item.variant.quantity,
+              sku: item.variant.sku,
+              attributes: item.variant.attributes,
+            }
+          : null,
+      };
+    });
 
     // Calculate totals
     const subtotal = items.reduce((sum, item) => {
@@ -260,6 +274,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const postNow = new Date();
+    const postProdOffer = resolveProductOffer({ product: cartItem.product, now: postNow });
+    const postVarOffer = cartItem.variant
+      ? resolveProductOffer({ product: cartItem.product, variant: cartItem.variant, now: postNow })
+      : null;
+    const postHasFreeDelivery =
+      isDeliveryOfferActive(cartItem.product, postNow) &&
+      String(cartItem.product.deliveryOfferType ?? '').toUpperCase() === 'FREE';
+
     return NextResponse.json({
       success: true,
       item: {
@@ -277,13 +300,14 @@ export async function POST(request: NextRequest) {
           id: cartItem.product.id,
           name: cartItem.product.name,
           slug: cartItem.product.slug,
-          price: cartItem.product.price.toNumber(),
+          price: postProdOffer.effectivePrice,
           image: cartItem.product.images[0]?.url || null,
           brand: cartItem.product.brand?.name || null,
           sku: cartItem.product.sku,
-          stock: cartItem.product.quantity,
+          stock: postProdOffer.availableQuantity,
           trackInventory: cartItem.product.trackInventory,
           allowBackorder: cartItem.product.allowBackorder,
+          hasFreeDelivery: postHasFreeDelivery,
           weight: cartItem.product.weight ? cartItem.product.weight.toNumber() : null,
           shippingWeight: toOptionalNumber(cartItem.product.shippingWeight),
         },
@@ -291,8 +315,8 @@ export async function POST(request: NextRequest) {
           ? {
               id: cartItem.variant.id,
               name: cartItem.variant.name,
-              price: cartItem.variant.price?.toNumber() || cartItem.product.price.toNumber(),
-              stock: cartItem.variant.quantity,
+              price: postVarOffer?.effectivePrice ?? postProdOffer.effectivePrice,
+              stock: postVarOffer?.availableQuantity ?? cartItem.variant.quantity,
               sku: cartItem.variant.sku,
               attributes: cartItem.variant.attributes,
             }
@@ -362,6 +386,15 @@ export async function PUT(request: NextRequest) {
       },
     });
 
+    const putNow = new Date();
+    const putProdOffer = resolveProductOffer({ product: updated.product, now: putNow });
+    const putVarOffer = updated.variant
+      ? resolveProductOffer({ product: updated.product, variant: updated.variant, now: putNow })
+      : null;
+    const putHasFreeDelivery =
+      isDeliveryOfferActive(updated.product, putNow) &&
+      String(updated.product.deliveryOfferType ?? '').toUpperCase() === 'FREE';
+
     return NextResponse.json({
       success: true,
       item: {
@@ -372,12 +405,13 @@ export async function PUT(request: NextRequest) {
         product: {
           id: updated.product.id,
           name: updated.product.name,
-          price: updated.product.price.toNumber(),
+          price: putProdOffer.effectivePrice,
           image: updated.product.images[0]?.url || null,
           sku: updated.product.sku,
-          stock: updated.product.quantity,
+          stock: putProdOffer.availableQuantity,
           trackInventory: updated.product.trackInventory,
           allowBackorder: updated.product.allowBackorder,
+          hasFreeDelivery: putHasFreeDelivery,
           weight: updated.product.weight ? updated.product.weight.toNumber() : null,
           shippingWeight: toOptionalNumber(updated.product.shippingWeight),
         },
@@ -385,8 +419,8 @@ export async function PUT(request: NextRequest) {
           ? {
               id: updated.variant.id,
               name: updated.variant.name,
-              price: updated.variant.price?.toNumber() || updated.product.price.toNumber(),
-              stock: updated.variant.quantity,
+              price: putVarOffer?.effectivePrice ?? putProdOffer.effectivePrice,
+              stock: putVarOffer?.availableQuantity ?? updated.variant.quantity,
               sku: updated.variant.sku,
               attributes: updated.variant.attributes,
             }

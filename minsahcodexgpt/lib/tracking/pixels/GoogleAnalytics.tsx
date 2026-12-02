@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import Script from 'next/script';
 import { TRACKING_CONSENT_COOKIE } from '@/lib/tracking/tracking-consent';
 import { createGa4PurchaseGuardScript } from './ga4PurchaseGuardScript';
@@ -9,9 +9,21 @@ import GoogleAnalyticsRouteTracker from './GoogleAnalyticsRouteTracker';
 interface GoogleAnalyticsProps {
   measurementId: string;
   enabled?: boolean;
+  debugMode?: boolean;
 }
 
-export default function GoogleAnalytics({ measurementId, enabled = true }: GoogleAnalyticsProps) {
+export default function GoogleAnalytics({
+  measurementId,
+  enabled = true,
+  debugMode = false,
+}: GoogleAnalyticsProps) {
+  useEffect(() => {
+    if (!enabled || !measurementId || typeof window === 'undefined') return;
+    if (typeof window.gtag === 'function' && debugMode) {
+      window.gtag('set', { debug_mode: true });
+    }
+  }, [debugMode, enabled, measurementId]);
+
   if (!enabled || !measurementId) return null;
 
   return (
@@ -67,7 +79,7 @@ export default function GoogleAnalytics({ measurementId, enabled = true }: Googl
             }
             gtag('js', new Date());
             gtag('config', ${JSON.stringify(measurementId)}, {
-              send_page_view: false
+              send_page_view: false${debugMode ? ',\n              debug_mode: true' : ''}
             });
             window.__mbGa4InitReady = true;
           `,

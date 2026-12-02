@@ -2,6 +2,7 @@
 
 import { track } from '@/lib/tracking/manager';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
+import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
 import { buildMetaCommerceBrowserEvent } from '@/lib/meta/browser/commerce';
 import { metaBrowserDebug } from '@/lib/meta/browser/diagnostics';
 import type { TrackingEvent, TrackingEventData } from '@/types/tracking';
@@ -156,6 +157,13 @@ export function trackDeliveryMessageViewed({
           product_slug: productSlug ? productSlug.slice(0, 100) : undefined,
         });
       }
+      if (canRunClientTracking()) {
+        capturePostHogEvent('delivery_message_viewed', {
+          message_type: messageType,
+          ...(productId ? { product_id: productId.slice(0, 100) } : {}),
+          ...(productSlug ? { product_slug: productSlug.slice(0, 100) } : {}),
+        });
+      }
     }
   } catch {
     // Non-blocking
@@ -185,6 +193,13 @@ export function trackDeliveryMessageClicked({
           message_type: messageType,
           product_id: productId ? productId.slice(0, 100) : undefined,
           product_slug: productSlug ? productSlug.slice(0, 100) : undefined,
+        });
+      }
+      if (canRunClientTracking()) {
+        capturePostHogEvent('delivery_message_clicked', {
+          message_type: messageType,
+          ...(productId ? { product_id: productId.slice(0, 100) } : {}),
+          ...(productSlug ? { product_slug: productSlug.slice(0, 100) } : {}),
         });
       }
     }

@@ -435,9 +435,15 @@ export async function sendGa4Purchase(params: {
   const catalogContents = buildGa4CatalogContents(catalogItems);
   const items = order.items.map((item, index) => {
     const catalogContent = catalogContents[index];
+    const canonicalGa4Sku =
+      item.variant?.sku?.trim() ||
+      item.sku?.trim() ||
+      item.product?.sku?.trim() ||
+      undefined;
 
     return {
-      item_id: capGa4Param(getItemId(item)) ?? item.id.slice(0, 100),
+      item_id: capGa4Param(canonicalGa4Sku ?? getItemId(item)) ?? item.id.slice(0, 100),
+      ...(capGa4Param(item.productId) && { product_id: capGa4Param(item.productId) }),
       item_name: capGa4Param(item.name) ?? "Product",
       price: decimalToNumber(item.price),
       quantity: item.quantity,
@@ -624,8 +630,14 @@ function buildRefundItems(order: NonNullable<OrderForGa4Refund>) {
         usedOrderItemIndexes.add(matchedIndex);
         const matchedOrderItem = order.items[matchedIndex];
         const catalogContent = catalogContents[matchedIndex];
+        const canonicalRefundSku =
+          matchedOrderItem.variant?.sku?.trim() ||
+          matchedOrderItem.sku?.trim() ||
+          matchedOrderItem.product?.sku?.trim() ||
+          undefined;
         return {
-          item_id: capGa4Param(getItemId(matchedOrderItem)) ?? matchedOrderItem.id.slice(0, 100),
+          item_id: capGa4Param(canonicalRefundSku ?? getItemId(matchedOrderItem)) ?? matchedOrderItem.id.slice(0, 100),
+          ...(capGa4Param(matchedOrderItem.productId) && { product_id: capGa4Param(matchedOrderItem.productId) }),
           item_name: capGa4Param(item.name) ?? capGa4Param(matchedOrderItem.name) ?? "Product",
           price: decimalToNumber(item.price),
           quantity: item.quantity,

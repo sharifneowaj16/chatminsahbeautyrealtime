@@ -36,6 +36,23 @@ function isCodPayment(method?: string | null): boolean {
   return normalized.includes('cod') || normalized.includes('cash');
 }
 
+function resolvePostHogCheckoutFlow(abVariant?: string | null, source?: string | null): string {
+  const candidates = [abVariant, source]
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .flatMap((v) => v.split('|').map((part) => part.trim().toLowerCase()));
+  for (const token of candidates) {
+    if (
+      token === 'inline_checkout' ||
+      token === 'buy_now_modal' ||
+      token === 'add_to_cart' ||
+      token === 'universal_checkout'
+    ) {
+      return token;
+    }
+  }
+  return 'universal_checkout';
+}
+
 export async function captureOrderLifecycleToPostHog(params: {
   orderId: string;
   event: PostHogOrderLifecycleEvent;
@@ -186,6 +203,13 @@ export async function captureOrderLifecycleToPostHog(params: {
 
     const dedupSeed = `minsah:${params.event}:${order.id}${params.dedupSuffix ? `:${params.dedupSuffix}` : ''}`;
 
+    const resolvedCheckoutFlow = resolvePostHogCheckoutFlow(order.abVariant, params.source);
+    const withinSessionWindow =
+      Math.abs(eventTimestamp.getTime() - order.createdAt.getTime()) <= 30 * 60 * 1000;
+    const attachSessionId =
+      Boolean(order.posthogSessionId) &&
+      (params.event === 'order_created' || (params.event === 'order_confirmed' && withinSessionWindow));
+
     captureServerPostHogEvent({
       distinctId,
       event: params.event,
@@ -194,13 +218,21 @@ export async function captureOrderLifecycleToPostHog(params: {
       properties: {
         // Promote real buyers to Person Profile (saves quota on anonymous browsers)
         $process_person_profile: true,
-        ...(params.event === 'order_created' && order.posthogSessionId
+        ...(attachSessionId && order.posthogSessionId
           ? { $session_id: order.posthogSessionId }
           : {}),
+        ...(order.posthogSessionId ? { posthog_session_id: order.posthogSessionId } : {}),
         ...(order.firstLandingPath ? { $pathname: order.firstLandingPath } : {}),
         order_id: order.id,
         order_number: order.orderNumber,
+        checkout_flow: resolvedCheckoutFlow,
+        ...(resolvedCheckoutFlow === 'add_to_cart' ||
+        resolvedCheckoutFlow === 'buy_now_modal' ||
+        resolvedCheckoutFlow === 'inline_checkout'
+          ? { '$feature/pdp-checkout-funnel-test': resolvedCheckoutFlow }
+          : {}),
         lifecycle_source: params.source,
+        product_ids: order.items.map((i) => i.productId).filter(Boolean).slice(0, 20),
         payment_method: order.paymentMethod || 'cod',
         is_cod: isCodPayment(order.paymentMethod),
         currency: 'BDT',

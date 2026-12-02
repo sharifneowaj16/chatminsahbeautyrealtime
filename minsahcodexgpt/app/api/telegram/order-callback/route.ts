@@ -276,19 +276,26 @@ async function handlePhoneConfirmed(callback: TelegramCallbackQuery, orderId: st
   }
 
   const effectiveConfirmedAt = order.phoneConfirmedAt ?? confirmedAt;
-  const updated = order.phoneConfirmedAt
-    ? order
-    : await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          status: 'CONFIRMED',
-          phoneConfirmedAt: effectiveConfirmedAt,
-          confirmationStatus: 'CONFIRMED_BY_PHONE',
-          confirmedByAdminId: `telegram:${telegramUserId}`,
-          metaEventId: eventId,
-        },
-        select: orderSelectFields(),
-      });
+  let claimedFirstConfirm = false;
+  let updated = order;
+  if (!order.phoneConfirmedAt) {
+    const claimRes = await prisma.order.updateMany({
+      where: { id: order.id, phoneConfirmedAt: null },
+      data: {
+        status: 'CONFIRMED',
+        phoneConfirmedAt: effectiveConfirmedAt,
+        confirmationStatus: 'CONFIRMED_BY_PHONE',
+        confirmedByAdminId: `telegram:${telegramUserId}`,
+        metaEventId: eventId,
+      },
+    });
+    claimedFirstConfirm = claimRes.count === 1;
+    const reloaded = await prisma.order.findUnique({
+      where: { id: order.id },
+      select: orderSelectFields(),
+    });
+    if (reloaded) updated = reloaded;
+  }
 
   // 1. Answer Telegram and update the message UI IMMEDIATELY (< 300ms) on 1st click
   const courierButtons = await buildCourierDispatchButtons(orderId, callback).catch((btnErr) => {
@@ -331,7 +338,7 @@ async function handlePhoneConfirmed(callback: TelegramCallbackQuery, orderId: st
     }
   }
 
-  if (!order.phoneConfirmedAt) {
+  if (claimedFirstConfirm) {
     prisma.$transaction(async (tx) => {
       await recordProductLifecycleTransitionInTransaction(tx, order, updated);
     }).catch((metricErr) => {

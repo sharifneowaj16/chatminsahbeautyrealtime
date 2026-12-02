@@ -146,14 +146,16 @@ export function calculateCartOffers(
           (appliedPromoRule.code.trim().toUpperCase() === 'FREESHIP' && (Number(appliedPromoRule.value) || 0) <= 0))
     );
 
+  const effectiveProgressThreshold = isCityDhaka ? dhakaThreshold : targetThreshold;
+
   const remainingForFreeDelivery = isFreeDeliveryUnlocked
     ? 0
-    : Math.max(0, targetThreshold - subtotal);
+    : Math.max(0, effectiveProgressThreshold - subtotal);
 
   const deliveryProgressPercent = isFreeDeliveryUnlocked
     ? 100
-    : targetThreshold > 0
-      ? Math.min(100, Math.round((subtotal / targetThreshold) * 100))
+    : effectiveProgressThreshold > 0
+      ? Math.min(100, Math.round((subtotal / effectiveProgressThreshold) * 100))
       : 100;
 
   return {

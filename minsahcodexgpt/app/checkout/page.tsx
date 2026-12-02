@@ -35,6 +35,8 @@ import {
   trackAddShippingInfo,
   trackInitiateCheckout,
 } from "@/lib/tracking/ecommerce";
+import { getPostHogBrowserIdentity } from "@/lib/tracking/posthog-client";
+import { isAnyCommerceDebugEnabled, updateCommerceDebugSnapshot } from "@/lib/tracking/commerce-debug-store";
 import type { DeliveryQuoteResponse } from "@/types/delivery-quote";
 import {
   PriceRevisionConsentModal,
@@ -415,6 +417,7 @@ function CheckoutContent() {
     shippingForm.city.trim() &&
     shippingForm.zone.trim() &&
     (isZoneWithoutAreas || shippingForm.area.trim()) &&
+    shippingForm.streetAddress.trim().length >= 3 &&
     hasDeliveryLocation,
   );
 
@@ -517,6 +520,10 @@ function CheckoutContent() {
       }
     }
 
+    if (shippingForm.streetAddress.trim().length < 3) {
+      errors.streetAddress = "Please enter your house, road & street address.";
+    }
+
     return errors;
   }, [areas.length, isAreaListPending, isZoneWithoutAreas, normalizedShippingPhone, selectedArea, shippingForm]);
 
@@ -614,9 +621,37 @@ function CheckoutContent() {
     effectiveDeliveryCharge,
   ]);
 
-  // Fire InitiateCheckout immediately when the user lands on /checkout with items
   useEffect(() => {
-    if (initiateCheckoutTrackedRef.current || items.length === 0 || trackedCheckoutValue <= 0)
+    if (!isAnyCommerceDebugEnabled()) return;
+    const ph = getPostHogBrowserIdentity();
+    updateCommerceDebugSnapshot("checkout", {
+      mode: "universal_checkout",
+      itemCount: items.reduce((s, i) => s + i.quantity, 0),
+      subtotal,
+      couponCode: promoCode || null,
+      discount,
+      shippingCost: effectiveDeliveryCharge,
+      finalTotal,
+      paymentMethod: selectedPaymentMethod?.type ?? null,
+      freeDeliveryUnlocked: checkoutFreeDeliveryUnlocked,
+      idempotencyKeyPresent: Boolean(checkoutIdempotencyKeyRef.current),
+      posthogHeadersAttached: Boolean(ph.distinctId),
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    checkoutFreeDeliveryUnlocked,
+    discount,
+    effectiveDeliveryCharge,
+    finalTotal,
+    items,
+    promoCode,
+    selectedPaymentMethod?.type,
+    subtotal,
+  ]);
+
+  // Fire InitiateCheckout once cart hydration completes on /checkout with items
+  useEffect(() => {
+    if (!cartHydrated || initiateCheckoutTrackedRef.current || items.length === 0 || trackedCheckoutValue <= 0)
       return;
     initiateCheckoutTrackedRef.current = true;
     trackInitiateCheckout(items, trackedCheckoutValue, {
@@ -624,7 +659,7 @@ function CheckoutContent() {
       discount: discount > 0 ? discount : undefined,
       checkoutFlow: "universal_checkout",
     });
-  }, [discount, items, promoCode, trackedCheckoutValue]);
+  }, [cartHydrated, discount, items, promoCode, trackedCheckoutValue]);
 
   const trackShippingInfoOnce = () => {
     if (
@@ -1023,15 +1058,20 @@ function CheckoutContent() {
       checkoutIdempotencyKeyRef.current || createCheckoutIdempotencyKey();
     checkoutIdempotencyKeyRef.current = idempotencyKey;
 
+    const phIdentity = getPostHogBrowserIdentity();
+
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Idempotency-Key": idempotencyKey,
+          ...(phIdentity.distinctId ? { "X-POSTHOG-DISTINCT-ID": phIdentity.distinctId } : {}),
+          ...(phIdentity.sessionId ? { "X-POSTHOG-SESSION-ID": phIdentity.sessionId } : {}),
         },
         credentials: "include",
         body: JSON.stringify({
+          checkoutFlow: "universal_checkout",
           priceQuoteToken: quoteTokenOverride || priceQuoteToken || undefined,
           items: items.map((item) => ({
             productId: item.productId ?? item.id,

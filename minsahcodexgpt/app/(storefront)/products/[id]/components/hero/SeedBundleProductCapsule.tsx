@@ -74,12 +74,16 @@ export default function SeedBundleProductCapsule({
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Active Selected Variant
+  // Active Selected Variant (prefer first in-stock variant)
   const activeVariant = useMemo(() => {
-    return variants.find((v) => v.id === selectedVariantId) || (variants.length > 0 ? variants[0] : null);
+    return (
+      variants.find((v) => v.id === selectedVariantId) ||
+      variants.find((v) => ((v as any).offer?.availableQuantity ?? v.stock) > 0) ||
+      (variants.length > 0 ? variants[0] : null)
+    );
   }, [variants, selectedVariantId]);
 
-  const currentPrice = activeVariant?.price ?? product.price;
+  const currentPrice = (activeVariant as any)?.offer?.effectivePrice ?? activeVariant?.price ?? product.price;
   const currentImage = activeVariant?.image || product.image;
   const activeSize = activeVariant ? extractVariantSize(activeVariant) : null;
   const activeShade = activeVariant ? extractVariantShade(activeVariant) : null;
@@ -221,7 +225,9 @@ export default function SeedBundleProductCapsule({
               <div className="max-h-[220px] overflow-y-auto divide-y divide-stone-100 dark:divide-white/5 py-1 scroll-smooth">
                 {variants.map((v) => {
                   const isSelected = v.id === activeVariant?.id;
-                  const isOutOfStock = v.stock <= 0;
+                  const vEffectivePrice = (v as any)?.offer?.effectivePrice ?? v.price;
+                  const vEffectiveStock = (v as any)?.offer?.availableQuantity ?? v.stock;
+                  const isOutOfStock = vEffectiveStock <= 0;
                   const vSize = extractVariantSize(v);
                   const vShade = extractVariantShade(v);
                   const vImage = v.image || product.image;
@@ -234,7 +240,7 @@ export default function SeedBundleProductCapsule({
                       aria-selected={isSelected}
                       disabled={isOutOfStock}
                       onClick={() => {
-                        onVariantSelect(v.id, v.price, v.stock, v.image);
+                        onVariantSelect(v.id, vEffectivePrice, vEffectiveStock, v.image);
                         setIsOpen(false);
                       }}
                       className={`w-full px-3 py-2 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
@@ -284,7 +290,7 @@ export default function SeedBundleProductCapsule({
                       {/* Right: Price & Selected Check */}
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="font-inter font-bold text-xs text-[#122A16] dark:text-emerald-400">
-                          ৳{Math.round(v.price)}
+                          ৳{Math.round(vEffectivePrice)}
                         </span>
                         {isSelected && (
                           <div className="flex h-4 w-4 items-center justify-center rounded-full bg-[#122A16] dark:bg-emerald-400 text-white dark:text-zinc-950 shadow-2xs">

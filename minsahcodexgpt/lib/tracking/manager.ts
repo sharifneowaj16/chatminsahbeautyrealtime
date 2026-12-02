@@ -13,6 +13,7 @@ import { recordMetaDebugDiagnostic } from '@/lib/meta/browser/debug-store';
 import { metaBrowserDebug } from '@/lib/meta/browser/diagnostics';
 import type { MetaBrowserEventName } from '@/lib/meta/browser/types';
 import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
+import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry } from '@/lib/tracking/commerce-debug-store';
 
 export type TrackingDispatchOptions = {
   /** Generated once at the user-action boundary and reused by Pixel + CAPI. */
@@ -668,6 +669,26 @@ class TrackingManager {
     }
 
     window.gtag('event', gaEvent, buildGoogleEventPayload(gaEvent, data));
+    if (isAnyCommerceDebugEnabled()) {
+      const gaDebugPayload = buildGoogleEventPayload(gaEvent, data);
+      recordCommerceDebugEntry({
+        source: 'GA4',
+        eventName: gaEvent,
+        health: 'ok',
+        value: typeof gaDebugPayload.value === 'number' ? gaDebugPayload.value : null,
+        currency: typeof gaDebugPayload.currency === 'string' ? gaDebugPayload.currency : null,
+        itemIds: Array.isArray(gaDebugPayload.items)
+          ? gaDebugPayload.items.map((it: any) => String(it?.item_id || '')).filter(Boolean).slice(0, 8)
+          : undefined,
+        checkoutFlow: typeof gaDebugPayload.checkout_flow === 'string' ? gaDebugPayload.checkout_flow : null,
+        detail:
+          typeof gaDebugPayload.shipping === 'number'
+            ? `ship=৳${gaDebugPayload.shipping}${gaDebugPayload.coupon ? ' cpn=' + gaDebugPayload.coupon : ''}`
+            : gaDebugPayload.coupon
+              ? `cpn=${gaDebugPayload.coupon}`
+              : undefined,
+      });
+    }
   }
 
   /**

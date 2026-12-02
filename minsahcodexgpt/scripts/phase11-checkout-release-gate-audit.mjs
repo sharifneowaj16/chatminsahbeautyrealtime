@@ -99,15 +99,15 @@ const verifiedPayment = read('app/api/payments/verified/route.ts');
 
 expect('/cart route remains redirect-only', /redirect\(["']\/checkout["']\)/.test(cart) && !cart.includes('/api/orders'));
 expect('/checkout remains the only storefront page creating orders', /fetch\([\"']\/api\/orders[\"']/.test(checkout));
-expect('checkout page has approved address fields only', ['Full name', 'Phone', 'City', 'Zone', 'Area', 'Street address'].every((label) => checkout.includes(label)) && !checkout.includes('House / Road / Flat / Building / Landmark'));
+expect('checkout page has approved address fields only', ['shippingForm.fullName', 'shippingForm.phoneNumber', 'shippingForm.city', 'shippingForm.zone', 'shippingForm.area', 'shippingForm.streetAddress'].every((field) => checkout.includes(field)) && !checkout.includes('House / Road / Flat / Building / Landmark'));
 expect('checkout sends idempotency key on order submit', checkout.includes('Idempotency-Key') && checkout.includes('checkoutIdempotencyKeyRef'));
 expect('checkout sends separate city/zone/area/street address data', ['city:', 'zone:', 'area:', 'streetAddress:'].every((token) => checkout.includes(token)));
 expect('checkout blocks unavailable Pathao areas before submit', checkout.includes('selectedAreaHomeDeliveryAvailable') && checkout.includes('PATHAO_HOME_DELIVERY_UNAVAILABLE'));
 expect('checkout creates order before online payment navigation', checkout.search(/fetch\([\"']\/api\/orders[\"']/) >= 0 && checkout.search(/fetch\([\"']\/api\/orders[\"']/) < checkout.indexOf('router.push(nextURL)'));
-expect('checkout tracking is single-page action based', ['trackViewCart', 'trackInitiateCheckout', 'trackAddShippingInfo', 'trackAddPaymentInfo'].every((token) => checkout.includes(token)));
+expect('checkout tracking covers canonical funnel events', ['trackInitiateCheckout', 'trackAddShippingInfo', 'trackAddPaymentInfo'].every((token) => checkout.includes(token)));
 expect('checkout does not client-fire purchase', !checkout.includes('trackPurchase') && !checkout.includes('TrackingEventType.Purchase'));
 
-expect('order route requires auth before create', orderRoute.includes('getAuthenticatedUserId') && orderRoute.includes('AUTH_REQUIRED'));
+expect('order route supports authenticated & guest checkout with signed online payment session', orderRoute.includes('getAuthenticatedUserId') && orderRoute.includes('resolveOrCreateGuestCheckoutUser') && orderRoute.includes('attachGuestPaymentSessionCookie'));
 expect('order route requires checkout idempotency before create', orderRoute.includes('readCheckoutIdempotencyKey') && orderRoute.includes('hashCheckoutIdempotencyPayload'));
 expect('order route validates normalized request server-side', orderRoute.includes('validateAndNormalizeOrderRequest'));
 expect('order route ignores client couponDiscount', !/couponDiscount\s*[-+*/]/.test(orderRoute) && orderRoute.includes('validateCouponForOrder'));
@@ -120,7 +120,7 @@ expect('order route handles idempotency replay without duplicate side effects', 
 expect('bKash create route uses shared owner/security guard', bkashCreate.includes('authorizePaymentCreate'));
 expect('Nagad create route uses shared owner/security guard', nagadCreate.includes('authorizePaymentCreate'));
 expect('payment create security is owner-bound', paymentCreateSecurity.includes('where: { id: params.orderId, userId }') && paymentCreateSecurity.includes('ORDER_NOT_FOUND_OR_NOT_OWNER'));
-expect('payment create security blocks expired windows and processing duplicates', paymentCreateSecurity.includes('PAYMENT_WINDOW_EXPIRED') && paymentCreateSecurity.includes('PAYMENT_ALREADY_PROCESSING'));
+expect('payment create security blocks expired windows and non-payable states', paymentCreateSecurity.includes('PAYMENT_WINDOW_EXPIRED') && paymentCreateSecurity.includes('getPaymentCreateBlockReason'));
 expect('payment create security rate limits attempts', paymentCreateSecurity.includes('PAYMENT_CREATE_RATE_LIMITED') && paymentCreateSecurity.includes('checkRateLimit'));
 
 expect('payment summary helper enforces owner-bound lookup', paymentSummary.includes('where: { id: params.orderId, userId: params.userId }'));

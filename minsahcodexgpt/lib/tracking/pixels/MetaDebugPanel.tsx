@@ -11,6 +11,7 @@ import {
   setMetaDebugEnabled,
   type MetaDebugEntry,
 } from '@/lib/meta/browser/debug-store';
+import { MB_DEBUG_CONFIG_EVENT } from '@/lib/tracking/debug-config';
 
 export type { MetaDebugEntry };
 
@@ -205,6 +206,11 @@ export default function MetaDebugPanel({
     setLogs(readMetaDebugEntries());
     syncCookies();
   }, [syncCookies]);
+
+  useEffect(() => {
+    window.addEventListener(MB_DEBUG_CONFIG_EVENT, syncFromStore);
+    return () => window.removeEventListener(MB_DEBUG_CONFIG_EVENT, syncFromStore);
+  }, [syncFromStore]);
 
   // Sync on mount and on every route change (Home -> PDP -> Cart -> Checkout -> Order Confirmed)
   useEffect(() => {

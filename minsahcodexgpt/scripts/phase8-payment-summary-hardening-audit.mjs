@@ -18,6 +18,7 @@ function check(name, condition) {
 }
 
 const helper = read('lib/payments/payment-summary.ts');
+const lifecycle = read('lib/orders/payment-lifecycle.ts');
 const route = read('app/api/orders/[id]/payment-summary/route.ts');
 const guard = read('lib/payments/payment-create-security.ts');
 const bkashPage = read('app/checkout/payment/bkash/page.tsx');
@@ -28,8 +29,8 @@ check('payment summary helper exists', helper.includes('getOwnerBoundPaymentSumm
 check('payment summary is owner-bound by userId', helper.includes('where: { id: params.orderId, userId: params.userId }'));
 check('summary requires canonical online gateway match', helper.includes('isCanonicalOnlinePaymentMethod') && helper.includes('paymentMethod !== params.gateway'));
 check('summary includes customer phone from shipping address', helper.includes('customerPhone') && helper.includes('shippingAddress'));
-check('summary requires PENDING_PAYMENT order state', helper.includes("orderStatus !== 'PENDING_PAYMENT'"));
-check('summary blocks terminal payment states including failed', helper.includes("'FAILED'") && helper.includes('TERMINAL_PAYMENT_STATUSES'));
+check('summary requires PENDING_PAYMENT order state', helper.includes('ONLINE_PAYMENT_PENDING_ORDER_STATUS') && lifecycle.includes("'PENDING_PAYMENT'"));
+check('summary blocks terminal payment states including failed', helper.includes('TERMINAL_PAYMENT_STATUSES') && lifecycle.includes("'FAILED'"));
 check('summary blocks active processing attempts', helper.includes('PAYMENT_ALREADY_PROCESSING') && helper.includes('latestPaymentStatus'));
 check('summary checks payment expiry', helper.includes('paymentWindowExpired') && helper.includes('paymentExpiresAt'));
 check('summary returns disabledReason and canInitiatePayment', helper.includes('disabledReason') && helper.includes('canInitiatePayment'));
@@ -41,7 +42,7 @@ check('payment summary route sends no-store cache header', route.includes('Cache
 
 check('payment create guard also requires pending payment order', guard.includes('ORDER_NOT_PENDING_PAYMENT'));
 check('payment create guard also requires pending payment status', guard.includes('PAYMENT_NOT_PENDING'));
-check('payment create guard treats FAILED as terminal', guard.includes("'FAILED'"));
+check('payment create guard treats FAILED as terminal', guard.includes('getPaymentCreateBlockReason') && lifecycle.includes("'FAILED'"));
 
 for (const [label, page, gateway] of [
   ['bKash', bkashPage, 'bkash'],

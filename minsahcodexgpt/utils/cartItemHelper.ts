@@ -150,6 +150,7 @@ export interface StandardProductInput {
   allowBackorder?: boolean | null;
   weight?: number | string | null;
   shippingWeight?: number | string | null;
+  hasFreeDelivery?: boolean | null;
 }
 
 export interface StandardVariantInput {
@@ -254,6 +255,7 @@ export function createStandardCartItem({
     shippingWeight: parseWeightNumber(product.shippingWeight),
     stock: effectiveStock,
     maxQuantity,
+    hasFreeDelivery: Boolean(product.hasFreeDelivery),
     isBundle: false,
     bundleId: null,
     bundleGroupId: null,
@@ -355,6 +357,7 @@ export function createBundleCartItem({
     shippingWeight: parseWeightNumber(product.shippingWeight),
     stock: effectiveStock,
     maxQuantity,
+    hasFreeDelivery: Boolean(product.hasFreeDelivery),
     isBundle: true,
     bundleId,
     bundleGroupId: bundleGroupId ?? bundleId,

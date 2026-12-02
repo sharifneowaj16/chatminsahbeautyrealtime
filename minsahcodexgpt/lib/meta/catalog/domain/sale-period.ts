@@ -39,10 +39,8 @@ export function resolveCatalogSale(input: {
 
   if (start >= end) {
     return {
-      state: 'active',
-      sale: {
-        price: money(sale, input.currency),
-      },
+      state: 'invalid',
+      error: 'offerStartDate must be earlier than offerEndDate',
     };
   }
 

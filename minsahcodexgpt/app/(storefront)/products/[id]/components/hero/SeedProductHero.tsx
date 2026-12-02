@@ -21,7 +21,7 @@ export interface SeedProductHeroProps {
     sku?: string | null;
     price: number;
     compareAtPrice?: number | null;
-    costPrice?: number | null;
+    defaultDuoBundleQuote?: any;
     image: string;
     images?: GalleryImageItem[] | string[] | null;
     shortDescription?: string | null;
@@ -111,12 +111,12 @@ export default function SeedProductHero({
   // Main Bundle Candidate for Phase 6
   const mainBundleItem: BundleProductCandidate = useMemo(() => ({
     id: product.id,
+    sku: product.sku || undefined,
     name: cleanName,
     price: resolvedVariantPrice || product.price,
-    costPrice: product.costPrice,
     image: resolvedImageOverride || product.image || '/images/categories/Skincare.png',
     stock: resolvedStock,
-    hasFreeDelivery: Boolean(product.deliveryOfferType === 'FREE' || product.deliveryOfferEnabled),
+    hasFreeDelivery: Boolean(product.deliveryOfferEnabled && String(product.deliveryOfferType || '').toUpperCase() === 'FREE'),
     weight: product.weight,
     shippingWeight: product.shippingWeight,
     deliveryOfferType: product.deliveryOfferType,
@@ -125,7 +125,7 @@ export default function SeedProductHero({
     deliveryChargeOutsideDhaka: product.deliveryChargeOutsideDhaka,
     variants: variants,
     selectedVariantId: selectedVariant?.id ?? null,
-  }), [product.id, cleanName, product.price, product.costPrice, product.image, product.deliveryOfferEnabled, product.deliveryOfferType, product.deliveryOfferAmount, product.deliveryChargeInsideDhaka, product.deliveryChargeOutsideDhaka, product.weight, product.shippingWeight, resolvedVariantPrice, resolvedImageOverride, resolvedStock, variants, selectedVariant?.id]);
+  }), [product.id, product.sku, cleanName, product.price, product.image, product.deliveryOfferEnabled, product.deliveryOfferType, product.deliveryOfferAmount, product.deliveryChargeInsideDhaka, product.deliveryChargeOutsideDhaka, product.weight, product.shippingWeight, resolvedVariantPrice, resolvedImageOverride, resolvedStock, variants, selectedVariant?.id]);
 
   // Paired Product Candidate
   const pairedBundleItem: BundleProductCandidate | null = useMemo(() => {
@@ -234,6 +234,7 @@ export default function SeedProductHero({
             mainProduct={mainBundleItem}
             pairedProduct={pairedBundleItem}
             catalogCandidates={relatedProductsList}
+            initialServerQuote={product.defaultDuoBundleQuote ?? null}
             onMainVariantChange={(vId, pPrice, vStock) => {
               setActiveImageOverride(null);
               setSelectedVariantId(vId);

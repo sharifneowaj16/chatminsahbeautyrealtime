@@ -21,8 +21,19 @@ interface CartItemRowProps {
   className?: string;
 }
 
-// Module-level in-memory cache for real product variants to prevent redundant API calls
-const productVariantsCache = new Map<string, ProductVariantItem[]>();
+// Module-level in-memory cache with 60s TTL for real product variants
+const VARIANT_CACHE_TTL_MS = 60_000;
+const productVariantsCache = new Map<string, { variants: ProductVariantItem[]; expiresAt: number }>();
+
+function getFreshCachedVariants(prodId: string): ProductVariantItem[] | null {
+  const hit = productVariantsCache.get(prodId);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    productVariantsCache.delete(prodId);
+    return null;
+  }
+  return hit.variants;
+}
 
 
 function getVariantLabel(
@@ -86,13 +97,13 @@ export default function CartItemRow({
       return item.availableVariants;
     }
     const prodId = item.productId || item.id;
-    return prodId ? productVariantsCache.get(prodId) || [] : [];
+    return prodId ? getFreshCachedVariants(prodId) || [] : [];
   });
 
   const [isLoadingVariants, setIsLoadingVariants] = useState<boolean>(() => {
     if (item.availableVariants && item.availableVariants.length > 0) return false;
     const prodId = item.productId || item.id;
-    if (prodId && productVariantsCache.has(prodId)) return false;
+    if (prodId && getFreshCachedVariants(prodId)) return false;
     return Boolean(prodId && (item.variantId || item.size || item.shade || item.color));
   });
 
@@ -114,12 +125,12 @@ export default function CartItemRow({
 
     if (item.availableVariants && item.availableVariants.length > 0) {
       setVariants(item.availableVariants);
-      productVariantsCache.set(prodId, item.availableVariants);
+      productVariantsCache.set(prodId, { variants: item.availableVariants, expiresAt: Date.now() + VARIANT_CACHE_TTL_MS });
       setIsLoadingVariants(false);
       return;
     }
 
-    const cached = productVariantsCache.get(prodId);
+    const cached = getFreshCachedVariants(prodId);
     if (cached && cached.length > 0) {
       setVariants(cached);
       setIsLoadingVariants(false);
@@ -132,16 +143,17 @@ export default function CartItemRow({
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!isMounted || !data?.product?.variants) return;
+        const fallbackProdPrice = Number(data.product.offer?.effectivePrice ?? data.product.price);
         const fetchedVars: ProductVariantItem[] = data.product.variants.map((v: any) => ({
           id: v.id,
           name: v.name,
-          price: v.price ? Number(v.price) : Number(data.product.price),
-          stock: v.stock !== undefined ? Number(v.stock) : undefined,
+          price: Number(v.offer?.effectivePrice ?? v.price ?? fallbackProdPrice),
+          stock: v.offer?.availableQuantity !== undefined ? Number(v.offer.availableQuantity) : (v.stock !== undefined ? Number(v.stock) : undefined),
           sku: v.sku,
           attributes: v.attributes,
           image: v.image || null,
         }));
-        productVariantsCache.set(prodId, fetchedVars);
+        productVariantsCache.set(prodId, { variants: fetchedVars, expiresAt: Date.now() + VARIANT_CACHE_TTL_MS });
         setVariants(fetchedVars);
       })
       .catch(() => {})

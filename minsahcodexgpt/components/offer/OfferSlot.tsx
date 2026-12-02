@@ -62,7 +62,7 @@ export function OfferSlot({
               <Sparkles size={13} className="shrink-0 text-emerald-600" />
               <span className="truncate font-semibold tracking-wide">{offer.code}</span>
               <span className="truncate text-[11px] text-emerald-700/90">
-                · {offer.badgeText || (offer.type === 'percentage' ? `${offer.value}% OFF` : `৳${offer.value} OFF`)}
+                · {offer.badgeText || (offer.type === 'free_shipping' ? 'FREE SHIPPING' : offer.type === 'percentage' ? `${offer.value}% OFF` : `৳${offer.value} OFF`)}
               </span>
             </div>
             <button

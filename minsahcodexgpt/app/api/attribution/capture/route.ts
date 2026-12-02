@@ -19,9 +19,11 @@ export async function POST(request: NextRequest) {
     if (skipped) return NextResponse.json({ ok: true, skipped: true, reason: skipped.reason });
 
     const consentState = getServerTrackingConsentFromCookie(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value);
-    const consentVersion = getServerTrackingConsentVersionFromCookie(request.cookies.get(TRACKING_CONSENT_VERSION_COOKIE)?.value);
-    if (consentState !== 'granted' || consentVersion !== TRACKING_CONSENT_VERSION) {
-      return NextResponse.json({ ok: true, captured: false, reason: 'CONSENT_NOT_GRANTED_OR_STALE' });
+    const consentVersion =
+      getServerTrackingConsentVersionFromCookie(request.cookies.get(TRACKING_CONSENT_VERSION_COOKIE)?.value) ||
+      TRACKING_CONSENT_VERSION;
+    if (consentState === 'denied' || consentState === 'withdrawn') {
+      return NextResponse.json({ ok: true, captured: false, reason: 'CONSENT_DENIED' });
     }
     const decision = resolveTrackingDecision({ consentState, consentVersion, eventCategory: 'ADVERTISING' });
     if (!decision.allowCapiEvent) return NextResponse.json({ ok: true, captured: false, reason: decision.reason });

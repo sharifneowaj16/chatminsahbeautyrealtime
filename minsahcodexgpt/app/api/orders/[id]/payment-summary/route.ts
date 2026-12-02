@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
+import { resolvePaymentOwnerUserId } from '@/lib/payments/guest-payment-session';
 import {
   getOwnerBoundPaymentSummary,
   normalizePaymentSummaryGateway,
@@ -11,18 +12,6 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json(
-      {
-        success: false,
-        code: 'AUTH_REQUIRED',
-        message: 'Please log in to continue payment.',
-      },
-      { status: 401 },
-    );
-  }
-
   const { id } = await params;
   const orderId = id.trim();
   const gateway = normalizePaymentSummaryGateway(request.nextUrl.searchParams.get('gateway'));
@@ -35,6 +24,18 @@ export async function GET(
         message: 'Order ID is required.',
       },
       { status: 400 },
+    );
+  }
+
+  const userId = (await getAuthenticatedUserId(request)) ?? (await resolvePaymentOwnerUserId(request, orderId));
+  if (!userId) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'AUTH_REQUIRED',
+        message: 'Please log in or restart checkout to continue payment.',
+      },
+      { status: 401 },
     );
   }
 

@@ -1,5 +1,6 @@
 'use client';
-import { useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { normalizeMetaExternalIdValue } from '@/lib/tracking/meta-external-id';
 import { isPaymentGatewayReferralUrl, isPaymentReturnPath } from '@/lib/tracking/payment-gateway-referrals';
 import {
@@ -189,9 +190,17 @@ function captureFirstLandingAndReferrer() {
   setCookie(LAST_NON_GATEWAY_REFERRER_COOKIE, safeReferrer, ATTRIBUTION_MAX_AGE_SECONDS);
   if (!getCookieValue(REFERRER_COOKIE)) setCookie(REFERRER_COOKIE, safeReferrer, ATTRIBUTION_MAX_AGE_SECONDS);
 }
-export default function AttributionCookieCapture() {
+function AttributionCookieCaptureInner() {
+  const pathname = usePathname();
+  const nextSearchParams = useSearchParams();
+  const lastCapturedKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !hasCurrentExplicitGrant()) return;
+    const currentKey = `${window.location.pathname}${window.location.search}`;
+    if (lastCapturedKeyRef.current === currentKey) return;
+    lastCapturedKeyRef.current = currentKey;
+
     const visitorId = ensureVisitorId();
     ensureFbpCookie();
     const searchParams = new URLSearchParams(window.location.search);
@@ -201,6 +210,15 @@ export default function AttributionCookieCapture() {
     if (!paymentReturn) captureAttribution(searchParams);
     captureFirstLandingAndReferrer();
     if (!paymentReturn) void syncFirstPartyAttribution(searchParams, visitorId);
-  }, []);
+  }, [pathname, nextSearchParams]);
+
   return null;
+}
+
+export default function AttributionCookieCapture() {
+  return (
+    <Suspense fallback={null}>
+      <AttributionCookieCaptureInner />
+    </Suspense>
+  );
 }

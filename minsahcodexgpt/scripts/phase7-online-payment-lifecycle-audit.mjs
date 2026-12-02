@@ -39,9 +39,9 @@ check('migration adds payment lifecycle columns', migration.includes('"paymentEx
 
 check('stock helper defines 15-minute reservation window', stockHelper.includes('ONLINE_PAYMENT_RESERVATION_MINUTES = 15'));
 check('stock helper computes available stock from reservedQuantity', stockHelper.includes('availableProductStock') && stockHelper.includes('reservedQuantity'));
-check('stock helper reserves online stock transactionally', stockHelper.includes('reserveOnlineOrderStockInTransaction') && stockHelper.includes('reservedQuantity: { increment: item.quantity }'));
-check('stock helper finalizes online stock after payment', stockHelper.includes('finalizeOnlineOrderStockInTransaction') && stockHelper.includes('quantity: { decrement: item.quantity }'));
-check('stock helper releases unpaid reservations', stockHelper.includes('releaseOnlineOrderReservationInTransaction') && stockHelper.includes('reservedQuantity: { decrement: item.quantity }'));
+check('stock helper reserves online stock transactionally', stockHelper.includes('reserveOnlineOrderStockInTransaction') && (stockHelper.includes('reservedQuantity: { increment: quantity }') || stockHelper.includes('"reservedQuantity" = "reservedQuantity" +')));
+check('stock helper finalizes online stock after payment', stockHelper.includes('finalizeOnlineOrderStockInTransaction') && stockHelper.includes('quantity: { decrement: quantity }'));
+check('stock helper releases unpaid reservations', stockHelper.includes('releaseOnlineOrderReservationInTransaction') && stockHelper.includes('reservedQuantity: { decrement: quantity }'));
 
 check('order API creates online orders as PENDING_PAYMENT', orderRoute.includes('status: isOnlinePaymentOrder ? "PENDING_PAYMENT" : "CONFIRMED"'));
 check('order API sets payment expiry for online orders', orderRoute.includes('getOnlinePaymentExpiresAt') && orderRoute.includes('paymentExpiresAt: onlinePaymentExpiresAt'));

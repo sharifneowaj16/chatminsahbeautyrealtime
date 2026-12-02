@@ -14,7 +14,7 @@ export function MobilePriceAmount({ className = '' }: MobilePriceAmountProps) {
     <span
       className={`font-inter font-bold text-[22px] text-[#1c3a13] dark:text-white leading-none ${className}`}
     >
-      ৳{Math.round(offer.effectivePrice).toLocaleString()}
+      ৳{Math.round(offer.effectivePrice).toLocaleString('en-US')}
     </span>
   );
 }

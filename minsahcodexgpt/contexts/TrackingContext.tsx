@@ -24,18 +24,18 @@ export function TrackingProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      trackingManager.initSession();
-      initCampaignTracking();
+      if (!trackingManager.getSession()) {
+        trackingManager.initSession();
+        initCampaignTracking();
+      }
       setInitialized(true);
     };
 
     initializeWhenAllowed();
     window.addEventListener(TRACKING_CONSENT_EVENT, initializeWhenAllowed);
-    window.addEventListener('focus', initializeWhenAllowed);
 
     return () => {
       window.removeEventListener(TRACKING_CONSENT_EVENT, initializeWhenAllowed);
-      window.removeEventListener('focus', initializeWhenAllowed);
     };
 
     // PageView is owned by lib/tracking/pixels/FacebookPixel.tsx.

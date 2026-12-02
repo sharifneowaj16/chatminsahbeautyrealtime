@@ -9,10 +9,11 @@ import { SuccessState } from '@/components/ui/SuccessState';
 import { SOCIAL_PLATFORM_COLORS } from '@/lib/design-token-exceptions';
 import { recordMetaDebugDiagnostic } from '@/lib/meta/browser/debug-store';
 
-const ADMIN_WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '8801700000000')
+const ADMIN_WHATSAPP_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '')
   .replace(/[^\d]/g, '');
 
-function buildTrackOrderUrl(orderNumber: string) {
+function buildTrackOrderUrl(orderNumber: string): string | null {
+  if (!ADMIN_WHATSAPP_NUMBER || ADMIN_WHATSAPP_NUMBER.length < 10) return null;
   const message = `Order ID: ${orderNumber}\nPlease share my order status`;
   return `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
@@ -98,16 +99,18 @@ function OrderConfirmedContent() {
         </section>
 
         <div className="space-y-3">
-          <a
-            href={trackOrderUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="minsah-control inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold text-minsah-text-inverse hover:brightness-95"
-            style={{ backgroundColor: SOCIAL_PLATFORM_COLORS.whatsapp }}
-          >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            Track Order
-          </a>
+          {trackOrderUrl ? (
+            <a
+              href={trackOrderUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="minsah-control inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold text-minsah-text-inverse hover:brightness-95"
+              style={{ backgroundColor: SOCIAL_PLATFORM_COLORS.whatsapp }}
+            >
+              <MessageCircle className="h-5 w-5" aria-hidden="true" />
+              Track Order
+            </a>
+          ) : null}
 
           <Link
             href="/"

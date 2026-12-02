@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { MessageCircle, Zap } from 'lucide-react';
 import { buildProductWhatsAppUrl } from '@/lib/whatsapp';
+import { trackContactEvent } from '@/lib/tracking/events';
+import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry, updateCommerceDebugSnapshot } from '@/lib/tracking/commerce-debug-store';
+import { getPostHogBrowserIdentity } from '@/lib/tracking/posthog-client';
 import { useCart } from '@/contexts/CartContext';
 import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
@@ -59,7 +62,13 @@ export default function SeedHeroBuyBox({
   const { addItem } = useCart();
   const { openDrawer: openCartDrawer } = useCartDrawer();
   const { offer } = useProductOffer();
-  const { product: offerProduct, whatsappNumber } = useProductOfferContext();
+  const {
+    product: offerProduct,
+    whatsappNumber,
+    quantity: pdpQuantity,
+    setQuantity: setPdpQuantity,
+    setSelectedVariantId,
+  } = useProductOfferContext();
   const { selectedVariant, variants } = useSelectedVariant();
   const funnelMode = useCheckoutFunnelMode();
   const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
@@ -82,12 +91,13 @@ export default function SeedHeroBuyBox({
     [name, offer.effectivePrice, selectedVariant?.name, whatsappNumber],
   );
 
+  const fallbackProductPrice = Number(offerProduct?.offer?.effectivePrice ?? offerProduct?.price ?? 0);
   const expressVariants = useMemo<BuyNowVariantOption[]>(
     () =>
       (variants || []).map((v: any) => ({
         id: String(v.id),
         name: String(v.name || ''),
-        price: Number(v.offer?.effectivePrice ?? v.price ?? offer.effectivePrice),
+        price: Number(v.offer?.effectivePrice ?? v.price ?? fallbackProductPrice),
         stock: Number(v.offer?.availableQuantity ?? v.stock ?? 0),
         image: v.image || defaultImage,
         attributes:
@@ -97,7 +107,7 @@ export default function SeedHeroBuyBox({
         weight: typeof v.weight === 'number' ? v.weight : null,
         sku: typeof v.sku === 'string' ? v.sku : null,
       })),
-    [defaultImage, offer.effectivePrice, variants],
+    [defaultImage, fallbackProductPrice, variants],
   );
 
   const expressDeliveryOffer = useMemo(() => {
@@ -123,6 +133,56 @@ export default function SeedHeroBuyBox({
     };
   }, [offerProduct?.activeDeliveryOffer]);
 
+  useEffect(() => {
+    if (!isAnyCommerceDebugEnabled()) return;
+    const ph = getPostHogBrowserIdentity();
+    updateCommerceDebugSnapshot('pdp', {
+      productId,
+      sku: sku ?? null,
+      variantId: selectedVariant?.id ?? null,
+      variantSku: selectedVariant?.sku ?? null,
+      effectivePrice: offer.effectivePrice,
+      regularPrice: offer.regularPrice,
+      saleState: offer.saleState,
+      quantity: pdpQuantity,
+      canPurchase: offer.canPurchase,
+      hasFreeDelivery: expressDeliveryOffer?.type === 'FREE',
+      funnelMode,
+      experimentSource: 'experiment',
+      updatedAt: new Date().toISOString(),
+    });
+    updateCommerceDebugSnapshot('funnel', {
+      flagKey: 'pdp-checkout-funnel-test',
+      activeFlow: funnelMode,
+      source: 'experiment',
+      distinctId: ph.distinctId ?? null,
+      sessionId: ph.sessionId ?? null,
+      exposureFired: true,
+      updatedAt: new Date().toISOString(),
+    });
+    recordCommerceDebugEntry({
+      source: 'FUNNEL',
+      eventName: 'funnel_variant_active',
+      health: 'ok',
+      checkoutFlow: funnelMode,
+      distinctId: ph.distinctId ?? null,
+      sessionId: ph.sessionId ?? null,
+      detail: `src=experiment sku=${selectedVariant?.sku || sku || productId} qty=${pdpQuantity}`,
+    });
+  }, [
+    expressDeliveryOffer?.type,
+    funnelMode,
+    offer.canPurchase,
+    offer.effectivePrice,
+    offer.regularPrice,
+    offer.saleState,
+    pdpQuantity,
+    productId,
+    selectedVariant?.id,
+    selectedVariant?.sku,
+    sku,
+  ]);
+
   const canExpressOrder =
     offer.canPurchase || expressVariants.some((variant) => variant.stock > 0);
 
@@ -130,8 +190,9 @@ export default function SeedHeroBuyBox({
     if (variants.length > 0 && !selectedVariant) {
       setVariantError('অর্ডার করার আগে অনুগ্রহ করে একটি অপশন/শেড সিলেক্ট করুন।');
       if (typeof document !== 'undefined') {
-        const selectorEl = document.querySelector('[data-variant-selector="true"]');
-        selectorEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
+        const visibleEl = candidates.find((el) => (el as HTMLElement).offsetParent !== null) ?? candidates[0];
+        visibleEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
       return;
     }
@@ -147,6 +208,11 @@ export default function SeedHeroBuyBox({
         image: defaultImage,
         sku,
         stock: offer.availableQuantity,
+        trackInventory: offerProduct?.trackInventory ?? true,
+        allowBackorder: offerProduct?.allowBackorder ?? false,
+        weight: offerProduct?.weight ?? null,
+        shippingWeight: offerProduct?.shippingWeight ?? null,
+        hasFreeDelivery: expressDeliveryOffer?.type === 'FREE',
       },
       variant: selectedVariant
         ? {
@@ -235,6 +301,12 @@ export default function SeedHeroBuyBox({
             href={directWhatsAppUrl}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              trackContactEvent({
+                method: 'whatsapp_pdp',
+                label: cleanProductName(name),
+              })
+            }
             className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/45 bg-[#25D366]/10 px-4 text-xs sm:text-sm font-bold text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99]"
           >
             <MessageCircle size={16} className="shrink-0" aria-hidden="true" />
@@ -257,6 +329,9 @@ export default function SeedHeroBuyBox({
           baseStock={offer.availableQuantity}
           variants={expressVariants}
           initialVariantId={selectedVariant?.id ?? null}
+          initialQuantity={pdpQuantity}
+          onQuantityChange={setPdpQuantity}
+          onVariantChange={setSelectedVariantId}
           deliveryOffer={expressDeliveryOffer}
         />
       )}
@@ -276,7 +351,7 @@ export default function SeedHeroBuyBox({
           variants={expressVariants}
           variantsFullyLoaded
           initialVariantId={selectedVariant?.id ?? null}
-          initialQuantity={1}
+          initialQuantity={pdpQuantity}
           deliveryOffer={expressDeliveryOffer}
           onClose={() => setIsBuyNowOpen(false)}
         />

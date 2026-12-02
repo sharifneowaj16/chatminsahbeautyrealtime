@@ -80,7 +80,8 @@ export function normalizeBangladeshPhone(phone: string | undefined | null): stri
 
 export function hashPhone(phone: string | undefined | null): string | undefined {
   const normalized = normalizeBangladeshPhone(phone);
-  return hashSHA256(normalized);
+  const metaDigitsOnly = normalized ? normalized.replace(/^\+/, '') : undefined;
+  return hashSHA256(metaDigitsOnly);
 }
 
 /**
@@ -116,10 +117,16 @@ export function getClientIp(headers: Headers): string | undefined {
     return forwardedFor.split(',')[0].trim();
   }
 
-  const realIp = headers.get('x-real-ip');
+  const cfIp = headers.get('cf-connecting-ip')?.trim();
+  if (cfIp) return cfIp;
+
+  const trueClientIp = headers.get('true-client-ip')?.trim();
+  if (trueClientIp) return trueClientIp;
+
+  const realIp = headers.get('x-real-ip')?.trim();
   if (realIp) return realIp;
 
-  const vercelIp = headers.get('x-vercel-forwarded-for');
+  const vercelIp = headers.get('x-vercel-forwarded-for')?.trim();
   if (vercelIp) return vercelIp;
 
   // Fallback (should rarely be used in production)

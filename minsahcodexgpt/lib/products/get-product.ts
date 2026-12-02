@@ -2,6 +2,8 @@ import prisma from '@/lib/prisma';
 import { getDeliveryOfferBadgeText, isDeliveryOfferActive } from '@/lib/delivery-pricing';
 import { resolveProductOffer, type ProductOfferSnapshot } from '@/lib/commerce/product-offer';
 import { resolveProductRating } from '@/lib/commerce/product-rating';
+import { calculateBundleQuoteFromRecords, type PublicBundleQuote } from '@/lib/commerce/bundle-pricing';
+import { getUniversalOfferEngineServerConfig } from '@/lib/commerce/offer-engine/server';
 
 const PUBLIC_PRODUCT_FILTER = {
   deletedAt: null,
@@ -75,7 +77,6 @@ export type ProductDetailData = {
     sku?: string;
     name: string;
     price: number;
-    costPrice?: number | null;
     weight?: number | null;
     shippingWeight?: string | null;
     deliveryOfferEnabled?: boolean | null;
@@ -125,7 +126,7 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
       },
       include: {
         images: { orderBy: { sortOrder: 'asc' } },
-        variants: { orderBy: { id: 'asc' } },
+        variants: { where: { isActive: true, deletedAt: null }, orderBy: { id: 'asc' } },
         category: true,
         brand: true,
         reviews: {
@@ -194,7 +195,13 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
                 sku: true,
                 name: true,
                 price: true,
+                salePrice: true,
+                offerStartDate: true,
+                offerEndDate: true,
                 quantity: true,
+                reservedQuantity: true,
+                isActive: true,
+                deletedAt: true,
                 attributes: true,
                 image: true,
               },
@@ -220,7 +227,13 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
                 sku: true,
                 name: true,
                 price: true,
+                salePrice: true,
+                offerStartDate: true,
+                offerEndDate: true,
                 quantity: true,
+                reservedQuantity: true,
+                isActive: true,
+                deletedAt: true,
                 attributes: true,
                 image: true,
               },
@@ -286,6 +299,31 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
       reviews,
     });
     const productOffer = resolveProductOffer({ product });
+
+    let defaultDuoBundleQuote: PublicBundleQuote | null = null;
+    try {
+      const firstCompanion = relatedProducts[0] ?? null;
+      if (firstCompanion) {
+        const offerConfig = await getUniversalOfferEngineServerConfig();
+        const firstMainVar =
+          product.variants.find((v) => resolveProductOffer({ product, variant: v }).availableQuantity > 0) ??
+          product.variants[0] ??
+          null;
+        const firstCompVar =
+          firstCompanion.variants.find((v) => resolveProductOffer({ product: firstCompanion, variant: v }).availableQuantity > 0) ??
+          firstCompanion.variants[0] ??
+          null;
+        defaultDuoBundleQuote = calculateBundleQuoteFromRecords({
+          entries: [
+            { product, variant: firstMainVar, quantity: 1 },
+            { product: firstCompanion, variant: firstCompVar, quantity: 1 },
+          ],
+          offerConfig,
+        });
+      }
+    } catch {
+      defaultDuoBundleQuote = null;
+    }
 
     return {
       product: {
@@ -376,9 +414,9 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
         gender: product.gender || '',
         faqs: product.faqs || [],
 
-        // Commerce / offer fields
+        // Commerce / offer fields (costPrice intentionally excluded from public payload)
         compareAtPrice: product.compareAtPrice ? product.compareAtPrice.toNumber() : null,
-        costPrice: product.costPrice ? product.costPrice.toNumber() : null,
+        defaultDuoBundleQuote,
         discountPercentage: product.discountPercentage ? product.discountPercentage.toNumber() : null,
         salePrice: product.salePrice ? product.salePrice.toNumber() : null,
         offerStartDate: product.offerStartDate ? product.offerStartDate.toISOString() : null,
@@ -435,33 +473,48 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
       },
       relatedProducts: relatedProducts.map((p) => {
         const pImage = p.images.find((i) => i.isDefault) || p.images[0];
-        return {
+        const pOffer = resolveProductOffer({ product: p });
+        const pDeliveryActive = isDeliveryOfferActive({
           id: p.id,
-          sku: p.sku || '',
           name: p.name,
-          price: p.price.toNumber(),
-          costPrice: p.costPrice ? p.costPrice.toNumber() : null,
-          weight: p.weight ? p.weight.toNumber() : null,
-          shippingWeight: p.shippingWeight || '',
           deliveryOfferEnabled: p.deliveryOfferEnabled,
           deliveryOfferType: p.deliveryOfferType,
           deliveryOfferAmount: p.deliveryOfferAmount ? p.deliveryOfferAmount.toNumber() : null,
           deliveryChargeInsideDhaka: p.deliveryChargeInsideDhaka ? p.deliveryChargeInsideDhaka.toNumber() : null,
           deliveryChargeOutsideDhaka: p.deliveryChargeOutsideDhaka ? p.deliveryChargeOutsideDhaka.toNumber() : null,
-          originalPrice: p.compareAtPrice ? p.compareAtPrice.toNumber() : null,
+          deliveryOfferStartDate: p.deliveryOfferStartDate,
+          deliveryOfferEndDate: p.deliveryOfferEndDate,
+          deliveryOfferBadgeText: p.deliveryOfferBadgeText,
+        });
+        return {
+          id: p.id,
+          sku: p.sku || '',
+          name: p.name,
+          price: pOffer.effectivePrice,
+          weight: p.weight ? p.weight.toNumber() : null,
+          shippingWeight: p.shippingWeight || '',
+          deliveryOfferEnabled: pDeliveryActive,
+          deliveryOfferType: pDeliveryActive ? p.deliveryOfferType : null,
+          deliveryOfferAmount: p.deliveryOfferAmount ? p.deliveryOfferAmount.toNumber() : null,
+          deliveryChargeInsideDhaka: p.deliveryChargeInsideDhaka ? p.deliveryChargeInsideDhaka.toNumber() : null,
+          deliveryChargeOutsideDhaka: p.deliveryChargeOutsideDhaka ? p.deliveryChargeOutsideDhaka.toNumber() : null,
+          originalPrice: pOffer.compareAtPrice ?? (pOffer.effectivePrice < pOffer.regularPrice ? pOffer.regularPrice : null),
           image: pImage?.url || '',
           slug: p.slug,
-          stock: p.quantity,
+          stock: pOffer.availableQuantity,
           hasVariants: p.variants.length > 0,
-          variants: (p.variants || []).map((v) => ({
-            id: v.id,
-            sku: v.sku,
-            name: v.name,
-            price: v.price ? v.price.toNumber() : p.price.toNumber(),
-            stock: v.quantity,
-            attributes: (v.attributes as Record<string, string>) || {},
-            image: v.image || '',
-          })),
+          variants: (p.variants || []).map((v) => {
+            const vOffer = resolveProductOffer({ product: p, variant: v });
+            return {
+              id: v.id,
+              sku: v.sku,
+              name: v.name,
+              price: vOffer.effectivePrice,
+              stock: vOffer.availableQuantity,
+              attributes: (v.attributes as Record<string, string>) || {},
+              image: v.image || '',
+            };
+          }),
         };
       }),
       frequentlyBoughtTogether: frequentlyBoughtRows.map((row) => {
@@ -469,30 +522,34 @@ export async function getProductDetail(idOrSlug: string): Promise<ProductDetailD
         const pImage =
           companionProduct?.images.find((i) => i.isDefault) ||
           companionProduct?.images[0];
-        const companionPrice = companionProduct?.price ? companionProduct.price.toNumber() : 0;
+        const compOffer = companionProduct ? resolveProductOffer({ product: companionProduct }) : null;
+        const companionPrice = compOffer?.effectivePrice ?? (companionProduct?.price ? companionProduct.price.toNumber() : 0);
         return {
           id: row.productId,
           sku: companionProduct?.sku || '',
           name: companionProduct?.name || '',
           slug: companionProduct?.slug || '',
           price: companionPrice,
-          originalPrice: companionProduct?.compareAtPrice
-            ? companionProduct.compareAtPrice.toNumber()
-            : null,
+          originalPrice:
+            compOffer?.compareAtPrice ??
+            (compOffer && compOffer.effectivePrice < compOffer.regularPrice ? compOffer.regularPrice : null),
           image: pImage?.url || '',
-          stock: companionProduct?.quantity ?? 0,
+          stock: compOffer?.availableQuantity ?? companionProduct?.quantity ?? 0,
           hasVariants: (companionProduct?.variants.length || 0) > 0,
           orderCount: row.orderCount,
           totalUnits: row.totalUnits,
-          variants: (companionProduct?.variants || []).map((v) => ({
-            id: v.id,
-            sku: v.sku,
-            name: v.name,
-            price: v.price ? v.price.toNumber() : companionPrice,
-            stock: v.quantity,
-            attributes: (v.attributes as Record<string, string>) || {},
-            image: v.image || '',
-          })),
+          variants: (companionProduct?.variants || []).map((v) => {
+            const vOffer = companionProduct ? resolveProductOffer({ product: companionProduct, variant: v }) : null;
+            return {
+              id: v.id,
+              sku: v.sku,
+              name: v.name,
+              price: vOffer?.effectivePrice ?? (v.price ? v.price.toNumber() : companionPrice),
+              stock: vOffer?.availableQuantity ?? v.quantity,
+              attributes: (v.attributes as Record<string, string>) || {},
+              image: v.image || '',
+            };
+          }),
         };
       }),
     };

@@ -23,12 +23,14 @@ export function parseWeightToKg(value: unknown): number | null {
     return null;
   }
 
-  const match = normalized.match(/(\d+(?:\.\d+)?)/);
-  if (!match?.[1]) {
-    return null;
-  }
+  const multMatch = normalized.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/);
+  const singleMatch = normalized.match(/(\d+(?:\.\d+)?)/);
+  const amount = multMatch
+    ? Number.parseFloat(multMatch[1]) * Number.parseFloat(multMatch[2])
+    : singleMatch?.[1]
+      ? Number.parseFloat(singleMatch[1])
+      : NaN;
 
-  const amount = Number.parseFloat(match[1]);
   if (!Number.isFinite(amount) || amount <= 0) {
     return null;
   }
@@ -40,10 +42,15 @@ export function parseWeightToKg(value: unknown): number | null {
   if (
     normalized.includes('gm') ||
     normalized.includes('gram') ||
+    /\dg\b/.test(normalized) ||
     normalized.endsWith('g') ||
-    normalized.includes(' ml') ||
-    normalized.endsWith('ml')
+    normalized.includes('ml')
   ) {
+    return amount / 1000;
+  }
+
+  // Unitless numeric string >= 10 (e.g. "200") represents grams/ml, matching numeric branch
+  if (amount >= 10) {
     return amount / 1000;
   }
 
@@ -178,14 +185,14 @@ export function estimateDeliveryCharge(params: {
   const weight = Math.max(0.01, params.parcelWeightKg);
 
   const dhakaCityThanas = [
-    'dhanmondi',
-    'mirpur',
-    'uttara',
-    'mohammadpur',
-    'gulshan',
-    'banani',
-    'badda',
-    'rampura',
+    'dhanmondi', 'mirpur', 'uttara', 'mohammadpur', 'gulshan', 'banani', 'badda', 'rampura',
+    'motijheel', 'farmgate', 'tejgaon', 'bashundhara', 'khilgaon', 'malibagh', 'lalbagh',
+    'wari', 'jatrabari', 'shyamoli', 'azimpur', 'shahbagh', 'pallabi', 'kafrul', 'cantonment',
+    'khilkhet', 'nikunja', 'niketan', 'baridhara', 'demra', 'kamrangirchar', 'mugda',
+    'sabujbagh', 'shantinagar', 'eskaton', 'kalabagan', 'lalmatia', 'adabor', 'sutrapur',
+    'kotwali', 'chawkbazar', 'hazaribagh', 'new market', 'elephant road', 'hatirjheel',
+    'aftabnagar', 'banasree', 'basabo', 'gendaria', 'paltan', 'kakrail', 'segunbagicha',
+    'mohakhali', 'inside dhaka', 'dhaka metro', 'dhaka north', 'dhaka south',
   ];
 
   const dhakaSubAreas = [
@@ -194,11 +201,18 @@ export function estimateDeliveryCharge(params: {
     'narayanganj',
     'gazipur',
     'tongi',
+    'dhamrai',
+    'dohar',
+    'nawabganj',
+    'ashulia',
   ];
 
   const isDhaka = normalizedCity.includes('dhaka') || normalizedArea.includes('dhaka');
-  const isDhakaSub = dhakaSubAreas.some((key) => normalizedArea.includes(key));
-  const isDhakaCity = isDhaka && !isDhakaSub && dhakaCityThanas.some((key) => normalizedArea.includes(key));
+  const isDhakaSub = dhakaSubAreas.some((key) => normalizedArea.includes(key) || normalizedCity.includes(key));
+  const isDhakaCity =
+    isDhaka &&
+    !isDhakaSub &&
+    (normalizedArea === '' || dhakaCityThanas.some((key) => normalizedArea.includes(key)) || normalizedCity === 'dhaka');
 
   type Slab = { maxKg: number; charge: number };
   const slabsDhakaCity: Slab[] = [

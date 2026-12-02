@@ -18,7 +18,7 @@ export function MobileComparePrice({ className = '' }: MobileComparePriceProps) 
     <span
       className={`font-inter text-xs text-stone-400 dark:text-stone-500 line-through ${className}`}
     >
-      ৳{Math.round(offer.compareAtPrice).toLocaleString()}
+      ৳{Math.round(offer.compareAtPrice).toLocaleString('en-US')}
     </span>
   );
 }

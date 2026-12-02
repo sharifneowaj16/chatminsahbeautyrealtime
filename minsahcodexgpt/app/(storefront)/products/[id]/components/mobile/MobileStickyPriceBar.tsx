@@ -3,6 +3,7 @@
 import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { useProductOffer } from '@/components/offer/useProductOffer';
+import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
 import { useCart } from '@/contexts/CartContext';
 import { useCartDrawer } from '@/contexts/CartDrawerContext';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
@@ -20,11 +21,20 @@ export interface MobileStickyPriceBarProps {
 
 export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPriceBarProps) {
   const { offer } = useProductOffer();
+  const { quantity } = useProductOfferContext();
   const { selectedVariant, variants } = useSelectedVariant();
   const { addItem } = useCart();
   const { openDrawer: openCartDrawer } = useCartDrawer();
+  const needsVariant = variants.length > 0 && !selectedVariant;
+  const totalPrice = Math.round(offer.effectivePrice * quantity);
 
   const handleAddToCart = () => {
+    if (needsVariant) {
+      const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
+      const visible = candidates.find((el) => (el as HTMLElement).offsetParent !== null) ?? candidates[0];
+      visible?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (!offer.canPurchase) return;
 
     const cartItem = createStandardCartItem({
@@ -48,7 +58,7 @@ export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPr
           }
         : null,
       availableVariants: variants.length > 0 ? (variants as any[]) : undefined,
-      quantity: 1,
+      quantity,
     });
 
     addItem(cartItem);
@@ -63,11 +73,11 @@ export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPr
         <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">Total</span>
         <div className="flex items-baseline gap-1.5">
           <span className="font-inter font-bold text-lg text-[#1c3a13] dark:text-white leading-tight">
-            ৳{Math.round(offer.effectivePrice).toLocaleString()}
+            ৳{totalPrice.toLocaleString('en-US')}
           </span>
           {offer.compareAtPrice && offer.compareAtPrice > offer.effectivePrice && (
             <span className="text-xs text-stone-400 line-through">
-              ৳{Math.round(offer.compareAtPrice).toLocaleString()}
+              ৳{Math.round(offer.compareAtPrice * quantity).toLocaleString('en-US')}
             </span>
           )}
         </div>
@@ -76,15 +86,15 @@ export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPr
       <button
         type="button"
         onClick={handleAddToCart}
-        disabled={!offer.canPurchase}
+        disabled={!needsVariant && !offer.canPurchase}
         className={`flex-1 max-w-[200px] h-11 rounded-full text-sm font-semibold tracking-tight transition-all flex items-center justify-center gap-1.5 shadow-md ${
-          offer.canPurchase
+          needsVariant || offer.canPurchase
             ? 'bg-[#1c3a13] text-white active:scale-95 dark:bg-emerald-600'
             : 'bg-stone-200 text-stone-500 cursor-not-allowed dark:bg-zinc-700 dark:text-stone-400'
         }`}
       >
         <ShoppingBag size={16} className="shrink-0" />
-        <span>{offer.canPurchase ? 'Add to Bag' : 'Sold Out'}</span>
+        <span>{needsVariant ? 'Select Option' : offer.canPurchase ? 'Add to Bag' : 'Sold Out'}</span>
       </button>
     </div>
   );

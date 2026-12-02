@@ -308,6 +308,24 @@ async function applyOrderThresholdDeliveryRules(params: {
       if (startOk && endOk && minOk) {
         isFreeShipCoupon = true;
       }
+    } else {
+      try {
+        const dbCoupon = await prisma.coupon.findUnique({
+          where: { code: normalizedCode },
+          select: { type: true, isActive: true, minPurchase: true, startDate: true, endDate: true },
+        });
+        if (dbCoupon && dbCoupon.isActive && String(dbCoupon.type).toUpperCase() === 'FREE_SHIPPING') {
+          const startOk = !dbCoupon.startDate || now >= dbCoupon.startDate.getTime();
+          const endOk = !dbCoupon.endDate || now <= dbCoupon.endDate.getTime();
+          const minPurchase = dbCoupon.minPurchase ? Number(dbCoupon.minPurchase.toString()) : 0;
+          const minOk = minPurchase <= 0 || (normalizedSubtotal !== null && normalizedSubtotal >= minPurchase);
+          if (startOk && endOk && minOk) {
+            isFreeShipCoupon = true;
+          }
+        }
+      } catch {
+        // Non-fatal fallback
+      }
     }
   }
 

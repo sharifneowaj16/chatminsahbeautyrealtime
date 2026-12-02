@@ -37,7 +37,7 @@ check('order API handles concurrent unique race with replay lookup', orderRoute.
 check('checkout client generates idempotency key', checkout.includes('createCheckoutIdempotencyKey') && checkout.includes('crypto.randomUUID'));
 check('checkout client persists key across retry', checkout.includes('checkoutIdempotencyKeyRef') && checkout.includes('checkoutIdempotencyKeyRef.current || createCheckoutIdempotencyKey()'));
 check('checkout client sends Idempotency-Key header', checkout.includes('"Idempotency-Key": idempotencyKey'));
-check('checkout client resets key after successful order handoff', checkout.includes('checkoutIdempotencyKeyRef.current = null;') && checkout.includes('router.push(nextURL)'));
+check('checkout client resets key after successful order handoff', checkout.includes('checkoutIdempotencyKeyRef.current = null;') && (checkout.includes('router.replace(nextURL)') || checkout.includes('router.push(nextURL)')));
 check('package exposes phase6 idempotency audit script', pkg.scripts?.['qa:phase6-idempotency'] === 'node scripts/phase6-checkout-idempotency-audit.mjs');
 
 for (const item of checks) {

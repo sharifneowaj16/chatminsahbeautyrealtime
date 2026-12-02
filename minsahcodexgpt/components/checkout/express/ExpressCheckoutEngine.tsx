@@ -16,6 +16,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useOfferEngine } from '@/contexts/OfferEngineContext';
+import { calculateCartOffers } from '@/lib/commerce/offer-engine';
 import { normalizeBangladeshPhoneNumber, toAsciiDigits } from '@/lib/phone';
 import { formatPrice } from '@/utils/currency';
 import {
@@ -23,7 +24,8 @@ import {
   trackAddShippingInfo,
   trackInitiateCheckout,
 } from '@/lib/tracking/ecommerce';
-import { capturePostHogException } from '@/lib/tracking/posthog-client';
+import { capturePostHogException, getPostHogBrowserIdentity } from '@/lib/tracking/posthog-client';
+import { isAnyCommerceDebugEnabled, updateCommerceDebugSnapshot } from '@/lib/tracking/commerce-debug-store';
 import { getCachedProductDetail } from '@/components/cart/productDetailCache';
 import CatalogProductImage from '@/components/catalog/CatalogProductImage';
 import {
@@ -66,6 +68,8 @@ export interface ExpressCheckoutEngineProps {
   variantsFullyLoaded?: boolean;
   initialVariantId?: string | null;
   initialQuantity?: number;
+  onQuantityChange?: (qty: number) => void;
+  onVariantChange?: (variantId: string | null) => void;
   deliveryOffer?: ExpressProductDeliveryOffer | null;
   isActive?: boolean;
   onOrderSuccess?: (payload: { orderNumber: string; redirectURL: string }) => void;
@@ -108,6 +112,11 @@ const COPY = {
     codSub: 'পণ্য হাতে পেয়ে টাকা দিন — অগ্রিম লাগবে না',
     bkashTitle: 'bKash পেমেন্ট',
     nagadTitle: 'Nagad পেমেন্ট',
+    promoLabel: 'প্রোমো / কুপন কোড (যদি থাকে)',
+    promoPlaceholder: 'কুপন কোড লিখুন',
+    promoApply: 'অ্যাপ্লাই',
+    promoRemove: 'বাদ দিন',
+    couponDiscount: 'কুপন ছাড়',
     subtotal: 'পণ্যের মূল্য',
     deliveryFee: 'ডেলিভারি চার্জ',
     free: 'ফ্রি',
@@ -152,6 +161,11 @@ const COPY = {
     codSub: 'Pay when you receive your parcel — no advance needed',
     bkashTitle: 'bKash Payment',
     nagadTitle: 'Nagad Payment',
+    promoLabel: 'Promo / Coupon Code (Optional)',
+    promoPlaceholder: 'Enter coupon code',
+    promoApply: 'Apply',
+    promoRemove: 'Remove',
+    couponDiscount: 'Coupon Discount',
     subtotal: 'Items Subtotal',
     deliveryFee: 'Delivery Charge',
     free: 'FREE',
@@ -234,6 +248,8 @@ export default function ExpressCheckoutEngine({
   variantsFullyLoaded = true,
   initialVariantId,
   initialQuantity = 1,
+  onQuantityChange,
+  onVariantChange,
   deliveryOffer = null,
   isActive = true,
   onOrderSuccess,
@@ -241,7 +257,7 @@ export default function ExpressCheckoutEngine({
   const router = useRouter();
   const { user } = useAuth();
   const { paymentMethods } = useCart();
-  const { freeDelivery } = useOfferEngine();
+  const { freeDelivery, couponsEnabled, coupons: activeOfferCoupons, config: offerConfig } = useOfferEngine();
 
   const [lang, setLang] = useState<ExpressLang>('bn');
   const [loading, setLoading] = useState(false);
@@ -263,6 +279,11 @@ export default function ExpressCheckoutEngine({
   const [zone, setZone] = useState<ExpressZone>('inside_dhaka');
   const [streetAddress, setStreetAddress] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<ExpressPaymentMethod>('cod');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const lastSyncedExternalQtyRef = useRef<number>(initialQuantity);
+  const lastSyncedExternalVariantRef = useRef<string | null | undefined>(initialVariantId);
 
   const [priceRevisionQuote, setPriceRevisionQuote] = useState<PriceRevisionQuote | null>(null);
   const [priceQuoteToken, setPriceQuoteToken] = useState<string | null>(null);
@@ -382,28 +403,53 @@ export default function ExpressCheckoutEngine({
     return () => {
       active = false;
     };
-  }, [
-    basePrice,
-    baseStock,
-    baseWeightKg,
-    initialQuantity,
-    isActive,
-    productId,
-    productImage,
-    productName,
-    sku,
-    variantCount,
-    variants,
-    variantsFullyLoaded,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, productId, variantCount, variantsFullyLoaded]);
 
-  // Sync product-page variant click into Inline mode if user hasn't manually adjusted multi-variant quantities
+  // Keep product metadata & variant prices/stock fresh without wiping selectedQuantities or tracking refs
   useEffect(() => {
-    if (mode !== 'inline' || !initialVariantId || userEditedQtyRef.current) return;
-    const match = resolvedVariants.find((v) => v.id === initialVariantId && v.stock > 0);
-    if (!match) return;
-    setSelectedQuantities({ [match.id]: clampQty(Math.max(1, initialQuantity), match.stock) });
-  }, [initialQuantity, initialVariantId, mode, resolvedVariants]);
+    setResolvedProductName(productName);
+    setResolvedProductImage(productImage);
+    setResolvedBasePrice(basePrice);
+    setResolvedBaseWeightKg(baseWeightKg);
+    setResolvedBaseStock(baseStock);
+    setResolvedBaseSku(sku ?? null);
+    if (variantsFullyLoaded && Array.isArray(variants) && variants.length > 0) {
+      setResolvedVariants(variants);
+    }
+  }, [basePrice, baseStock, baseWeightKg, productImage, productName, sku, variants, variantsFullyLoaded]);
+
+  // Sync PDP top quantity & variant changes smoothly into Inline mode without wiping multi-variant selections
+  useEffect(() => {
+    if (mode !== 'inline') return;
+    const qtyChanged = initialQuantity !== lastSyncedExternalQtyRef.current;
+    const variantChanged = initialVariantId !== lastSyncedExternalVariantRef.current;
+    if (!qtyChanged && !variantChanged) return;
+
+    lastSyncedExternalQtyRef.current = initialQuantity;
+    lastSyncedExternalVariantRef.current = initialVariantId;
+
+    if (resolvedVariants.length > 0) {
+      const targetVar =
+        (initialVariantId && resolvedVariants.find((v) => v.id === initialVariantId && v.stock > 0)) ||
+        resolvedVariants.find((v) => v.stock > 0) ||
+        null;
+      if (!targetVar) return;
+      setSelectedQuantities((curr) => {
+        const activeKeys = Object.keys(curr).filter((k) => (curr[k] ?? 0) > 0);
+        if (variantChanged && activeKeys.length <= 1) {
+          return { [targetVar.id]: clampQty(Math.max(1, initialQuantity), targetVar.stock) };
+        }
+        return {
+          ...curr,
+          [targetVar.id]: clampQty(Math.max(1, initialQuantity), targetVar.stock),
+        };
+      });
+    } else if (qtyChanged) {
+      const maxS = typeof resolvedBaseStock === 'number' && Number.isFinite(resolvedBaseStock) ? resolvedBaseStock : 99;
+      setSelectedQuantities({ simple: clampQty(Math.max(1, initialQuantity), maxS) });
+    }
+  }, [initialQuantity, initialVariantId, mode, resolvedBaseStock, resolvedVariants]);
 
   const hasVariants = resolvedVariants.length > 0;
   const simpleStock =
@@ -496,8 +542,44 @@ export default function ExpressCheckoutEngine({
     ? freeDelivery.dhakaThreshold
     : freeDelivery.nationwideThreshold;
 
+  const couponEval = useMemo(() => {
+    if (!appliedCouponCode || !couponsEnabled || subtotal <= 0) {
+      return { promoDiscount: 0, appliedPromoRule: null, promoError: null, isFreeShipCoupon: false };
+    }
+    const res = calculateCartOffers({
+      items: selectedItems.map((item) => ({
+        id: item.key,
+        price: item.unitPrice,
+        quantity: item.quantity,
+        pricingSource: 'REGULAR',
+        hasFreeDelivery: hasProductFreeDelivery,
+      })),
+      subtotal,
+      promoCode: appliedCouponCode,
+      destinationCity: isInsideDhaka ? 'Dhaka' : 'Outside Dhaka',
+      couponsEnabled,
+      availableCoupons: activeOfferCoupons,
+      freeDeliveryConfig: freeDelivery,
+      antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
+    });
+    const isFreeShipCoupon = Boolean(
+      res.appliedPromoRule &&
+        (res.appliedPromoRule.type === 'free_shipping' ||
+          (res.appliedPromoRule.code.trim().toUpperCase() === 'FREESHIP' && (Number(res.appliedPromoRule.value) || 0) <= 0)),
+    );
+    return {
+      promoDiscount: res.promoDiscount,
+      appliedPromoRule: res.appliedPromoRule,
+      promoError: res.promoError,
+      isFreeShipCoupon,
+    };
+  }, [activeOfferCoupons, appliedCouponCode, couponsEnabled, freeDelivery, hasProductFreeDelivery, isInsideDhaka, offerConfig?.antiConflict, selectedItems, subtotal]);
+
+  const couponDiscount = couponEval.appliedPromoRule ? couponEval.promoDiscount : 0;
+
   const isFreeDeliveryUnlocked =
     hasProductFreeDelivery ||
+    couponEval.isFreeShipCoupon ||
     subtotal >= freeDelivery.nationwideThreshold ||
     (isInsideDhaka && subtotal >= freeDelivery.dhakaThreshold);
 
@@ -526,7 +608,67 @@ export default function ExpressCheckoutEngine({
       ? Math.min(100, Math.round((subtotal / targetFreeThreshold) * 100))
       : 100;
 
-  const grandTotal = Number((subtotal + effectiveDeliveryCharge).toFixed(2));
+  const trackedCheckoutValue = Math.max(0, Number((subtotal - couponDiscount).toFixed(2)));
+  const grandTotal = Number((trackedCheckoutValue + effectiveDeliveryCharge).toFixed(2));
+
+  const handleApplyExpressCoupon = (codeOverride?: string) => {
+    const candidate = (codeOverride ?? couponInput).trim().toUpperCase();
+    if (!candidate) return;
+    fireInitiateCheckoutOnce();
+    const check = calculateCartOffers({
+      items: selectedItems.map((item) => ({
+        id: item.key,
+        price: item.unitPrice,
+        quantity: item.quantity,
+        pricingSource: 'REGULAR',
+        hasFreeDelivery: hasProductFreeDelivery,
+      })),
+      subtotal,
+      promoCode: candidate,
+      destinationCity: isInsideDhaka ? 'Dhaka' : 'Outside Dhaka',
+      couponsEnabled,
+      availableCoupons: activeOfferCoupons,
+      freeDeliveryConfig: freeDelivery,
+      antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
+    });
+    if (check.appliedPromoRule && !check.promoError) {
+      setAppliedCouponCode(candidate);
+      setCouponInput('');
+      setCouponError(null);
+    } else {
+      setCouponError(check.promoError || 'Invalid or expired promo code');
+    }
+  };
+
+  useEffect(() => {
+    if (!isActive || !isAnyCommerceDebugEnabled()) return;
+    const ph = getPostHogBrowserIdentity();
+    updateCommerceDebugSnapshot('checkout', {
+      mode: checkoutFlow === 'buy_now_modal' ? 'buy_now_modal' : 'inline_checkout',
+      itemCount: totalUnits,
+      subtotal,
+      couponCode: appliedCouponCode || null,
+      discount: couponDiscount,
+      shippingCost: effectiveDeliveryCharge,
+      finalTotal: grandTotal,
+      paymentMethod,
+      freeDeliveryUnlocked: isFreeDeliveryUnlocked,
+      idempotencyKeyPresent: Boolean(idempotencyKeyRef.current),
+      posthogHeadersAttached: Boolean(ph.distinctId),
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    appliedCouponCode,
+    checkoutFlow,
+    couponDiscount,
+    effectiveDeliveryCharge,
+    grandTotal,
+    isActive,
+    isFreeDeliveryUnlocked,
+    paymentMethod,
+    subtotal,
+    totalUnits,
+  ]);
 
   // Invalidate idempotency key & price quote token whenever order inputs change
   useEffect(() => {
@@ -534,7 +676,7 @@ export default function ExpressCheckoutEngine({
     setPriceQuoteToken(null);
     setPriceRevisionQuote(null);
     setPriceChanges([]);
-  }, [selectedItems, fullName, phone, zone, streetAddress, paymentMethod]);
+  }, [selectedItems, fullName, phone, zone, streetAddress, paymentMethod, appliedCouponCode]);
 
   const buildTrackableItems = () =>
     selectedItems.map((item) => ({
@@ -555,7 +697,11 @@ export default function ExpressCheckoutEngine({
   const fireInitiateCheckoutOnce = () => {
     if (initiateTrackedRef.current || selectedItems.length === 0 || subtotal <= 0) return;
     initiateTrackedRef.current = true;
-    trackInitiateCheckout(buildTrackableItems(), subtotal, { checkoutFlow });
+    trackInitiateCheckout(buildTrackableItems(), trackedCheckoutValue > 0 ? trackedCheckoutValue : subtotal, {
+      checkoutFlow,
+      coupon: appliedCouponCode || undefined,
+      discount: couponDiscount > 0 ? couponDiscount : undefined,
+    });
   };
 
   // For modal mode, opening the modal with an active product IS InitiateCheckout.
@@ -576,10 +722,21 @@ export default function ExpressCheckoutEngine({
   const updateVariantQty = (key: string, nextQty: number, stock: number | null) => {
     userEditedQtyRef.current = true;
     fireInitiateCheckoutOnce();
+    const clamped = clampQty(nextQty, stock);
     setSelectedQuantities((curr) => ({
       ...curr,
-      [key]: clampQty(nextQty, stock),
+      [key]: clamped,
     }));
+    if (mode === 'inline') {
+      if (clamped >= 1) {
+        lastSyncedExternalQtyRef.current = clamped;
+        onQuantityChange?.(clamped);
+        if (key !== 'simple') {
+          lastSyncedExternalVariantRef.current = key;
+          onVariantChange?.(key);
+        }
+      }
+    }
   };
 
   const submitExpressOrder = async (quoteTokenOverride?: string) => {
@@ -609,18 +766,23 @@ export default function ExpressCheckoutEngine({
     const shippingTier = isInsideDhaka ? 'Inside Dhaka Express' : 'Outside Dhaka Express';
     fireInitiateCheckoutOnce();
 
+    const expressTrackedVal = trackedCheckoutValue > 0 ? trackedCheckoutValue : subtotal;
     if (!shippingTrackedRef.current) {
       shippingTrackedRef.current = true;
-      trackAddShippingInfo(trackable, subtotal, shippingTier, {
+      trackAddShippingInfo(trackable, expressTrackedVal, shippingTier, {
         shipping: effectiveDeliveryCharge,
+        coupon: appliedCouponCode || undefined,
+        discount: couponDiscount > 0 ? couponDiscount : undefined,
         checkoutFlow,
       });
     }
 
     if (!paymentTrackedRef.current) {
       paymentTrackedRef.current = true;
-      trackAddPaymentInfo(trackable, subtotal, paymentMethod, {
+      trackAddPaymentInfo(trackable, expressTrackedVal, paymentMethod, {
         shipping: effectiveDeliveryCharge,
+        coupon: appliedCouponCode || undefined,
+        discount: couponDiscount > 0 ? couponDiscount : undefined,
         checkoutFlow,
       });
     }
@@ -634,12 +796,16 @@ export default function ExpressCheckoutEngine({
     const city = isInsideDhaka ? 'Dhaka' : 'Other District';
     const zoneLabel = isInsideDhaka ? 'Inside Dhaka' : 'Outside Metro';
 
+    const phIdentity = getPostHogBrowserIdentity();
+
     try {
       const response = await fetch('/api/orders', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Idempotency-Key': idempotencyKey,
+          ...(phIdentity.distinctId ? { 'X-POSTHOG-DISTINCT-ID': phIdentity.distinctId } : {}),
+          ...(phIdentity.sessionId ? { 'X-POSTHOG-SESSION-ID': phIdentity.sessionId } : {}),
         },
         credentials: 'include',
         body: JSON.stringify({
@@ -668,6 +834,7 @@ export default function ExpressCheckoutEngine({
             pathao_area_id: null,
           },
           paymentMethod,
+          couponCode: appliedCouponCode || undefined,
           shippingCost: effectiveDeliveryCharge,
           customerDeliveryCharge: effectiveDeliveryCharge,
           courierDeliveryCharge: null,
@@ -1163,6 +1330,82 @@ export default function ExpressCheckoutEngine({
         </div>
       </section>
 
+      {/* Offer Engine Promo / Coupon Box */}
+      {couponsEnabled && (activeOfferCoupons.length > 0 || appliedCouponCode) && (
+        <section className="rounded-2xl border border-[#E2DED8] bg-white p-3.5 text-xs shadow-[0_1px_4px_rgba(6,36,2,0.03)]">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="font-bold text-[#062402]">{t.promoLabel}</span>
+          </div>
+          {appliedCouponCode ? (
+            <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+              <span className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                <span className="font-mono font-bold">{appliedCouponCode}</span>
+                {couponDiscount > 0 ? <span>(-{formatPrice(couponDiscount)})</span> : couponEval.isFreeShipCoupon ? <span>(Free Delivery)</span> : null}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAppliedCouponCode('');
+                  setCouponError(null);
+                }}
+                className="text-[11px] font-bold text-[#8B261D] hover:underline"
+              >
+                {t.promoRemove}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={couponInput}
+                  onChange={(e) => {
+                    setCouponInput(e.target.value.toUpperCase());
+                    if (couponError) setCouponError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleApplyExpressCoupon();
+                    }
+                  }}
+                  placeholder={t.promoPlaceholder}
+                  className="flex-1 rounded-xl border border-[#E2DED8] bg-[#fcfcf7] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[#062402] outline-none focus:border-[#1c3a13]"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleApplyExpressCoupon()}
+                  disabled={!couponInput.trim()}
+                  className="rounded-xl border border-[#1c3a13] px-3.5 py-2 text-xs font-bold text-[#1c3a13] transition-colors hover:bg-[#1c3a13] hover:text-white disabled:opacity-40"
+                >
+                  {t.promoApply}
+                </button>
+              </div>
+              {activeOfferCoupons.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {activeOfferCoupons.slice(0, 3).map((c) => (
+                    <button
+                      key={c.code}
+                      type="button"
+                      onClick={() => handleApplyExpressCoupon(c.code)}
+                      className="rounded-full border border-dashed border-[#1c3a13]/35 bg-[#F2F6F0] px-2.5 py-0.5 text-[11px] font-bold text-[#1c3a13] hover:bg-[#1c3a13] hover:text-white transition-colors"
+                    >
+                      {c.code}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(couponError || couponEval.promoError) && (
+                <p className="text-[11px] font-medium text-[#8B261D]">
+                  {couponError || couponEval.promoError}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Live Order Summary */}
       <section className="rounded-2xl border border-[#E2DED8] bg-[#F2F6F0]/70 p-3.5 text-xs">
         <div className="flex items-center justify-between text-[#5A615D]">
@@ -1171,6 +1414,12 @@ export default function ExpressCheckoutEngine({
           </span>
           <span className="font-bold text-[#062402] font-price">{formatPrice(subtotal)}</span>
         </div>
+        {couponDiscount > 0 && (
+          <div className="mt-1.5 flex items-center justify-between text-emerald-700 font-semibold">
+            <span>{t.couponDiscount} ({appliedCouponCode})</span>
+            <span className="font-price">-{formatPrice(couponDiscount)}</span>
+          </div>
+        )}
         <div className="mt-1.5 flex items-center justify-between text-[#5A615D]">
           <span>{t.deliveryFee}</span>
           <span

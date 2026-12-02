@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   initPostHogClient,
   syncPostHogConsentState,
+  syncPostHogDebugMode,
   syncPostHogRouteState,
 } from '@/lib/tracking/posthog-client';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
@@ -15,6 +16,7 @@ interface PostHogProviderProps {
   apiHost: string;
   enabled?: boolean;
   replayEnabled?: boolean;
+  debugMode?: boolean;
 }
 
 export default function PostHogProvider({
@@ -22,6 +24,7 @@ export default function PostHogProvider({
   apiHost,
   enabled = true,
   replayEnabled = true,
+  debugMode = false,
 }: PostHogProviderProps) {
   const pathname = usePathname();
 
@@ -32,9 +35,10 @@ export default function PostHogProvider({
       return;
     }
     if (!enabled || !apiKey) return;
-    initPostHogClient({ key: apiKey, host: apiHost, replayEnabled });
+    initPostHogClient({ key: apiKey, host: apiHost, replayEnabled, debug: debugMode });
+    syncPostHogDebugMode(Boolean(debugMode));
     syncPostHogRouteState(currentPath);
-  }, [apiKey, apiHost, enabled, replayEnabled, pathname]);
+  }, [apiKey, apiHost, enabled, replayEnabled, debugMode, pathname]);
 
   useEffect(() => {
     const onConsentChange = () => {

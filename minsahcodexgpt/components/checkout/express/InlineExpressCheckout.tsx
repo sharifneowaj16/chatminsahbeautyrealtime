@@ -16,6 +16,9 @@ export interface InlineExpressCheckoutProps {
   baseStock?: number | null;
   variants?: ExpressVariantOption[];
   initialVariantId?: string | null;
+  initialQuantity?: number;
+  onQuantityChange?: (qty: number) => void;
+  onVariantChange?: (variantId: string | null) => void;
   deliveryOffer?: ExpressProductDeliveryOffer | null;
 }
 
@@ -38,7 +41,9 @@ export default function InlineExpressCheckout(props: InlineExpressCheckoutProps)
         variants={props.variants}
         variantsFullyLoaded
         initialVariantId={props.initialVariantId}
-        initialQuantity={1}
+        initialQuantity={props.initialQuantity ?? 1}
+        onQuantityChange={props.onQuantityChange}
+        onVariantChange={props.onVariantChange}
         deliveryOffer={props.deliveryOffer}
         isActive
       />

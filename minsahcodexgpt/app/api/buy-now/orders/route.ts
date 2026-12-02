@@ -17,6 +17,7 @@ import { readOrderAttribution } from '@/lib/tracking/order-attribution';
 import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 import { buildOrderTrackingExclusionData } from '@/lib/tracking/traffic-filter';
 import { resolveOrderDeliveryAccounting } from '@/lib/order-delivery-accounting';
+import { resolveProductOffer } from '@/lib/commerce/product-offer';
 import { normalizeBangladeshPhoneNumber } from '@/lib/phone';
 import { isCanonicalOnlinePaymentMethod } from '@/lib/payments/canonical-payment-contract';
 import { parseSupportedCheckoutPaymentMethod } from '@/lib/payments/payment-methods';
@@ -137,12 +138,19 @@ export async function POST(request: NextRequest) {
 
     const [products, variants, configs, customerForTracking] = await Promise.all([
       prisma.product.findMany({
-        where: { id: { in: productIds }, isActive: true },
+        where: { id: { in: productIds }, isActive: true, deletedAt: null },
         select: {
           id: true,
           name: true,
+          slug: true,
           sku: true,
           price: true,
+          compareAtPrice: true,
+          salePrice: true,
+          offerStartDate: true,
+          offerEndDate: true,
+          isActive: true,
+          deletedAt: true,
           quantity: true,
           reservedQuantity: true,
           trackInventory: true,
@@ -161,13 +169,18 @@ export async function POST(request: NextRequest) {
       }),
       variantIds.length
         ? prisma.productVariant.findMany({
-            where: { id: { in: variantIds } },
+            where: { id: { in: variantIds }, isActive: true, deletedAt: null },
             select: {
               id: true,
               productId: true,
               name: true,
               sku: true,
               price: true,
+              salePrice: true,
+              offerStartDate: true,
+              offerEndDate: true,
+              isActive: true,
+              deletedAt: true,
               quantity: true,
               reservedQuantity: true,
               attributes: true,
@@ -210,7 +223,8 @@ export async function POST(request: NextRequest) {
         throw new Error(`INSUFFICIENT_STOCK:${product.id}`);
       }
 
-      const unitPrice = Number((variant?.price ?? product.price).toString());
+      const resolvedOffer = resolveProductOffer({ product, variant: variant ?? null, now: orderLifecycleNow });
+      const unitPrice = parseFloat(resolvedOffer.effectivePrice.toFixed(2));
       const unitWeightKg =
         extractVariantWeightKg(variant?.attributes) ??
         parseWeightToKg(product.weight?.toNumber?.() ?? product.weight) ??

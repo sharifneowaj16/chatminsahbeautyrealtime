@@ -3,6 +3,8 @@ import type { NextRequest } from 'next/server';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
 import prisma from '@/lib/prisma';
 import { generateCanonicalLineKey } from '@/utils/cartItemHelper';
+import { resolveProductOffer } from '@/lib/commerce/product-offer';
+import { isDeliveryOfferActive } from '@/lib/delivery-pricing';
 
 export const dynamic = 'force-dynamic';
 
@@ -116,6 +118,15 @@ export async function PATCH(
       },
     });
 
+    const patchNow = new Date();
+    const patchProdOffer = resolveProductOffer({ product: updated.product, now: patchNow });
+    const patchVarOffer = updated.variant
+      ? resolveProductOffer({ product: updated.product, variant: updated.variant, now: patchNow })
+      : null;
+    const patchHasFreeDelivery =
+      isDeliveryOfferActive(updated.product, patchNow) &&
+      String(updated.product.deliveryOfferType ?? '').toUpperCase() === 'FREE';
+
     return NextResponse.json({
       success: true,
       item: {
@@ -133,12 +144,13 @@ export async function PATCH(
           id: updated.product.id,
           name: updated.product.name,
           slug: updated.product.slug,
-          price: updated.product.price.toNumber(),
+          price: patchProdOffer.effectivePrice,
           image: updated.product.images[0]?.url || null,
           brand: updated.product.brand?.name || null,
-          stock: updated.product.quantity,
+          stock: patchProdOffer.availableQuantity,
           trackInventory: updated.product.trackInventory,
           allowBackorder: updated.product.allowBackorder,
+          hasFreeDelivery: patchHasFreeDelivery,
           sku: updated.product.sku,
           weight: updated.product.weight ? updated.product.weight.toNumber() : null,
           shippingWeight: toOptionalNumber(updated.product.shippingWeight),
@@ -147,8 +159,8 @@ export async function PATCH(
           ? {
               id: updated.variant.id,
               name: updated.variant.name,
-              price: updated.variant.price?.toNumber() || updated.product.price.toNumber(),
-              stock: updated.variant.quantity,
+              price: patchVarOffer?.effectivePrice ?? patchProdOffer.effectivePrice,
+              stock: patchVarOffer?.availableQuantity ?? updated.variant.quantity,
               sku: updated.variant.sku,
               attributes: updated.variant.attributes,
             }

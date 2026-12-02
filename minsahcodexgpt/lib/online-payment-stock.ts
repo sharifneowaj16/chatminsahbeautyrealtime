@@ -89,6 +89,21 @@ export async function reserveOnlineOrderStockInTransaction(
         throw new OnlinePaymentStockError('ONLINE_STOCK_RESERVATION_FAILED');
       }
 
+      if (typeof tx.$executeRaw === 'function') {
+        const affected = await tx.$executeRaw`
+          UPDATE "ProductVariant"
+          SET "reservedQuantity" = "reservedQuantity" + ${quantity},
+              "updatedAt" = NOW()
+          WHERE "id" = ${item.variantId}
+            AND "productId" = ${item.productId}
+            AND ("quantity" - "reservedQuantity") >= ${quantity}
+        `;
+        if (affected !== 1) {
+          throw new OnlinePaymentStockError('ONLINE_STOCK_RESERVATION_FAILED');
+        }
+        continue;
+      }
+
       const updated = await tx.productVariant.updateMany({
         where: {
           id: item.variantId,
@@ -99,6 +114,20 @@ export async function reserveOnlineOrderStockInTransaction(
         data: { reservedQuantity: { increment: quantity } },
       });
       if (updated.count !== 1) {
+        throw new OnlinePaymentStockError('ONLINE_STOCK_RESERVATION_FAILED');
+      }
+      continue;
+    }
+
+    if (typeof tx.$executeRaw === 'function') {
+      const affected = await tx.$executeRaw`
+        UPDATE "Product"
+        SET "reservedQuantity" = "reservedQuantity" + ${quantity},
+            "updatedAt" = NOW()
+        WHERE "id" = ${item.productId}
+          AND ("quantity" - "reservedQuantity") >= ${quantity}
+      `;
+      if (affected !== 1) {
         throw new OnlinePaymentStockError('ONLINE_STOCK_RESERVATION_FAILED');
       }
       continue;
@@ -144,6 +173,21 @@ export async function decrementCodOrderStockInTransaction(
         continue;
       }
 
+      if (typeof tx.$executeRaw === 'function') {
+        const affected = await tx.$executeRaw`
+          UPDATE "ProductVariant"
+          SET "quantity" = "quantity" - ${quantity},
+              "updatedAt" = NOW()
+          WHERE "id" = ${item.variantId}
+            AND "productId" = ${item.productId}
+            AND ("quantity" - "reservedQuantity") >= ${quantity}
+        `;
+        if (affected !== 1) {
+          throw new OnlinePaymentStockError('COD_STOCK_DECREMENT_FAILED');
+        }
+        continue;
+      }
+
       const updated = await tx.productVariant.updateMany({
         where: {
           id: item.variantId,
@@ -164,6 +208,20 @@ export async function decrementCodOrderStockInTransaction(
         where: { id: item.productId },
         data: { quantity: { decrement: quantity } },
       });
+      continue;
+    }
+
+    if (typeof tx.$executeRaw === 'function') {
+      const affected = await tx.$executeRaw`
+        UPDATE "Product"
+        SET "quantity" = "quantity" - ${quantity},
+            "updatedAt" = NOW()
+        WHERE "id" = ${item.productId}
+          AND ("quantity" - "reservedQuantity") >= ${quantity}
+      `;
+      if (affected !== 1) {
+        throw new OnlinePaymentStockError('COD_STOCK_DECREMENT_FAILED');
+      }
       continue;
     }
 

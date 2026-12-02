@@ -47,18 +47,34 @@ export async function resolveOrCreateGuestCheckoutUser(params: {
   }
 
   const { firstName, lastName } = splitFullName(params.fullName);
-  const created = await prisma.user.create({
-    data: {
-      email: null,
-      phone: normalizedPhone,
-      firstName,
-      lastName: lastName || null,
-      role: 'CUSTOMER',
-      status: 'ACTIVE',
-      loyaltyPoints: 0,
-    },
-    select: { id: true },
-  });
-
-  return created.id;
+  try {
+    const created = await prisma.user.create({
+      data: {
+        email: null,
+        phone: normalizedPhone,
+        firstName,
+        lastName: lastName || null,
+        role: 'CUSTOMER',
+        status: 'ACTIVE',
+        loyaltyPoints: 0,
+      },
+      select: { id: true },
+    });
+    return created.id;
+  } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && 'code' in err && (err as { code?: string }).code === 'P2002') {
+      const retryFound = await prisma.user.findFirst({
+        where: {
+          status: 'ACTIVE',
+          OR: [
+            { phone: { in: phoneVariations } },
+            { verifiedPhone: { in: phoneVariations } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (retryFound) return retryFound.id;
+    }
+    throw err;
+  }
 }

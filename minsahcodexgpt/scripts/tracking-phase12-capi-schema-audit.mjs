@@ -25,11 +25,13 @@ function count(text, pattern) {
 }
 
 const packageJson = JSON.parse(read('package.json') || '{}');
+const versionPolicy = JSON.parse(read('config/meta-api-version-policy.json') || '{}');
+const expectedSdkVersion = versionPolicy.businessSdkVersion || '26.0.3';
 const sdkDependency = packageJson.dependencies?.['facebook-nodejs-business-sdk'];
 expect(
-  'Official Meta Node.js Business SDK dependency is installed',
-  typeof sdkDependency === 'string' && sdkDependency.includes('26.0.3'),
-  String(sdkDependency ?? 'missing')
+  'Official Meta Node.js Business SDK dependency matches central version policy',
+  typeof sdkDependency === 'string' && sdkDependency.includes(expectedSdkVersion),
+  `installed=${String(sdkDependency ?? 'missing')} expected=${expectedSdkVersion}`
 );
 expect(
   'package.json exposes dedicated Business SDK QA',

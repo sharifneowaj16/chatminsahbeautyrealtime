@@ -53,6 +53,8 @@ import { reserveCampaignUsageInTransaction } from "@/lib/campaign-usage";
 import { normalizeFlashDealsConfig } from "@/lib/homepageConfig";
 import { getUniversalOfferEngineServerConfig } from "@/lib/commerce/offer-engine/server";
 import { resolveProductOffer } from "@/lib/commerce/product-offer";
+import { calculateBundleQuoteFromRecords } from "@/lib/commerce/bundle-pricing";
+import { attachGuestPaymentSessionCookie } from "@/lib/payments/guest-payment-session";
 import {
   createPriceQuoteToken,
   verifyPriceQuoteToken,
@@ -359,9 +361,13 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      return NextResponse.json(
+      const replayRes = NextResponse.json(
         buildCheckoutOrderResponse(existingOrder, { idempotentReplay: true }),
       );
+      if (!isAuthenticatedCheckout && isCanonicalOnlinePaymentMethod(existingOrder.paymentMethod)) {
+        attachGuestPaymentSessionCookie(replayRes, { orderId: existingOrder.id, userId });
+      }
+      return replayRes;
     }
 
     // 3. Fetch products & variants from DB — never trust client prices
@@ -379,8 +385,13 @@ export async function POST(request: NextRequest) {
           id: true,
           name: true,
           sku: true,
+          slug: true,
           price: true,
+          compareAtPrice: true,
+          costPrice: true,
           salePrice: true,
+          isActive: true,
+          deletedAt: true,
           offerStartDate: true,
           offerEndDate: true,
           quantity: true,
@@ -406,6 +417,8 @@ export async function POST(request: NextRequest) {
             select: {
               id: true,
               productId: true,
+              isActive: true,
+              deletedAt: true,
               price: true,
               salePrice: true,
               offerStartDate: true,
@@ -459,7 +472,7 @@ export async function POST(request: NextRequest) {
       }
 
       const variant = item.variantId ? variantMap.get(item.variantId) : null;
-      if (item.variantId && !variant) {
+      if (item.variantId && (!variant || variant.isActive === false || variant.deletedAt)) {
         return NextResponse.json(
           {
             error: `Variant not found or unavailable: ${item.variantId}`,
@@ -526,11 +539,33 @@ export async function POST(request: NextRequest) {
     const offerEngineServerConfig = await getUniversalOfferEngineServerConfig();
     const bundlesEnabledByAdmin = offerEngineServerConfig.bundles.enabled !== false;
 
-    const bundleGroupCounts = new Map<string, number>();
+    const bundleGroups = new Map<string, typeof items>();
     for (const item of items) {
       if (item.pricingSource === "BUNDLE") {
         const gKey = item.bundleInstanceId || item.bundleGroupId || item.bundleId || "bundle";
-        bundleGroupCounts.set(gKey, (bundleGroupCounts.get(gKey) ?? 0) + item.quantity);
+        const arr = bundleGroups.get(gKey) ?? [];
+        arr.push(item);
+        bundleGroups.set(gKey, arr);
+      }
+    }
+
+    const serverBundleUnitPriceByKey = new Map<string, { unitPrice: number; distinctCount: number }>();
+    for (const [gKey, groupItems] of bundleGroups.entries()) {
+      const entries = groupItems.map((gi) => ({
+        product: productMap.get(gi.productId)!,
+        variant: gi.variantId ? (variantMap.get(gi.variantId) ?? null) : null,
+        quantity: gi.quantity,
+      }));
+      const quote = calculateBundleQuoteFromRecords({
+        entries,
+        offerConfig: offerEngineServerConfig,
+        now,
+      });
+      for (const qi of quote.items) {
+        serverBundleUnitPriceByKey.set(`${gKey}:${qi.productId}:${qi.variantId ?? ''}`, {
+          unitPrice: qi.bundleUnitPrice,
+          distinctCount: quote.distinctItemCount,
+        });
       }
     }
 
@@ -578,6 +613,7 @@ export async function POST(request: NextRequest) {
             reason: "ফ্ল্যাশ ডিলের মেয়াদ শেষ হওয়ায় নিয়মিত মূল্য প্রযোজ্য",
           });
         } else {
+          campaignRef = deal.campaignRef ?? campaignRef ?? null;
           unitPrice = deal.salePrice;
           discountAmount = parseFloat(
             Math.max(0, (regularPrice - unitPrice) * item.quantity).toFixed(2),
@@ -599,24 +635,42 @@ export async function POST(request: NextRequest) {
             });
           }
         }
-      } else if (
-        pricingSource === "BUNDLE" &&
-        typeof item.price === "number" &&
-        item.price > 0
-      ) {
+      } else if (pricingSource === "BUNDLE") {
         const gKey = item.bundleInstanceId || item.bundleGroupId || item.bundleId || "bundle";
-        const groupSize = bundleGroupCounts.get(gKey) ?? 0;
-        const minAllowedBundlePrice = parseFloat((regularPrice * 0.5).toFixed(2));
-        if (bundlesEnabledByAdmin && groupSize >= 2) {
-          unitPrice = parseFloat(
-            Math.max(minAllowedBundlePrice, Math.min(regularPrice, item.price)).toFixed(2),
-          );
+        const serverBundle = serverBundleUnitPriceByKey.get(`${gKey}:${item.productId}:${item.variantId ?? ''}`);
+        if (bundlesEnabledByAdmin && serverBundle && serverBundle.distinctCount >= 2) {
+          unitPrice = parseFloat(Math.min(regularPrice, serverBundle.unitPrice).toFixed(2));
           discountAmount = parseFloat(
             Math.max(0, (regularPrice - unitPrice) * item.quantity).toFixed(2),
           );
+          if (typeof item.price === "number" && Math.abs(item.price - unitPrice) >= 1) {
+            priceChanged = true;
+            priceChanges.push({
+              productId: item.productId,
+              variantId: item.variantId || null,
+              lineKey: item.lineKey || null,
+              productName: name,
+              oldPrice: item.price,
+              newPrice: unitPrice,
+              reason: "বান্ডেল ডিসকাউন্টের মূল্য হালনাগাদ হয়েছে",
+            });
+          }
         } else {
+          pricingSource = "REGULAR";
           unitPrice = regularPrice;
           discountAmount = 0;
+          if (typeof item.price === "number" && Math.abs(item.price - unitPrice) >= 0.01) {
+            priceChanged = true;
+            priceChanges.push({
+              productId: item.productId,
+              variantId: item.variantId || null,
+              lineKey: item.lineKey || null,
+              productName: name,
+              oldPrice: item.price,
+              newPrice: unitPrice,
+              reason: "বান্ডেল অফারটি বর্তমানে প্রযোজ্য না হওয়ায় নিয়মিত মূল্য প্রযোজ্য",
+            });
+          }
         }
       } else {
         unitPrice = regularPrice;
@@ -1122,9 +1176,9 @@ export async function POST(request: NextRequest) {
         await decrementCodOrderStockInTransaction(tx, orderItems, productMap);
       }
 
-      // 6f. Atomic campaign usage reservation / confirmation
+      // 6f. Atomic campaign usage reservation / confirmation (uses server-resolved orderItems)
       await reserveCampaignUsageInTransaction(tx, {
-        items,
+        items: orderItems,
         userId,
         phone: customerPhone,
         orderId: newOrder.id,
@@ -1212,7 +1266,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(
+    const orderRes = NextResponse.json(
       buildCheckoutOrderResponse({
         id: order.id,
         orderNumber: order.orderNumber,
@@ -1227,6 +1281,10 @@ export async function POST(request: NextRequest) {
         deliveryOfferBadgeText: order.deliveryOfferBadgeText,
       }),
     );
+    if (!isAuthenticatedCheckout && isOnlinePaymentOrder) {
+      attachGuestPaymentSessionCookie(orderRes, { orderId: order.id, userId });
+    }
+    return orderRes;
   } catch (error) {
     console.error("POST /api/orders error:", error);
 
@@ -1255,9 +1313,16 @@ export async function POST(request: NextRequest) {
         existingOrder?.checkoutPayloadHash ===
         idempotencyReplayContext.checkoutPayloadHash
       ) {
-        return NextResponse.json(
+        const p2002Res = NextResponse.json(
           buildCheckoutOrderResponse(existingOrder, { idempotentReplay: true }),
         );
+        if (isCanonicalOnlinePaymentMethod(existingOrder.paymentMethod)) {
+          attachGuestPaymentSessionCookie(p2002Res, {
+            orderId: existingOrder.id,
+            userId: idempotencyReplayContext.userId,
+          });
+        }
+        return p2002Res;
       }
     }
 

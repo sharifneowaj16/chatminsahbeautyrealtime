@@ -133,7 +133,17 @@ function writeEnrichCache(key: string, value: EnrichedCustomerPii) {
 function sanitizeRealEmail(email?: string | null): string | undefined {
   const clean = email?.trim().toLowerCase();
   if (!clean || !clean.includes('@')) return undefined;
-  if (/(@guest.|@placeholder.|@minsah.local$|@phone.|@temp.|@noemail.)/i.test(clean)) {
+  if (/(@guest\.|@placeholder\.|@minsah\.local$|@phone\.|@temp\.|@noemail\.)/i.test(clean)) {
+    return undefined;
+  }
+  return clean;
+}
+
+function sanitizeRealLocation(value?: string | null): string | undefined {
+  const clean = value?.trim();
+  if (!clean) return undefined;
+  const lowered = clean.toLowerCase();
+  if (lowered === 'other district' || lowered === 'outside metro' || lowered === 'n/a' || lowered === 'unknown') {
     return undefined;
   }
   return clean;
@@ -150,7 +160,7 @@ function splitFirstAndLastName(firstName?: string | null, lastName?: string | nu
   let rawFn = firstName?.trim() || undefined;
   let rawLn = lastName?.trim() || undefined;
   if (rawFn && !rawLn) {
-    const parts = rawFn.split(/s+/);
+    const parts = rawFn.split(/\s+/);
     if (parts.length > 1) {
       rawLn = parts.pop() || undefined;
       rawFn = parts.join(' ') || undefined;
@@ -394,8 +404,8 @@ export async function POST(request: NextRequest) {
       payload.firstName || serverPii.firstName,
       payload.lastName || serverPii.lastName
     );
-    const resolvedCity = payload.city || serverPii.city;
-    const resolvedState = payload.state || serverPii.state;
+    const resolvedCity = sanitizeRealLocation(payload.city) || sanitizeRealLocation(serverPii.city);
+    const resolvedState = sanitizeRealLocation(payload.state) || sanitizeRealLocation(serverPii.state);
     const resolvedZip = payload.zipCode || serverPii.zipCode;
     const resolvedCountry = normalizeMetaCountryCode(payload.country || serverPii.country);
 

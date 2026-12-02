@@ -4,12 +4,18 @@ import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { canRunClientTracking, getClientTrackingBlockReason } from '@/lib/tracking/client-traffic-filter';
 import { TRACKING_CONSENT_EVENT } from '@/lib/tracking/tracking-consent';
+import {
+  getClientMbDebugConfig,
+  setClientMbDebugConfig,
+  type MbDebugRuntimeConfig,
+} from '@/lib/tracking/debug-config';
 import { TrackingConsentBanner, TrackingConsentModeScript } from './TrackingConsentManager';
 
 const AttributionCookieCapture = dynamic(() => import('./AttributionCookieCapture'), { ssr: false });
 const MetaPixelProvider = dynamic(() => import('@/components/tracking/MetaPixelProvider'), { ssr: false });
 const MetaDebugPanel = dynamic(() => import('./MetaDebugPanel'), { ssr: false });
 const SearchDebugPanel = dynamic(() => import('@/components/search/SearchDebugPanel'), { ssr: false });
+const CommerceDebugPanels = dynamic(() => import('@/components/tracking/CommerceDebugPanels'), { ssr: false });
 const MetaEventBridge = dynamic(
   () => import('@/components/tracking/MetaEventBridge').then((module) => module.MetaEventBridge),
   { ssr: false },
@@ -97,6 +103,34 @@ export default function AllPixels() {
     host: BUILD_TIME_POSTHOG_HOST,
     replayEnabled: POSTHOG_REPLAY_ENABLED_FLAG !== 'false',
   });
+  const [runtimeDebugConfig, setRuntimeDebugConfig] = useState<MbDebugRuntimeConfig>(() =>
+    getClientMbDebugConfig(),
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/tracking/debug-config', { credentials: 'same-origin', cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data || typeof data !== 'object') return;
+        const normalized: MbDebugRuntimeConfig = {
+          masterEnabled: Boolean(data.masterEnabled),
+          meta: Boolean(data.masterEnabled && data.meta),
+          search: Boolean(data.masterEnabled && data.search),
+          pdp: Boolean(data.masterEnabled && data.pdp),
+          checkout: Boolean(data.masterEnabled && data.checkout),
+          funnel: Boolean(data.masterEnabled && data.funnel),
+          ga4DebugMode: Boolean(data.ga4DebugMode),
+          posthogDebugMode: Boolean(data.posthogDebugMode),
+        };
+        setClientMbDebugConfig(normalized);
+        setRuntimeDebugConfig(normalized);
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const updateTrackingPermission = () => {
@@ -212,12 +246,19 @@ export default function AllPixels() {
           <AttributionCookieCapture />
           <MetaEventBridge />
           {config.facebook.enabled && config.facebook.pixelId && <MetaPixelProvider pixelId={config.facebook.pixelId} enabled />}
-          {config.google.enabled && config.google.measurementId && <GoogleAnalytics measurementId={config.google.measurementId} enabled />}
+          {config.google.enabled && config.google.measurementId && (
+            <GoogleAnalytics
+              measurementId={config.google.measurementId}
+              debugMode={runtimeDebugConfig.ga4DebugMode}
+              enabled
+            />
+          )}
           {runtimePostHog.enabled && runtimePostHog.key && (
             <PostHogProvider
               apiKey={runtimePostHog.key}
               apiHost={runtimePostHog.host}
               replayEnabled={runtimePostHog.replayEnabled}
+              debugMode={runtimeDebugConfig.posthogDebugMode}
               enabled
             />
           )}
@@ -236,19 +277,24 @@ export default function AllPixels() {
       ) : process.env.NODE_ENV !== 'production' && blockReason ? (
         <span data-mb-tracking-blocked={blockReason} hidden />
       ) : null}
-      <MetaDebugPanel
-        trackingBlocked={!trackingAllowed || !config.facebook.enabled || !config.facebook.pixelId}
-        blockReason={
-          !trackingAllowed
-            ? blockReason || 'STAFF_IPS / Traffic Filter blocked'
-            : !config.facebook.enabled
-              ? 'Pixel disabled'
-              : !config.facebook.pixelId
-                ? 'Missing Pixel ID'
-                : undefined
-        }
-      />
-      <SearchDebugPanel />
+      {runtimeDebugConfig.meta && (
+        <MetaDebugPanel
+          trackingBlocked={!trackingAllowed || !config.facebook.enabled || !config.facebook.pixelId}
+          blockReason={
+            !trackingAllowed
+              ? blockReason || 'STAFF_IPS / Traffic Filter blocked'
+              : !config.facebook.enabled
+                ? 'Pixel disabled'
+                : !config.facebook.pixelId
+                  ? 'Missing Pixel ID'
+                  : undefined
+          }
+        />
+      )}
+      {runtimeDebugConfig.search && <SearchDebugPanel />}
+      {(runtimeDebugConfig.pdp || runtimeDebugConfig.checkout || runtimeDebugConfig.funnel) && (
+        <CommerceDebugPanels />
+      )}
     </>
   );
 }

@@ -53,31 +53,29 @@ export function SeedMemberReviewsHeader({
     const count2 = Number(d[2] || 0);
     const count1 = Number(d[1] || 0);
 
-    const sum = count5 + count4 + count3 + count2 + count1 || totalReviews || 1;
+    const rawSum = count5 + count4 + count3 + count2 + count1;
+    const denom = rawSum || totalReviews || 1;
 
     return {
-      totalCount: sum,
+      totalCount: rawSum,
       calculatedPercentages: {
-        5: Math.round((count5 / sum) * 100),
-        4: Math.round((count4 / sum) * 100),
-        3: Math.round((count3 / sum) * 100),
-        2: Math.round((count2 / sum) * 100),
-        1: Math.round((count1 / sum) * 100),
+        5: Math.round((count5 / denom) * 100),
+        4: Math.round((count4 / denom) * 100),
+        3: Math.round((count3 / denom) * 100),
+        2: Math.round((count2 / denom) * 100),
+        1: Math.round((count1 / denom) * 100),
       },
     };
   }, [distribution, totalReviews]);
 
-  const displayTotal = totalReviews || totalCount;
+  const displayTotal = Math.max(0, totalReviews || totalCount);
 
   if (displayTotal === 0) {
     return (
-      <div className={`w-full max-w-[880px] mx-auto text-center mb-10 sm:mb-14 ${className}`}>
-        <h2 className="text-[34px] sm:text-[42px] lg:text-[48px] font-normal text-[#1C3A13] leading-[1.12] sm:leading-[52.8px] tracking-[-0.6px] sm:tracking-[-0.96px] mb-4 whitespace-pre-line antialiased">
+      <div className={`w-full max-w-[880px] mx-auto text-center mb-6 sm:mb-8 ${className}`}>
+        <h2 className="text-[34px] sm:text-[42px] lg:text-[48px] font-normal text-[#1C3A13] leading-[1.12] sm:leading-[52.8px] tracking-[-0.6px] sm:tracking-[-0.96px] whitespace-pre-line antialiased">
           {title}
         </h2>
-        <p className="text-sm sm:text-base text-[#1C3A13]/70 font-normal">
-          No reviews yet. Be the first to share your experience with this product!
-        </p>
       </div>
     );
   }
@@ -101,14 +99,21 @@ export function SeedMemberReviewsHeader({
           </span>
 
           <div className="flex flex-col items-start text-left">
-            {/* 5 Amber Stars: #D18E34 */}
+            {/* Dynamic Amber Stars based on averageRating */}
             <div className="flex items-center gap-1 mb-1">
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star
-                  key={star}
-                  className="w-4 h-4 sm:w-5 sm:h-5 fill-[#D18E34] text-[#D18E34]"
-                />
-              ))}
+              {[1, 2, 3, 4, 5].map((star) => {
+                const filled = star <= Math.round(averageRating);
+                return (
+                  <Star
+                    key={star}
+                    className={
+                      filled
+                        ? "w-4 h-4 sm:w-5 sm:h-5 fill-[#D18E34] text-[#D18E34]"
+                        : "w-4 h-4 sm:w-5 sm:h-5 fill-transparent text-[#D8D7CF]"
+                    }
+                  />
+                );
+              })}
             </div>
 
             {/* Total Reviews Label: 14px */}

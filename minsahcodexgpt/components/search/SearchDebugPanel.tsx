@@ -13,6 +13,7 @@ import {
   type SearchDebugEntry,
   type SearchDebugHealth,
 } from '@/lib/search/debug-store';
+import { MB_DEBUG_CONFIG_EVENT } from '@/lib/tracking/debug-config';
 
 const POS_STORAGE_KEY = 'mb_search_debug_pos_v1';
 const MIN_STORAGE_KEY = 'mb_search_debug_min_v1';
@@ -149,6 +150,11 @@ export default function SearchDebugPanel() {
     if (!enabled) return;
     setLogs(readSearchDebugEntries());
   }, []);
+
+  useEffect(() => {
+    window.addEventListener(MB_DEBUG_CONFIG_EVENT, syncFromStore);
+    return () => window.removeEventListener(MB_DEBUG_CONFIG_EVENT, syncFromStore);
+  }, [syncFromStore]);
 
   useEffect(() => {
     syncFromStore();

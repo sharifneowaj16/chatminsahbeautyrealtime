@@ -233,9 +233,9 @@ export default function SeedHeroActionReel({
 
     if (ctxVariants.length > 0 && !ctxSelectedVariant) {
       closeStory();
-      document
-        .querySelector('[data-variant-selector="true"]')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
+      const visible = candidates.find((el) => (el as HTMLElement).offsetParent !== null) ?? candidates[0];
+      visible?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 

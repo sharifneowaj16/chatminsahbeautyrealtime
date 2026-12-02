@@ -214,8 +214,10 @@ export default function SeedMorphingStickyBar({
     if (isAdding) return;
 
     if (needsVariantSelection) {
+      const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
       const target =
-        document.querySelector('[data-variant-selector="true"]') ||
+        candidates.find((el) => (el as HTMLElement).offsetParent !== null) ||
+        candidates[0] ||
         document.querySelector('h1');
       target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -442,7 +444,9 @@ export default function SeedMorphingStickyBar({
               ) : !offer.canPurchase ? (
                 <span>Out of Stock</span>
               ) : (
-                <span>Add • ৳{Math.round(offer.effectivePrice).toLocaleString('en-US')}</span>
+                <span>
+                  Add{resolvedQuantity > 1 ? ` (${resolvedQuantity})` : ''} • ৳{Math.round(offer.effectivePrice * resolvedQuantity).toLocaleString('en-US')}
+                </span>
               )}
             </button>
           </div>

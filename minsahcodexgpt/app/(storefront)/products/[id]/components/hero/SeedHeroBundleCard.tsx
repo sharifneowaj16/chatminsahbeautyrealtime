@@ -21,6 +21,14 @@ export interface SeedHeroBundleCardProps {
   catalogCandidates?: BundleProductCandidate[];
   /** Admin toggle */
   enabled?: boolean;
+  /** Precomputed SSR duo bundle quote from server (zero costPrice leak) */
+  initialServerQuote?: {
+    totalSellingPrice: number;
+    customerSavings: number;
+    finalPayable: number;
+    hasFreeDelivery: boolean;
+    remainingForFreeDelivery: number;
+  } | null;
   /** Callback when main product variant changes inside bundle */
   onMainVariantChange?: (variantId: string | null, currentPrice: number, stock: number) => void;
   className?: string;
@@ -31,6 +39,7 @@ export default function SeedHeroBundleCard({
   pairedProduct,
   catalogCandidates = [],
   enabled = true,
+  initialServerQuote = null,
   onMainVariantChange,
   className = '',
 }: SeedHeroBundleCardProps) {
@@ -55,13 +64,17 @@ export default function SeedHeroBundleCard({
     [activePairedProduct?.variants]
   );
 
-  // Selected variant state
+  const pickFirstInStockId = (list: typeof mainVariants) =>
+    list.find((v) => ((v as any).offer?.availableQuantity ?? v.stock) > 0)?.id ?? list[0]?.id ?? null;
+
+  // Selected variant state (prefer first in-stock variant)
   const [selectedMainVariantId, setSelectedMainVariantId] = useState<string | null>(
-    () => mainVariants[0]?.id ?? null
+    () => mainProduct.selectedVariantId ?? pickFirstInStockId(mainVariants)
   );
   const [selectedPairedVariantId, setSelectedPairedVariantId] = useState<string | null>(
-    () => pairedVariants[0]?.id ?? null
+    () => pickFirstInStockId(pairedVariants)
   );
+  const [serverQuote, setServerQuote] = useState(initialServerQuote);
 
   // Synchronize main variant strictly by selectedVariantId (never by price collision)
   useEffect(() => {
@@ -71,7 +84,7 @@ export default function SeedHeroBundleCard({
         setSelectedMainVariantId(mainProduct.selectedVariantId);
       }
     } else if (!selectedMainVariantId || !mainVariants.some((v) => v.id === selectedMainVariantId)) {
-      setSelectedMainVariantId(mainVariants[0].id);
+      setSelectedMainVariantId(pickFirstInStockId(mainVariants));
     }
   }, [mainProduct.selectedVariantId, mainVariants, selectedMainVariantId]);
 
@@ -79,7 +92,7 @@ export default function SeedHeroBundleCard({
   useEffect(() => {
     if (pairedVariants.length > 0) {
       if (!selectedPairedVariantId || !pairedVariants.some((v) => v.id === selectedPairedVariantId)) {
-        setSelectedPairedVariantId(pairedVariants[0].id);
+        setSelectedPairedVariantId(pickFirstInStockId(pairedVariants));
       }
     } else {
       setSelectedPairedVariantId(null);
@@ -108,11 +121,41 @@ export default function SeedHeroBundleCard({
     (activePairedVariant as any)?.offer?.availableQuantity ?? activePairedVariant?.stock ?? activePairedProduct?.stock ?? 0;
   const isBaseBundleInStock = effectiveMainStock > 0 && effectivePairedStock > 0;
 
+  useEffect(() => {
+    if (!activePairedProduct) {
+      setServerQuote(null);
+      return;
+    }
+    let active = true;
+    fetch('/api/offer-engine/bundle-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        items: [
+          { productId: mainProduct.id, variantId: activeMainVariant?.id ?? null, quantity: 1 },
+          { productId: activePairedProduct.id, variantId: activePairedVariant?.id ?? null, quantity: 1 },
+        ],
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && data.quote) {
+          setServerQuote(data.quote);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [activePairedProduct, mainProduct.id, activeMainVariant?.id, activePairedVariant?.id]);
+
   const handleMainVariantSelect = (varId: string) => {
     setSelectedMainVariantId(varId);
     const chosen = mainVariants.find((v) => v.id === varId);
     if (chosen && onMainVariantChange) {
-      onMainVariantChange(chosen.id, chosen.price, chosen.stock);
+      const chosenPrice = (chosen as any).offer?.effectivePrice ?? chosen.price;
+      const chosenStock = (chosen as any).offer?.availableQuantity ?? chosen.stock;
+      onMainVariantChange(chosen.id, chosenPrice, chosenStock);
     }
   };
 
@@ -209,6 +252,16 @@ export default function SeedHeroBundleCard({
         activePairedProduct.deliveryOfferType === 'FREE'
       );
 
+    if (serverQuote && serverQuote.totalSellingPrice > 0) {
+      return {
+        totalSellingPrice: serverQuote.totalSellingPrice,
+        customerSavings: serverQuote.customerSavings,
+        finalPayable: serverQuote.finalPayable,
+        hasFreeDelivery: serverQuote.hasFreeDelivery,
+        remainingForFreeDelivery: serverQuote.remainingForFreeDelivery,
+      };
+    }
+
     return {
       totalSellingPrice,
       customerSavings,
@@ -219,6 +272,7 @@ export default function SeedHeroBundleCard({
         : Math.max(0, freeDeliveryConfig.nationwideThreshold - finalPayable),
     };
   }, [
+    serverQuote,
     activePairedProduct,
     effectiveMainPrice,
     effectivePairedPrice,
@@ -261,10 +315,12 @@ export default function SeedHeroBundleCard({
     const mainItem = createBundleCartItem({
       product: {
         id: mainProduct.id,
+        sku: mainProduct.sku || undefined,
         name: cleanProductName(mainProduct.name),
         price: effectiveMainPrice,
         image: effectiveMainImage,
-        stock: activeMainVariant?.stock ?? 50,
+        stock: effectiveMainStock,
+        hasFreeDelivery: Boolean(mainProduct.hasFreeDelivery || mainProduct.deliveryOfferType === 'FREE'),
       },
       variant: activeMainVariant
         ? {
@@ -291,10 +347,12 @@ export default function SeedHeroBundleCard({
     const pairedItem = createBundleCartItem({
       product: {
         id: activePairedProduct.id,
+        sku: activePairedProduct.sku || undefined,
         name: cleanProductName(activePairedProduct.name),
         price: effectivePairedPrice,
         image: effectivePairedImage,
-        stock: activePairedVariant?.stock ?? activePairedProduct.stock ?? 50,
+        stock: effectivePairedStock,
+        hasFreeDelivery: Boolean(activePairedProduct.hasFreeDelivery || activePairedProduct.deliveryOfferType === 'FREE'),
       },
       variant: activePairedVariant
         ? {

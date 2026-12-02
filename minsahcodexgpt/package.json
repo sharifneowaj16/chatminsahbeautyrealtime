@@ -477,7 +477,8 @@
     "qa:phase31-meta-layer9.8-source": "npm run test:meta-v6-phase31-layer9.8 && npm run qa:meta-platform-phase31-layer9.8",
     "qa:phase31-meta-layer9.8-runtime": "node scripts/phase31-layer9.8-final-release-gate.mjs",
     "qa:phase31-meta-layer9.8": "npm run qa:phase31-meta-layer9.8-source && npm run qa:phase31-meta-layer9.8-runtime",
-    "worker:order-telegram": "tsx lib/workers/orderTelegramWorker.ts"
+    "worker:order-telegram": "tsx lib/workers/orderTelegramWorker.ts",
+    "qa:commerce-tracking-v2": "node --import tsx scripts/future-proof-commerce-tracking-qa.mjs"
   },
   "prisma": {
     "seed": "npx tsx prisma/seed.ts"

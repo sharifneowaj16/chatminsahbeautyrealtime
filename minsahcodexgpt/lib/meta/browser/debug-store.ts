@@ -1,5 +1,7 @@
 'use client';
 
+import { isClientDebugChannelAllowed } from '@/lib/tracking/debug-config';
+
 export interface MetaDebugEntry {
   id: string;
   time: string;
@@ -86,6 +88,12 @@ function mergeEntries(lists: MetaDebugEntry[][]): MetaDebugEntry[] {
 export function isMetaDebugEnabled(): boolean {
   if (typeof window === 'undefined') return false;
   const win = window as DebugWindow;
+  if (!isClientDebugChannelAllowed('meta')) {
+    win.__mbMetaDebugEnabled = false;
+    try { sessionStorage.removeItem(ENABLED_SESSION_KEY); } catch {}
+    try { localStorage.removeItem(ENABLED_LOCAL_KEY); } catch {}
+    return false;
+  }
   try {
     const params = new URLSearchParams(window.location.search);
     const flag = params.get('mb_debug');
@@ -127,8 +135,9 @@ export function isMetaDebugEnabled(): boolean {
 export function setMetaDebugEnabled(enabled: boolean): void {
   if (typeof window === 'undefined') return;
   const win = window as DebugWindow;
-  win.__mbMetaDebugEnabled = enabled;
-  if (enabled) {
+  const allowedEnabled = enabled && isClientDebugChannelAllowed('meta');
+  win.__mbMetaDebugEnabled = allowedEnabled;
+  if (allowedEnabled) {
     try { sessionStorage.setItem(ENABLED_SESSION_KEY, '1'); } catch {}
     try { localStorage.setItem(ENABLED_LOCAL_KEY, String(Date.now() + DEBUG_TTL_MS)); } catch {}
   } else {

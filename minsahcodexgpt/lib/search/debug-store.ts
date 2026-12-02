@@ -1,5 +1,7 @@
 'use client';
 
+import { isClientDebugChannelAllowed } from '@/lib/tracking/debug-config';
+
 export type SearchDebugKind =
   | 'SEARCH'
   | 'SUGGEST'
@@ -80,6 +82,12 @@ function mergeEntries(lists: SearchDebugEntry[][]): SearchDebugEntry[] {
 export function isSearchDebugEnabled(): boolean {
   if (typeof window === 'undefined') return false;
   const win = window as SearchDebugWindow;
+  if (!isClientDebugChannelAllowed('search')) {
+    win.__mbSearchDebugEnabled = false;
+    try { sessionStorage.removeItem(ENABLED_SESSION_KEY); } catch {}
+    try { localStorage.removeItem(ENABLED_LOCAL_KEY); } catch {}
+    return false;
+  }
 
   try {
     const params = new URLSearchParams(window.location.search);
@@ -122,8 +130,9 @@ export function isSearchDebugEnabled(): boolean {
 export function setSearchDebugEnabled(enabled: boolean): void {
   if (typeof window === 'undefined') return;
   const win = window as SearchDebugWindow;
-  win.__mbSearchDebugEnabled = enabled;
-  if (enabled) {
+  const allowedEnabled = enabled && isClientDebugChannelAllowed('search');
+  win.__mbSearchDebugEnabled = allowedEnabled;
+  if (allowedEnabled) {
     try { sessionStorage.setItem(ENABLED_SESSION_KEY, '1'); } catch {}
     try { localStorage.setItem(ENABLED_LOCAL_KEY, String(Date.now() + DEBUG_TTL_MS)); } catch {}
   } else {

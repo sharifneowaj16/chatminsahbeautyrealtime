@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
+import { resolvePaymentOwnerUserId } from '@/lib/payments/guest-payment-session';
 import { checkRateLimit } from '@/lib/cache/redis';
 import { normalizePaymentMethod } from '@/lib/payments/canonical-payment-contract';
 import type { OnlinePaymentMethod } from '@/lib/payments/payment-methods';
@@ -113,7 +114,7 @@ export async function authorizePaymentCreate(
   params: { orderId: string; gateway: PaymentCreateGateway },
 ): Promise<PaymentCreateGuardResult> {
   const ip = getRequestIp(request);
-  const userId = await getAuthenticatedUserId(request);
+  const userId = (await getAuthenticatedUserId(request)) ?? (await resolvePaymentOwnerUserId(request, params.orderId));
 
   if (!userId) {
     logPaymentCreateAudit({

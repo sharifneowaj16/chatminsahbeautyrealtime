@@ -52,12 +52,25 @@ function sha256(value: string) {
 
 function normalizeEmail(email?: string | null) {
   const normalized = email?.trim().toLowerCase().replace(/\s/g, '');
-  return normalized || null;
+  if (!normalized || !normalized.includes('@')) return null;
+  if (/(@guest\.|@placeholder\.|@minsah\.local$|@phone\.|@temp\.|@noemail\.)/i.test(normalized)) {
+    return null;
+  }
+  return normalized;
 }
 
 function normalizePiiTextValue(value?: string | null) {
   const normalized = value?.trim().toLowerCase().replace(/\s+/g, ' ');
   return normalized || null;
+}
+
+function normalizePiiLocationValue(value?: string | null) {
+  const normalized = normalizePiiTextValue(value);
+  if (!normalized) return null;
+  if (normalized === 'other district' || normalized === 'outside metro' || normalized === 'n/a' || normalized === 'unknown') {
+    return null;
+  }
+  return normalized;
 }
 
 function normalizeBangladeshPhone(phone?: string | null) {
@@ -103,8 +116,8 @@ function buildHashedPurchaseAddressData(
 
   const fn = normalizePiiTextValue(rawFn);
   const ln = normalizePiiTextValue(rawLn);
-  const ct = normalizePiiTextValue(shippingAddress?.city);
-  const st = normalizePiiTextValue(shippingAddress?.state);
+  const ct = normalizePiiLocationValue(shippingAddress?.city);
+  const st = normalizePiiLocationValue(shippingAddress?.state);
   const zp = normalizePiiTextValue(shippingAddress?.postalCode);
 
   return {

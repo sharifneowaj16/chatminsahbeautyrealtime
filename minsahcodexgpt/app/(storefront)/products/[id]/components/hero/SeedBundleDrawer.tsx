@@ -27,6 +27,7 @@ import { useOfferEngine } from '@/contexts/OfferEngineContext';
 
 export interface BundleProductCandidate {
   id: string;
+  sku?: string | null;
   name: string;
   price: number;
   costPrice?: number | null; // Admin purchase cost
@@ -90,6 +91,48 @@ export default function SeedBundleDrawer({
   // Search state
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredCandidateId, setHoveredCandidateId] = useState<string | null>(null);
+  const [serverQuote, setServerQuote] = useState<{
+    totalSellingPrice: number;
+    customerSavings: number;
+    finalPayable: number;
+    discountRatio: number;
+    discountRateText: string;
+    hasFreeDelivery: boolean;
+    remainingForFreeDelivery: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || selectedProducts.length < 2) {
+      setServerQuote(null);
+      return;
+    }
+    let active = true;
+    const payloadItems = selectedProducts.map((p) => {
+      const activeVar = p.selectedVariantId
+        ? p.variants?.find((v) => v.id === p.selectedVariantId) ?? null
+        : p.variants?.find((v) => ((v as any).offer?.availableQuantity ?? v.stock) > 0) ?? p.variants?.[0] ?? null;
+      return {
+        productId: p.id,
+        variantId: activeVar?.id ?? null,
+        quantity: 1,
+      };
+    });
+    fetch('/api/offer-engine/bundle-quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: payloadItems }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.success && data.quote) {
+          setServerQuote(data.quote);
+        }
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, [isOpen, selectedProducts]);
 
   // Lock body scroll & ESC key
   useEffect(() => {
@@ -216,6 +259,21 @@ export default function SeedBundleDrawer({
     const tier3Percent = bundleConfig?.threeStepDiscountPercent ?? 25;
     const tier4Percent = bundleConfig?.fourStepDiscountPercent ?? 30;
 
+    if (serverQuote && itemCount >= 2) {
+      return {
+        itemCount,
+        totalSellingPrice: serverQuote.totalSellingPrice,
+        realBenefit,
+        totalStoreAbsorbedDelivery,
+        discountRateText: serverQuote.discountRateText,
+        customerSavings: serverQuote.customerSavings,
+        finalPayable: serverQuote.finalPayable,
+        ownerNetProfit,
+        hasAnyFreeDelivery: serverQuote.hasFreeDelivery,
+        remainingForFreeDelivery: serverQuote.remainingForFreeDelivery,
+      };
+    }
+
     return {
       itemCount,
       totalSellingPrice,
@@ -237,7 +295,7 @@ export default function SeedBundleDrawer({
         ? 0
         : Math.max(0, freeDeliveryConfig.nationwideThreshold - finalPayable),
     };
-  }, [selectedProducts, freeDeliveryConfig.nationwideThreshold, bundleConfig]);
+  }, [selectedProducts, freeDeliveryConfig.nationwideThreshold, bundleConfig, serverQuote]);
 
   // Handle Add to Cart
   const handleAddBundleToCart = async () => {
@@ -263,15 +321,17 @@ export default function SeedBundleDrawer({
 
     const bundleItems = selectedProducts.map((p) => {
       const activeVar = p.selectedVariantId
-        ? p.variants?.find((v) => v.id === p.selectedVariantId) ?? p.variants?.[0] ?? null
-        : p.variants?.[0] ?? null;
+        ? p.variants?.find((v) => v.id === p.selectedVariantId) ?? null
+        : p.variants?.find((v) => ((v as any).offer?.availableQuantity ?? v.stock) > 0) ?? p.variants?.[0] ?? null;
       return createBundleCartItem({
         product: {
           id: p.id,
+          sku: p.sku || undefined,
           name: p.name,
           price: p.price,
           image: p.image,
           stock: p.stock,
+          hasFreeDelivery: Boolean(p.hasFreeDelivery || p.deliveryOfferType === 'FREE'),
         },
         variant: activeVar
           ? {

@@ -49,6 +49,7 @@ export type NormalizedOrderRequest = {
   couponCode?: string;
   customerNote?: string;
   priceQuoteToken?: string;
+  checkoutFlow?: string;
 };
 
 export class OrderValidationError extends Error {
@@ -202,6 +203,13 @@ function normalizeAddressData(value: unknown): NormalizedAddressDataInput | unde
     throw new OrderValidationError('City and zone are required', 'DELIVERY_LOCATION_REQUIRED');
   }
 
+  if (streetAddress.length < 3) {
+    throw new OrderValidationError(
+      'Please enter your complete street address (house, road, area).',
+      'STREET_ADDRESS_REQUIRED',
+    );
+  }
+
   return {
     fullName,
     firstName: cleanOptionalString(address.firstName),
@@ -258,5 +266,17 @@ export function validateAndNormalizeOrderRequest(body: unknown): NormalizedOrder
     couponCode: cleanOptionalString(record.couponCode)?.toUpperCase(),
     customerNote: cleanOptionalString(record.customerNote),
     priceQuoteToken: cleanOptionalString(record.priceQuoteToken),
+    checkoutFlow: (() => {
+      const raw = cleanOptionalString(record.checkoutFlow)?.toLowerCase();
+      if (
+        raw === 'add_to_cart' ||
+        raw === 'buy_now_modal' ||
+        raw === 'inline_checkout' ||
+        raw === 'universal_checkout'
+      ) {
+        return raw;
+      }
+      return undefined;
+    })(),
   };
 }

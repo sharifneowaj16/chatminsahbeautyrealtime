@@ -136,7 +136,9 @@ export function isDeliveryOfferActive(
 
   if (
     offerType === 'FIXED' &&
-    (product.deliveryOfferAmount === null || product.deliveryOfferAmount === undefined)
+    product.deliveryOfferAmount == null &&
+    product.deliveryChargeInsideDhaka == null &&
+    product.deliveryChargeOutsideDhaka == null
   ) {
     return false;
   }
@@ -151,7 +153,9 @@ export function getDeliveryOfferBadgeText(product: DeliveryOfferProductInput): s
   const offerType = normalizeOfferType(product.deliveryOfferType);
   if (offerType === 'FREE') return 'Free delivery on this product';
   if (offerType === 'FIXED') {
-    const amount = normalizeMoney(product.deliveryOfferAmount);
+    const amount = normalizeMoney(
+      product.deliveryOfferAmount ?? product.deliveryChargeInsideDhaka ?? product.deliveryChargeOutsideDhaka,
+    );
     return `Special delivery offer: ৳${amount}`;
   }
 

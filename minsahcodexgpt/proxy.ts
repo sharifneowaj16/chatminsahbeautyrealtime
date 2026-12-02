@@ -70,6 +70,12 @@ const ATTRIBUTION_PARAMS = [
   'adset_id',
   'ad_id',
   'placement',
+  'offer_version',
+  'ab_variant',
+  'coupon_code',
+  'free_delivery_threshold',
+  'landing_offer',
+  'campaign_source_url',
 ] as const;
 
 const CAMPAIGN_TOUCH_KEYS = [
@@ -117,7 +123,7 @@ function parseExistingAttributionCookie(raw?: string): Record<string, string> {
 }
 
 function createFbp() {
-  return `fb.1.${Date.now()}.${Math.floor(Math.random() * 1_000_000_000_000_000_000)}`;
+  return `fb.1.${Date.now()}.${Math.floor(1000000000 + Math.random() * 9000000000)}`;
 }
 
 function createVisitorId() {
@@ -126,7 +132,7 @@ function createVisitorId() {
 
 function hasExplicitCurrentConsent(request: NextRequest) {
   const consent = getServerTrackingConsentFromCookie(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value);
-  return consent !== 'denied';
+  return consent !== 'denied' && consent !== 'withdrawn';
 }
 
 function canApplyTikTokAttributionCookies(request: NextRequest) {
@@ -157,8 +163,8 @@ function applyTrackingCookies(request: NextRequest, response: NextResponse): Nex
   const rawConsent = request.cookies.get(TRACKING_CONSENT_COOKIE)?.value;
   const consent = getServerTrackingConsentFromCookie(rawConsent);
 
-  // If user explicitly denied, fail closed and purge non-essential cookies
-  if (consent === 'denied') {
+  // If user explicitly denied or withdrew consent, fail closed and purge non-essential cookies
+  if (consent === 'denied' || consent === 'withdrawn') {
     for (const name of NON_ESSENTIAL_TRACKING_COOKIES) {
       response.cookies.set(name, '', { ...cookieOptions, maxAge: 0 });
     }
@@ -242,6 +248,18 @@ function applyTrackingCookies(request: NextRequest, response: NextResponse): Nex
       ...baseAttribution,
       ...attribution,
     };
+    if (isNewCampaignTouch || !mergedAttribution.campaign_source_url) {
+      const originForSource =
+        process.env.NEXT_PUBLIC_SITE_URL ||
+        process.env.NEXT_PUBLIC_APP_URL ||
+        'https://minsahbeauty.cloud';
+      const safeSourceUrl =
+        sanitizeTrackingUrl(attribution.campaign_source_url) ??
+        sanitizeTrackingUrl(`${originForSource}${request.nextUrl.pathname}${request.nextUrl.search}`);
+      if (safeSourceUrl) {
+        mergedAttribution.campaign_source_url = safeSourceUrl;
+      }
+    }
     response.cookies.set('mb_attribution', encodeCookieJson(mergedAttribution), {
       ...cookieOptions,
       maxAge: TRACKING_COOKIE_MAX_AGE.attribution,
@@ -304,7 +322,7 @@ function createSecureResponse(response: NextResponse): NextResponse {
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       `img-src 'self' data: https: blob: http://${minioHost}:9000 https://${minioHost} https://analytics.tiktok.com; ` +
       "font-src 'self' https://fonts.gstatic.com; " +
-      `connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com https://*.posthog.com wss: http://${minioHost}:9000; ` +
+      `connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.doubleclick.net https://www.google.com https://connect.facebook.net https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com https://*.posthog.com wss: http://${minioHost}:9000 https://${minioHost}; ` +
       "worker-src 'self' blob: data:; " +
       "frame-src 'self' https://www.facebook.com; " +
       "frame-ancestors 'none'; " +
@@ -334,7 +352,7 @@ function handleCors(request: NextRequest, response: NextResponse): NextResponse 
   }
 
   response.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-POSTHOG-DISTINCT-ID, X-POSTHOG-SESSION-ID');
+  response.headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, Idempotency-Key, X-POSTHOG-DISTINCT-ID, X-POSTHOG-SESSION-ID');
   response.headers.set('Access-Control-Allow-Credentials', 'true');
   response.headers.set('Access-Control-Max-Age', '86400');
 

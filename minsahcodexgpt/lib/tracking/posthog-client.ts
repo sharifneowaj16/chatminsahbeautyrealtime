@@ -2,6 +2,7 @@
 
 import posthog from 'posthog-js';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
+import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry } from '@/lib/tracking/commerce-debug-store';
 
 let initialized = false;
 let initializedKey = '';
@@ -36,6 +37,7 @@ export type PostHogClientInitConfig = {
   key: string;
   host?: string;
   replayEnabled?: boolean;
+  debug?: boolean;
 };
 
 function isAdminPath(pathname = typeof window !== 'undefined' ? window.location.pathname : '') {
@@ -74,6 +76,7 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
     api_host: host,
     defaults: '2026-08-30',
     person_profiles: 'identified_only',
+    debug: Boolean(config.debug),
     autocapture: false,
     capture_exceptions: true,
     tracing_headers: buildTracingHosts(),
@@ -114,6 +117,13 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
     }
   }
   return true;
+}
+
+export function syncPostHogDebugMode(enabled: boolean) {
+  if (!initialized || typeof window === 'undefined') return;
+  try {
+    posthog.debug(Boolean(enabled));
+  } catch {}
 }
 
 export function syncPostHogRouteState(pathname: string) {
@@ -193,6 +203,23 @@ export function capturePostHogEvent(
     return;
   }
   posthog.capture(eventName, properties);
+  if (isAnyCommerceDebugEnabled()) {
+    recordCommerceDebugEntry({
+      source: 'POSTHOG',
+      eventName,
+      health: 'ok',
+      value: typeof properties?.value === 'number' ? properties.value : null,
+      currency: typeof properties?.currency === 'string' ? properties.currency : null,
+      itemIds: Array.isArray(properties?.content_ids)
+        ? (properties.content_ids as unknown[]).map(String).slice(0, 8)
+        : typeof properties?.product_id === 'string'
+          ? [properties.product_id]
+          : undefined,
+      checkoutFlow: typeof properties?.checkout_flow === 'string' ? properties.checkout_flow : null,
+      distinctId: posthog.get_distinct_id?.() ?? null,
+      sessionId: posthog.get_session_id?.() ?? null,
+    });
+  }
 }
 
 export function capturePostHogException(

@@ -75,7 +75,7 @@ export function OfferEngineProvider({ children }: { children: React.ReactNode })
   const fetchOffers = useCallback(async () => {
     try {
       const res = await fetch('/api/offer-engine', {
-        headers: { credentials: 'omit' },
+        credentials: 'omit',
         cache: 'no-store',
       });
       if (!res.ok) throw new Error('Failed to fetch offer engine configuration');
@@ -113,7 +113,19 @@ export function OfferEngineProvider({ children }: { children: React.ReactNode })
   const coupons = useMemo(() => {
     if (config?.couponsEnabled === false) return [];
     if (config?.coupons && Array.isArray(config.coupons)) {
-      return config.coupons.filter((c) => c && c.isActive !== false);
+      const nowMs = Date.now();
+      return config.coupons.filter((c) => {
+        if (!c || c.isActive === false) return false;
+        if (c.startDate) {
+          const s = new Date(c.startDate).getTime();
+          if (!Number.isNaN(s) && nowMs < s) return false;
+        }
+        if (c.endDate) {
+          const e = new Date(c.endDate).getTime();
+          if (!Number.isNaN(e) && nowMs > e) return false;
+        }
+        return true;
+      });
     }
     return [];
   }, [config?.coupons, config?.couponsEnabled]);

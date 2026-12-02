@@ -45,12 +45,8 @@ export async function checkProductFreeDelivery(params: {
   productSlug?: string | null;
   isFreeDelivery?: boolean | null;
 }): Promise<boolean> {
-  if (params.isFreeDelivery === true) {
-    return true;
-  }
-
   if (!params.productId && !params.productSlug) {
-    return false;
+    return params.isFreeDelivery === true;
   }
 
   try {
@@ -69,6 +65,8 @@ export async function checkProductFreeDelivery(params: {
         deliveryOfferEnabled: true,
         deliveryOfferType: true,
         deliveryOfferAmount: true,
+        deliveryChargeInsideDhaka: true,
+        deliveryChargeOutsideDhaka: true,
         deliveryOfferStartDate: true,
         deliveryOfferEndDate: true,
         deliveryOfferBadgeText: true,

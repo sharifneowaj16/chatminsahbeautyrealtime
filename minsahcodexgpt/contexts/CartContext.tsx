@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { useToast } from '@/components/ui/ToastProvider';
-import { trackAddToCart } from '@/lib/tracking/ecommerce';
+import { trackAddToCart, trackAddToCartBundle } from '@/lib/tracking/ecommerce';
 import { calculateCartOffers, DELIVERY_CONFIG, type PromoRule } from '@/lib/commerce/offer-engine';
 import { useOfferEngine } from './OfferEngineContext';
 import { extractVariantAttributes, generateCartItemId, generateCanonicalLineKey } from '@/utils/cartItemHelper';
@@ -47,6 +47,7 @@ export interface CartItem {
   bundleName?: string | null;
   bundleDiscountRatio?: number | null;
   isBundle?: boolean | null;
+  hasFreeDelivery?: boolean | null;
   variantImage?: string | null;
   weight?: number | null;
   shippingWeight?: number | null;
@@ -241,6 +242,7 @@ function mapApiItem(apiItem: {
     shippingWeight?: number | null;
     trackInventory?: boolean | null;
     allowBackorder?: boolean | null;
+    hasFreeDelivery?: boolean | null;
     variants?: ProductVariantItem[];
   };
   variant: {
@@ -302,6 +304,7 @@ function mapApiItem(apiItem: {
     bundleName: savedMeta?.bundleName ?? null,
     bundleDiscountRatio: savedMeta?.bundleDiscountRatio ?? null,
     bundleSource: savedMeta?.bundleSource ?? null,
+    hasFreeDelivery: Boolean(apiItem.product.hasFreeDelivery),
 
     // DB IDs — kept separate so order placement always has the right value
     cartItemId: apiItem.id,
@@ -810,7 +813,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
             await fetchCartFromDB();
           }
           if (options.track !== false) {
-            trackAddToCart(itemForTracking, itemForTracking.quantity);
+            const addedQty = Math.max(1, normalizedItem.quantity);
+            trackAddToCart({ ...itemForTracking, quantity: addedQty }, addedQty);
           }
           return true;
         } catch {
@@ -973,11 +977,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      // 5. Add all bundle items via addItem()
+      // 5. Add all bundle items via addItem() without N duplicate AddToCart events, then fire 1 combined bundle event
       let allSuccess = true;
+      const addedItems: CartItem[] = [];
       for (const item of bundleItems) {
-        const ok = await addItem(item, options);
-        if (!ok) allSuccess = false;
+        const ok = await addItem(item, { ...options, track: false });
+        if (ok) {
+          addedItems.push(item);
+        } else {
+          allSuccess = false;
+        }
+      }
+
+      if (options?.track !== false && addedItems.length > 0) {
+        trackAddToCartBundle(
+          addedItems,
+          addedItems[0]?.bundleName || 'Product bundle'
+        );
       }
 
       return allSuccess;
@@ -1002,9 +1018,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ? Math.round(newVariant.price * (targetItem.bundleDiscountRatio ?? 1))
         : newVariant.price;
 
-      const newCartItemId = isBundle
-        ? generateCartItemId(targetProductId, newVariant.id, targetItem.bundleId)
-        : generateCartItemId(targetProductId, newVariant.id);
+      const newCartItemId = generateCanonicalLineKey({
+        pricingSource: targetItem.pricingSource || (isBundle ? 'BUNDLE' : 'REGULAR'),
+        campaignRef: targetItem.campaignRef ?? null,
+        bundleId: targetItem.bundleId ?? null,
+        bundleGroupId: targetItem.bundleGroupId ?? null,
+        bundleInstanceId: targetItem.bundleInstanceId ?? null,
+        productId: targetProductId,
+        variantId: newVariant.id,
+      });
 
       const availableStock = typeof newVariant.stock === 'number' ? newVariant.stock : targetItem.stock;
       const maxQuantity = typeof availableStock === 'number' ? availableStock : targetItem.maxQuantity;
@@ -1012,6 +1034,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const updatedItem: CartItem = {
         ...targetItem,
         id: newCartItemId,
+        lineKey: newCartItemId,
         variantId: newVariant.id,
         variantName: newVariantName,
         size: newSize,
@@ -1025,6 +1048,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
         stock: availableStock,
         maxQuantity,
       };
+      if (targetItem.lineKey && targetItem.lineKey !== newCartItemId) {
+        removeCartLineMeta(targetItem.lineKey);
+      }
+      saveCartLineMeta(newCartItemId, updatedItem);
 
       if (user) {
         cartSyncVersionRef.current += 1;

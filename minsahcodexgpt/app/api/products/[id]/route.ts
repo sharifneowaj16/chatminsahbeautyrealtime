@@ -1,4 +1,5 @@
 // app/api/products/[id]/route.ts
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
@@ -223,10 +224,30 @@ export async function PUT(
       originCountry: body.originCountry ?? existing.originCountry,
       shippingWeight: body.shippingWeight ?? existing.shippingWeight,
       isFragile:      body.isFragile      ?? existing.isFragile,
-      discountPercentage: body.discountPercentage != null ? Number(body.discountPercentage) : existing.discountPercentage,
-      salePrice:          body.salePrice          != null ? Number(body.salePrice)          : existing.salePrice,
-      offerStartDate: body.offerStartDate ? new Date(body.offerStartDate) : existing.offerStartDate,
-      offerEndDate:   body.offerEndDate   ? new Date(body.offerEndDate)   : existing.offerEndDate,
+      discountPercentage:
+        body.discountPercentage === null || body.discountPercentage === ''
+          ? null
+          : body.discountPercentage !== undefined
+            ? Number(body.discountPercentage)
+            : existing.discountPercentage,
+      salePrice:
+        body.salePrice === null || body.salePrice === ''
+          ? null
+          : body.salePrice !== undefined
+            ? Number(body.salePrice)
+            : existing.salePrice,
+      offerStartDate:
+        body.offerStartDate === null || body.offerStartDate === ''
+          ? null
+          : body.offerStartDate !== undefined
+            ? new Date(body.offerStartDate)
+            : existing.offerStartDate,
+      offerEndDate:
+        body.offerEndDate === null || body.offerEndDate === ''
+          ? null
+          : body.offerEndDate !== undefined
+            ? new Date(body.offerEndDate)
+            : existing.offerEndDate,
       flashSaleEligible:  body.flashSaleEligible ?? existing.flashSaleEligible,
       returnEligible:  body.returnEligible  ?? existing.returnEligible,
       codAvailable:    body.codAvailable    ?? existing.codAvailable,
@@ -295,16 +316,31 @@ export async function PUT(
       }
 
       for (const v of body.variants) {
-        const variantSku  = v.sku || `${updated.sku}-V${Date.now()}`;
+        const variantSku  = v.sku || `${updated.sku}-V${randomUUID().slice(0, 8).toUpperCase()}`;
         const isRealId    = v.id && v.id.length > 10 && !['1','2','3','4','5'].includes(v.id);
+        const existingVar = isRealId ? existing.variants.find((ev) => ev.id === v.id) : null;
+        const prevAttrs =
+          existingVar?.attributes && typeof existingVar.attributes === 'object' && !Array.isArray(existingVar.attributes)
+            ? (existingVar.attributes as Record<string, unknown>)
+            : {};
+        const incomingAttrs =
+          v.attributes && typeof v.attributes === 'object' && !Array.isArray(v.attributes)
+            ? (v.attributes as Record<string, unknown>)
+            : {};
+        const mergedAttributes = {
+          ...prevAttrs,
+          ...incomingAttrs,
+          ...(v.size !== undefined ? { size: v.size || '' } : {}),
+          ...(v.color !== undefined ? { color: v.color || '' } : {}),
+        };
         const variantData = {
           productId:  existing.id,
-          name:       v.size || v.color || v.name || updated.name,
+          name:       v.name || [v.size, v.color].filter(Boolean).join(' / ') || updated.name,
           sku:        variantSku,
           price:      v.price != null ? Number(v.price) : updated.price,
           quantity:   forceOutOfStock ? 0 : (v.stock != null ? Number(v.stock) : 0),
-          attributes: { size: v.size || '', color: v.color || '' },
-          image:      v.image || null, // FIXED: variant image saved
+          attributes: mergedAttributes,
+          image:      v.image || null,
         };
         if (isRealId) {
           await prisma.productVariant.upsert({

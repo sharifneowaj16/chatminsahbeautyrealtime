@@ -51,13 +51,16 @@ export type PriceQuoteVerifyResult =
   | { valid: false; reason: 'EXPIRED' | 'INVALID' | 'PAYLOAD_MISMATCH'; error: string };
 
 function getSecret(): string {
-  return (
+  const secret =
     process.env.PRICE_QUOTE_SECRET?.trim() ||
     process.env.NEXTAUTH_SECRET?.trim() ||
     process.env.JWT_SECRET?.trim() ||
-    process.env.PAYMENT_WEBHOOK_SECRET?.trim() ||
-    'minsah-beauty-price-quote-salt-secret-2026'
-  );
+    process.env.PAYMENT_WEBHOOK_SECRET?.trim();
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('PRICE_QUOTE_SECRET or NEXTAUTH_SECRET is required in production');
+  }
+  return 'dev-only-minsah-price-quote-secret';
 }
 
 function base64UrlEncode(value: string | Buffer): string {
@@ -249,7 +252,29 @@ export function verifyPriceQuoteToken(
     };
   }
 
-  // 5. Total payable check
+  // 5. Coupon, discount, shipping & total payable check
+  const normalizedContextCoupon = context.couponCode ? context.couponCode.trim().toUpperCase() : null;
+  if ((payload.couponCode ?? null) !== normalizedContextCoupon) {
+    return {
+      valid: false,
+      reason: 'PAYLOAD_MISMATCH',
+      error: 'Coupon code changed since quote was generated.',
+    };
+  }
+  if (Math.abs(payload.discountAmount - parseFloat(context.discountAmount.toFixed(2))) > 0.01) {
+    return {
+      valid: false,
+      reason: 'PAYLOAD_MISMATCH',
+      error: 'Coupon discount changed since quote was generated.',
+    };
+  }
+  if (Math.abs(payload.shippingCost - parseFloat(context.shippingCost.toFixed(2))) > 0.01) {
+    return {
+      valid: false,
+      reason: 'PAYLOAD_MISMATCH',
+      error: 'Delivery charge changed since quote was generated.',
+    };
+  }
   const currentTotal = parseFloat(context.total.toFixed(2));
   if (Math.abs(payload.total - currentTotal) > 0.01) {
     return {
