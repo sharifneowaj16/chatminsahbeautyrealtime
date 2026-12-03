@@ -359,13 +359,36 @@ function handleCors(request: NextRequest, response: NextResponse): NextResponse 
   return response;
 }
 
+function buildPublicRedirectUrl(request: NextRequest, pathWithQuery: string): URL {
+  const rawHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+    .split(',')[0]
+    .trim();
+  const isLocal = !rawHost || /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(rawHost);
+  if (isLocal) {
+    return new URL(pathWithQuery, request.url);
+  }
+  const forwardedProto = (request.headers.get('x-forwarded-proto') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const proto = forwardedProto === 'http' || forwardedProto === 'https' ? forwardedProto : 'https';
+  const cleanHost = rawHost.replace(/:(80|443|3000)$/, '');
+  return new URL(pathWithQuery, `${proto}://${cleanHost}`);
+}
+
 export async function proxy(request: NextRequest) {
-  const host = request.headers.get('host');
+  const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:\d+$/, '');
 
   if (host === 'www.minsahbeauty.cloud') {
-    const url = request.nextUrl.clone();
-    url.hostname = 'minsahbeauty.cloud';
-    return NextResponse.redirect(url, 301);
+    const targetUrl = new URL(
+      `${request.nextUrl.pathname}${request.nextUrl.search}`,
+      'https://minsahbeauty.cloud',
+    );
+    return NextResponse.redirect(targetUrl, 301);
   }
 
   const { pathname } = request.nextUrl;
@@ -392,7 +415,7 @@ export async function proxy(request: NextRequest) {
     const refreshToken = request.cookies.get('admin_refresh_token');
 
     if (!accessToken && !refreshToken) {
-      const loginUrl = new URL('/admin/login', request.url);
+      const loginUrl = buildPublicRedirectUrl(request, '/admin/login');
       loginUrl.searchParams.set('redirect', pathname);
       return createSecureResponse(NextResponse.redirect(loginUrl));
     }
@@ -412,7 +435,7 @@ export async function proxy(request: NextRequest) {
       return createSecureResponse(NextResponse.next());
     }
 
-    const loginUrl = new URL('/admin/login', request.url);
+    const loginUrl = buildPublicRedirectUrl(request, '/admin/login');
     loginUrl.searchParams.set('redirect', pathname);
     return createSecureResponse(NextResponse.redirect(loginUrl));
   }
@@ -425,7 +448,7 @@ export async function proxy(request: NextRequest) {
     }).catch(() => null);
 
     if (!token?.userId || token.revoked) {
-      const loginUrl = new URL('/login', request.url);
+      const loginUrl = buildPublicRedirectUrl(request, '/login');
       const returnTarget = `${pathname}${request.nextUrl.search}`;
       loginUrl.searchParams.set('redirect', returnTarget);
       return createSecureResponse(NextResponse.redirect(loginUrl));
