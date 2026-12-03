@@ -114,7 +114,7 @@ async function runLockedOrderNotification(
       try {
         return await enrichExpressOrderPathaoAddress(orderId, {
           allowAiFallback: true,
-          timeoutMs: 4_000,
+          timeoutMs: 30_000,
         });
       } catch (err) {
         console.error('[OrderTelegramProcessor] Express Pathao matcher failed (continuing to Telegram):', err);
@@ -194,7 +194,7 @@ export async function processOrderTelegramJobData(
 ): Promise<OrderTelegramProcessResult> {
   const orderId = data.type === 'standard_order' ? data.order.orderId : data.orderId;
 
-  const lock = await withRedisLock(`telegram:order-notify:${orderId}`, 20_000, () =>
+  const lock = await withRedisLock(`telegram:order-notify:${orderId}`, 60_000, () =>
     runLockedOrderNotification(data)
   );
 

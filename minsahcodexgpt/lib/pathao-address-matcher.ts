@@ -3,6 +3,7 @@ import 'server-only';
 import crypto from 'node:crypto';
 import prisma from '@/lib/prisma';
 import { cacheGet, cacheSet, checkRateLimit } from '@/lib/cache/redis';
+import { callFreeGeminiJson } from '@/lib/ai/free-model-router';
 import {
   fetchPathaoAreas,
   fetchPathaoCities,
@@ -451,45 +452,9 @@ async function runGeminiPathaoFallback(params: {
     return null;
   }
 
-  const modelName = (process.env.GEMINI_ADDRESS_MODEL || 'gemini-3.1-flash-lite').trim();
-
   async function callGeminiJson(prompt: string): Promise<Record<string, unknown> | null> {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3_500);
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0,
-            responseMimeType: 'application/json',
-          },
-        }),
-        signal: controller.signal,
-      });
-
-      if (!res.ok) {
-        const errText = await res.text().catch(() => '');
-        console.warn(`[PathaoMatcher] Gemini HTTP ${res.status}:`, errText.slice(0, 200));
-        return null;
-      }
-
-      const data = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      if (!rawText) return null;
-      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      return JSON.parse(cleaned) as Record<string, unknown>;
-    } finally {
-      clearTimeout(timer);
-    }
+    const res = await callFreeGeminiJson({ apiKey, prompt, perModelTimeoutMs: 12_000 });
+    return res ? res.data : null;
   }
 
   let targetCity = params.prefetchedCity ?? null;
@@ -750,7 +715,7 @@ export async function enrichExpressOrderPathaoAddress(
   const customerPickedInsideDhaka =
     addr.pathaoCityId === 1 || addr.city.trim().toLowerCase().includes('dhaka');
 
-  const timeoutMs = options.timeoutMs ?? 4_000;
+  const timeoutMs = options.timeoutMs ?? 30_000;
   const match = await Promise.race<PathaoAddressMatchResult>([
     resolveExpressAddressToPathao({
       rawAddress,
