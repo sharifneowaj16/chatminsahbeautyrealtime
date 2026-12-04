@@ -1,7 +1,7 @@
 'use client';
 
 import posthog from 'posthog-js';
-import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
+import { canRunClientTracking, hasInternalTrafficMarker } from '@/lib/tracking/client-traffic-filter';
 import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry } from '@/lib/tracking/commerce-debug-store';
 
 let initialized = false;
@@ -128,7 +128,13 @@ export function syncPostHogDebugMode(enabled: boolean) {
 
 export function syncPostHogRouteState(pathname: string) {
   if (!initialized || typeof window === 'undefined') return;
+  const markInternalIfSupported = () => {
+    try {
+      (posthog as unknown as { setInternalOrTestUser?: () => void }).setInternalOrTestUser?.();
+    } catch {}
+  };
   if (isAdminPath(pathname)) {
+    markInternalIfSupported();
     posthog.stopSessionRecording();
     if (!posthog.has_opted_out_capturing()) {
       posthog.opt_out_capturing();
@@ -136,6 +142,9 @@ export function syncPostHogRouteState(pathname: string) {
     return;
   }
   if (!canRunClientTracking()) {
+    if (hasInternalTrafficMarker()) {
+      markInternalIfSupported();
+    }
     if (!posthog.has_opted_out_capturing()) {
       posthog.opt_out_capturing();
     }

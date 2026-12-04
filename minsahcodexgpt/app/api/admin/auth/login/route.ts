@@ -125,6 +125,15 @@ export async function POST(request: NextRequest) {
       path: '/',
     });
 
+    // Mark admin browser as internal staff so Meta Pixel, GA4 & PostHog exclude owner visits
+    response.cookies.set('minsah_staff', '1', {
+      httpOnly: false,
+      secure: isProduction,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60, // 7 days
+      path: '/',
+    });
+
     return response;
   } catch (error) {
     console.error('Admin login error:', error);

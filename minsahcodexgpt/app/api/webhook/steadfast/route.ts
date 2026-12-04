@@ -10,6 +10,7 @@ import prisma from '@/lib/prisma'
 import { mapSteadfastStatusToOrderStatus } from '@/lib/steadfast/client'
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics'
 import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events'
+import { isCodPaymentMethod } from '@/lib/payments/canonical-payment-contract'
 import { extractBearerToken, secureCompareText } from '@/lib/security/request-secret'
 import { isPrismaUniqueConstraintError } from '@/lib/prisma-errors'
 import { calculateCourierSendAccounting, toJsonInput } from '@/lib/courier-send-accounting'
@@ -284,6 +285,8 @@ export async function POST(request: NextRequest) {
       steadfastStatus: true,
       trackingNumber: true,
       metaPurchaseSent: true,
+      gaPurchaseSent: true,
+      gaRefundSent: true,
     },
   })
 
@@ -334,6 +337,11 @@ export async function POST(request: NextRequest) {
     }
     if (mappedStatus === 'DELIVERED') {
       updateData.deliveredAt = now
+      if (isCodPaymentMethod(order.paymentMethod) && order.paymentStatus !== 'COMPLETED') {
+        updateData.paymentStatus = 'COMPLETED'
+        if (!order.paidAt) updateData.paidAt = now
+        if (!order.paymentPaidAt) updateData.paymentPaidAt = now
+      }
     }
     if (mappedStatus === 'CANCELLED') {
       updateData.cancelledAt = now
@@ -380,15 +388,28 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  if (mappedStatus === 'CANCELLED' && order.metaPurchaseSent && !order.isTest) {
-    try {
-      const { enqueueMetaCapiRefund } = await import('@/lib/queue/metaCapiQueue');
-      await enqueueMetaCapiRefund(
-        { orderId: order.id, source: 'steadfast_return' },
-        { jobId: `steadfast_return:meta_refund:${order.id}:${Date.now()}` }
-      );
-    } catch (error) {
-      console.error('Steadfast return Meta Refund enqueue failed:', error);
+  if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED' && !order.isTest) {
+    if (order.metaPurchaseSent) {
+      try {
+        const { enqueueMetaCapiRefund } = await import('@/lib/queue/metaCapiQueue');
+        await enqueueMetaCapiRefund(
+          { orderId: order.id, source: 'steadfast_return' },
+          { jobId: `steadfast_return:meta_refund:${order.id}:${Date.now()}` }
+        );
+      } catch (error) {
+        console.error('Steadfast return Meta Refund enqueue failed:', error);
+      }
+    }
+    if (order.gaPurchaseSent && !order.gaRefundSent) {
+      try {
+        const { enqueueGa4Refund } = await import('@/lib/queue/metaCapiQueue');
+        await enqueueGa4Refund(
+          { orderId: order.id, source: 'return_completed' },
+          { jobId: `steadfast_return:ga4_refund:${order.id}:${Date.now()}` }
+        );
+      } catch (error) {
+        console.error('Steadfast return GA4 Refund enqueue failed:', error);
+      }
     }
   }
 

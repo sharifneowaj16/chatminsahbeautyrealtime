@@ -7,6 +7,7 @@ import { secureCompareText } from '@/lib/security/request-secret';
 import { isPrismaUniqueConstraintError } from '@/lib/prisma-errors';
 import { recordProductLifecycleTransitionInTransaction } from '@/lib/analytics/product-metrics';
 import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
+import { isCodPaymentMethod } from '@/lib/payments/canonical-payment-contract';
 import {
   calculateCourierSendAccounting,
   extractCourierResponseCharge,
@@ -178,6 +179,8 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
       pathaoTrackingCode: true,
       pathaoConsignmentId: true,
       metaPurchaseSent: true,
+      gaPurchaseSent: true,
+      gaRefundSent: true,
     },
   });
 
@@ -242,8 +245,13 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
     if (mappedStatus === 'SHIPPED') {
       updateData.shippedAt = now;
     }
-    if (mappedStatus === 'DELIVERED' && !order.deliveredAt) {
-      updateData.deliveredAt = now;
+    if (mappedStatus === 'DELIVERED') {
+      if (!order.deliveredAt) updateData.deliveredAt = now;
+      if (isCodPaymentMethod(order.paymentMethod) && order.paymentStatus !== 'COMPLETED') {
+        updateData.paymentStatus = 'COMPLETED';
+        if (!order.paidAt) updateData.paidAt = now;
+        if (!order.paymentPaidAt) updateData.paymentPaidAt = now;
+      }
     }
     if (mappedStatus === 'CANCELLED' && !order.cancelledAt) {
       updateData.cancelledAt = now;
@@ -288,15 +296,28 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
     });
   }
 
-  if (mappedStatus === 'CANCELLED' && order.metaPurchaseSent && !order.isTest) {
-    try {
-      const { enqueueMetaCapiRefund } = await import('@/lib/queue/metaCapiQueue');
-      await enqueueMetaCapiRefund(
-        { orderId: order.id, source: 'pathao_return' },
-        { jobId: `pathao_return:meta_refund:${order.id}:${Date.now()}` }
-      );
-    } catch (error) {
-      console.error('Pathao return Meta Refund enqueue failed:', error);
+  if (shouldUpdateOrderStatus && order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED' && !order.isTest) {
+    if (order.metaPurchaseSent) {
+      try {
+        const { enqueueMetaCapiRefund } = await import('@/lib/queue/metaCapiQueue');
+        await enqueueMetaCapiRefund(
+          { orderId: order.id, source: 'pathao_return' },
+          { jobId: `pathao_return:meta_refund:${order.id}:${Date.now()}` }
+        );
+      } catch (error) {
+        console.error('Pathao return Meta Refund enqueue failed:', error);
+      }
+    }
+    if (order.gaPurchaseSent && !order.gaRefundSent) {
+      try {
+        const { enqueueGa4Refund } = await import('@/lib/queue/metaCapiQueue');
+        await enqueueGa4Refund(
+          { orderId: order.id, source: 'return_completed' },
+          { jobId: `pathao_return:ga4_refund:${order.id}:${Date.now()}` }
+        );
+      } catch (error) {
+        console.error('Pathao return GA4 Refund enqueue failed:', error);
+      }
     }
   }
 }
