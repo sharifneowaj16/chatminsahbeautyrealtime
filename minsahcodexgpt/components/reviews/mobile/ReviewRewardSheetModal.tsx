@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
@@ -9,10 +10,12 @@ import {
   Share2,
   MessageCircle,
   Copy,
+  Check,
   ArrowRight,
   Home,
   Clock,
   ShieldCheck,
+  Package,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { ReviewCelebrationData } from './types';
@@ -23,36 +26,39 @@ interface ReviewRewardSheetModalProps {
   data?: ReviewCelebrationData;
 }
 
-const DEFAULT_CELEBRATION_DATA: ReviewCelebrationData = {
-  orderNumber: 'MB-88294',
-  productName: 'Laneige Lip Sleeping Mask Berry',
-  productImage: '/images/products/laneige-lip.png',
-  rating: 5,
-  comment: 'Authentic Korean product! Scanned hologram to verify authenticity. Lip dryness was gone overnight.',
-  photosCount: 2,
-  earnedPoints: 50,
-  totalPointsBalance: 900,
-  reviewId: '882',
-};
-
 export function ReviewRewardSheetModal({
   isOpen,
   onClose,
-  data = DEFAULT_CELEBRATION_DATA,
+  data,
 }: ReviewRewardSheetModalProps) {
+  const [copied, setCopied] = useState(false);
+
+  if (!data) return null;
+
   const handleWhatsAppShare = () => {
     const text = encodeURIComponent(
-      `Check out my verified review on Minsah Beauty for ${data.productName}!`,
+      `Check out my verified review on Minsah Beauty for ${data.productName}!`
     );
     window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleCopyLink = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href);
-      alert('Review link copied to clipboard!');
+      void navigator.clipboard.writeText(window.location.href).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      });
     }
   };
+
+  const titleText =
+    data.earnedPoints > 0
+      ? `+${data.earnedPoints} Glow Points Earned!`
+      : 'Review Saved Successfully!';
+  const descParts = [
+    data.orderNumber ? `Order #${data.orderNumber}` : null,
+    data.totalPointsBalance > 0 ? `Balance: ${data.totalPointsBalance.toLocaleString()} Pts` : null,
+  ].filter(Boolean);
 
   return (
     <Modal
@@ -64,8 +70,8 @@ export function ReviewRewardSheetModal({
           <span>Minsah Glow Club</span>
         </>
       }
-      title={`+${data.earnedPoints} Glow Points Earned!`}
-      description={`Order #${data.orderNumber} • New Balance: ${data.totalPointsBalance} Pts`}
+      title={titleText}
+      description={descParts.join(' • ') || 'Thank you for sharing your verified experience.'}
       footer={
         <div className="flex flex-col gap-2 w-full">
           <Link
@@ -73,62 +79,73 @@ export function ReviewRewardSheetModal({
             onClick={onClose}
             className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#062402] px-5 font-bold text-white transition hover:bg-[#1c3a13]"
           >
-            <span>Review Other Orders (+50 Pts)</span>
+            <span>Back to My Reviews</span>
             <ArrowRight className="h-4 w-4 text-[#D4F6A2]" />
           </Link>
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/"
               onClick={onClose}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#E2DED8] bg-[#F4F3EF] font-bold text-[#062402]"
+              className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-[#E2DED8] bg-[#F4F3EF] font-bold text-[#062402]"
             >
               <Home className="h-4 w-4" />
-              <span>Home Page</span>
+              <span>Home</span>
             </Link>
             <Link
               href="/account/orders"
               onClick={onClose}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-full border border-[#B5C4BB] bg-[#EAF7D8] font-bold text-[#1c3a13]"
+              className="flex h-11 items-center justify-center gap-1.5 rounded-full border border-[#B5C4BB] bg-[#EAF7D8] font-bold text-[#1c3a13]"
             >
               <Clock className="h-4 w-4" />
-              <span>Order History</span>
+              <span>Orders</span>
             </Link>
           </div>
         </div>
       }
     >
       <div className="rounded-2xl border border-[#E2DED8] bg-white p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#E2DED8] bg-[#FAF9F6]">
-              <Image src={data.productImage} alt={data.productName} fill className="object-cover" sizes="40px" />
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[#E2DED8] bg-[#FAF9F6] flex items-center justify-center">
+              {data.productImage ? (
+                <Image src={data.productImage} alt={data.productName} fill className="object-cover" sizes="40px" />
+              ) : (
+                <Package className="h-5 w-5 text-[#4b6723]" />
+              )}
             </div>
             <div className="min-w-0">
               <p className="truncate font-bold text-[#062402]">{data.productName}</p>
               <div className="flex items-center gap-1 text-[#4b6723]">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <Star key={i} className="h-3.5 w-3.5 fill-[#4b6723]" />
+                  <Star
+                    key={i}
+                    className={`h-3.5 w-3.5 ${i < data.rating ? 'fill-[#4b6723] text-[#4b6723]' : 'text-[#c3c8bc]'}`}
+                  />
                 ))}
               </div>
             </div>
           </div>
-          <span className="rounded-full bg-[#EAF7D8] px-2.5 py-0.5 text-xs font-bold text-[#1c3a13]">
-            #{data.reviewId}
-          </span>
+          {data.reviewId && (
+            <span className="rounded-full bg-[#EAF7D8] px-2.5 py-0.5 text-xs font-bold text-[#1c3a13] shrink-0">
+              #{data.reviewId.slice(-6).toUpperCase()}
+            </span>
+          )}
         </div>
 
-        <p className="rounded-xl border border-[#E2DED8] bg-[#FAF9F6] p-3 italic text-[#181C1A]">
+        <p className="rounded-xl border border-[#E2DED8] bg-[#FAF9F6] p-3 italic text-[#181C1A] text-xs sm:text-sm">
           &ldquo;{data.comment}&rdquo;
         </p>
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#E2DED8] bg-[#FAF9F6] px-2.5 py-0.5 text-xs font-semibold text-[#062402]">
-            <Camera className="h-3.5 w-3.5 text-[#4b6723]" />
-            {data.photosCount} photos attached
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {data.photosCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#E2DED8] bg-[#FAF9F6] px-2.5 py-0.5 text-xs font-semibold text-[#062402]">
+              <Camera className="h-3.5 w-3.5 text-[#4b6723]" />
+              {data.photosCount} photos attached
+            </span>
+          )}
           <span className="inline-flex items-center gap-1 rounded-full bg-[#EAF7D8] px-2.5 py-0.5 text-xs font-semibold text-[#1c3a13]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            100% Authentic Product
+            Verified Purchase
           </span>
         </div>
       </div>
@@ -139,15 +156,15 @@ export function ReviewRewardSheetModal({
             <Share2 className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="font-bold text-[#062402]">Share with Community</p>
-            <p className="text-xs font-semibold text-[#4b6723]">Earn +10 Glow Points!</p>
+            <p className="font-bold text-[#062402] text-xs sm:text-sm">Share your review</p>
+            <p className="text-xs text-[#4b6723]">Help other shoppers choose authentic beauty</p>
           </div>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleWhatsAppShare}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#EAF7D8] text-[#1c3a13]"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EAF7D8] text-[#1c3a13] cursor-pointer"
             aria-label="Share on WhatsApp"
           >
             <MessageCircle className="h-4 w-4" />
@@ -155,10 +172,10 @@ export function ReviewRewardSheetModal({
           <button
             type="button"
             onClick={handleCopyLink}
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-[#E2DED8] bg-[#FAF9F6] px-3 text-xs font-bold text-[#062402]"
+            className="inline-flex h-10 items-center gap-1 rounded-full border border-[#E2DED8] bg-[#FAF9F6] px-3 text-xs font-bold text-[#062402] cursor-pointer"
           >
-            <Copy className="h-3.5 w-3.5" />
-            <span>Copy</span>
+            {copied ? <Check className="h-3.5 w-3.5 text-[#4b6723]" /> : <Copy className="h-3.5 w-3.5" />}
+            <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
         </div>
       </div>

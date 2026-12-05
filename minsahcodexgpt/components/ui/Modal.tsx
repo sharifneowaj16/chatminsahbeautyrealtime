@@ -13,7 +13,7 @@ import {
 import { joinClassNames } from '@/components/ui/Field';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
-export type ModalVariant = 'default' | 'admin';
+export type ModalVariant = 'default' | 'admin' | 'dark';
 
 type ModalAccessibleName =
   | { title: ReactNode; ariaLabel?: never }
@@ -72,7 +72,8 @@ export function Modal({
 }: ModalProps) {
   const pathname = usePathname();
   const isAdmin =
-    variant === 'admin' || (variant !== 'default' && Boolean(pathname?.startsWith('/admin')));
+    variant === 'admin' || (variant !== 'default' && variant !== 'dark' && Boolean(pathname?.startsWith('/admin')));
+  const isDarkSurface = isAdmin || variant === 'dark';
   const hasHeader = Boolean(badge || title || description || (dismissible && showCloseButton));
 
   return (
@@ -85,7 +86,7 @@ export function Modal({
       ariaLabel={ariaLabel}
       className={className}
       backdropClassName={joinClassNames(
-        isAdmin ? 'bg-black/80 backdrop-blur-[4px]' : 'bg-[#062402]/60 backdrop-blur-sm',
+        isDarkSurface ? 'bg-black/80 backdrop-blur-[4px]' : 'bg-[#062402]/60 backdrop-blur-sm',
         backdropClassName,
       )}
       viewportClassName="overflow-hidden"
@@ -101,13 +102,15 @@ export function Modal({
               'my-auto max-h-[min(85vh,620px)] rounded-2xl border border-[#232636] bg-[#161722] text-[#f7f8f8] shadow-[0_24px_64px_rgba(0,0,0,0.75),inset_0_1px_0_0_rgba(255,255,255,0.08)] data-closed:scale-[0.98] data-closed:opacity-0',
               adminSizes[size],
             )
-          : 'minsah-modal sm:max-w-[520px] max-h-[88dvh] sm:max-h-[85dvh] rounded-t-[24px] sm:rounded-[24px] border-t sm:border border-[#E2DED8] bg-[#FAF9F6] text-[#181C1A] shadow-[0_24px_64px_rgba(6,36,2,0.24)] data-closed:translate-y-4 sm:data-closed:translate-y-0 sm:data-closed:scale-[0.98] data-closed:opacity-0',
+          : variant === 'dark'
+            ? 'sm:max-w-[520px] max-h-[88dvh] sm:max-h-[85dvh] rounded-t-[24px] sm:rounded-[24px] border-t sm:border border-[#23252a] bg-[#0f1011] text-[#f7f8f8] shadow-[0_24px_64px_rgba(0,0,0,0.85)] data-closed:translate-y-4 sm:data-closed:translate-y-0 sm:data-closed:scale-[0.98] data-closed:opacity-0'
+            : 'minsah-modal sm:max-w-[520px] max-h-[88dvh] sm:max-h-[85dvh] rounded-t-[24px] sm:rounded-[24px] border-t sm:border border-[#E2DED8] bg-[#FAF9F6] text-[#181C1A] shadow-[0_24px_64px_rgba(6,36,2,0.24)] data-closed:translate-y-4 sm:data-closed:translate-y-0 sm:data-closed:scale-[0.98] data-closed:opacity-0',
         panelClassName,
       )}
     >
       {!isAdmin ? (
-        <div className="flex justify-center bg-white pt-2.5 pb-0.5 sm:hidden shrink-0" aria-hidden="true">
-          <span className="h-1.5 w-11 rounded-full bg-[#D5DDD7]" />
+        <div className={`flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0 ${variant === 'dark' ? 'bg-[#0f1011]' : 'bg-white'}`} aria-hidden="true">
+          <span className={`h-1.5 w-11 rounded-full ${variant === 'dark' ? 'bg-[#23252a]' : 'bg-[#D5DDD7]'}`} />
         </div>
       ) : null}
 
@@ -116,7 +119,9 @@ export function Modal({
           className={joinClassNames(
             isAdmin
               ? 'flex items-start gap-4 border-b border-[#232636] px-5 py-4 sm:px-6 bg-[#161722] shrink-0'
-              : 'flex items-start justify-between gap-3 border-b border-[#E2DED8] bg-white px-5 py-3.5 shrink-0',
+              : variant === 'dark'
+                ? 'flex items-start justify-between gap-3 border-b border-[#23252a] bg-[#0f1011] px-5 py-4 shrink-0'
+                : 'flex items-start justify-between gap-3 border-b border-[#E2DED8] bg-white px-5 py-3.5 shrink-0',
             headerClassName,
           )}
         >
@@ -129,7 +134,7 @@ export function Modal({
             {title ? (
               <DialogTitle
                 className={
-                  isAdmin
+                  isDarkSurface
                     ? 'text-base font-semibold leading-6 text-[#f7f8f8] tracking-tight'
                     : 'minsah-modal-title'
                 }
@@ -140,7 +145,7 @@ export function Modal({
             {description ? (
               <DialogDescription
                 className={joinClassNames(
-                  isAdmin ? 'text-xs text-[#8a8f98]' : 'text-xs font-medium text-[#5A615D]',
+                  isDarkSurface ? 'text-xs text-[#8a8f98]' : 'text-xs font-medium text-[#5A615D]',
                   Boolean(title) && 'mt-0.5',
                 )}
               >
@@ -166,7 +171,9 @@ export function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label={closeLabel}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E2DED8] bg-[#F4F3EF] text-[#181C1A] transition-colors hover:bg-[#EAF7D8] hover:text-[#062402] active:scale-95"
+                className={variant === 'dark'
+                  ? 'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#23252a] bg-[#141516] text-[#8a8f98] transition-colors hover:bg-[#18191a] hover:text-[#f7f8f8] active:scale-95 cursor-pointer'
+                  : 'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#E2DED8] bg-[#F4F3EF] text-[#181C1A] transition-colors hover:bg-[#EAF7D8] hover:text-[#062402] active:scale-95 cursor-pointer'}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -192,7 +199,9 @@ export function Modal({
           className={joinClassNames(
             isAdmin
               ? 'flex flex-col-reverse gap-2.5 border-t border-[#232636] bg-[#12131b]/60 px-5 py-3.5 sm:flex-row sm:justify-end sm:px-6 shrink-0'
-              : 'minsah-modal-footer shrink-0 border-t border-[#E2DED8] bg-white px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5',
+              : variant === 'dark'
+                ? 'shrink-0 border-t border-[#23252a] bg-[#0f1011] px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5'
+                : 'minsah-modal-footer shrink-0 border-t border-[#E2DED8] bg-white px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3.5',
             footerClassName,
           )}
         >

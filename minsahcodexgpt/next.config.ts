@@ -108,6 +108,9 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  // Prevent 308 redirects on PostHog /ingest/e/ and /ingest/flags/ endpoints
+  skipTrailingSlashRedirect: true,
+
   async redirects() {
     return [
       {

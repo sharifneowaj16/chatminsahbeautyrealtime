@@ -40,7 +40,7 @@ export default function LiveTrackingHologramModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#efeeeb] flex items-center justify-center text-[#43483f] hover:text-[#062402]"
+            className="w-10 h-10 rounded-full cursor-pointer bg-[#efeeeb] flex items-center justify-center text-[#43483f] hover:text-[#062402]"
           >
             <X className="w-4 h-4" />
           </button>

@@ -33,7 +33,7 @@ export function ReturnNotesInput({
           maxLength={maxLength}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Please describe what happened (e.g., leaked during transit, broken nozzle, batch verification details)..."
-          className="w-full text-xs text-slate-900 placeholder:text-slate-400 bg-white border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all resize-none"
+          className="w-full text-base sm:text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-200 rounded-xl p-3 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all resize-none"
         />
       </div>
     </div>

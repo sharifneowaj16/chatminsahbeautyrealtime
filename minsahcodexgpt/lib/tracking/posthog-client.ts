@@ -36,6 +36,7 @@ function notifyFlagListeners() {
 export type PostHogClientInitConfig = {
   key: string;
   host?: string;
+  uiHost?: string;
   replayEnabled?: boolean;
   debug?: boolean;
 };
@@ -62,7 +63,9 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
   if (isAdminPath()) return false;
 
   const key = config.key.trim();
-  const host = (config.host?.trim() || 'https://us.i.posthog.com').replace(/\/$/, '');
+  const host = (config.host?.trim() || '/ingest').replace(/\/$/, '');
+  const isEuHost = /eu\.i\.posthog\.com|eu\.posthog\.com/i.test(host);
+  const uiHost = (config.uiHost?.trim() || (isEuHost ? 'https://eu.posthog.com' : 'https://us.posthog.com')).replace(/\/$/, '');
   if (!key || !key.startsWith('phc_')) return false;
 
   if (initialized) {
@@ -74,10 +77,11 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
 
   posthog.init(key, {
     api_host: host,
+    ui_host: uiHost,
     defaults: '2026-08-30',
     person_profiles: 'identified_only',
     debug: Boolean(config.debug),
-    autocapture: false,
+    autocapture: true,
     capture_exceptions: true,
     tracing_headers: buildTracingHosts(),
     disable_session_recording: config.replayEnabled === false || window.location.pathname.startsWith('/account'),

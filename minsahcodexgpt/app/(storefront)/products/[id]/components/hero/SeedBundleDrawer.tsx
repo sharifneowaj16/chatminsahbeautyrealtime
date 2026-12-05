@@ -457,13 +457,14 @@ export default function SeedBundleDrawer({
                             src={safeImageUrl(item.image)}
                             alt={item.name}
                             fill
+                            sizes="48px"
                             className="object-cover"
                           />
                         </div>
                         <div className="truncate">
                           <div className="flex items-center gap-1.5">
                             {isMain && (
-                              <span className="text-[9px] font-bold uppercase tracking-wider bg-[#122A16] dark:bg-emerald-500 text-white px-1.5 py-0.2 rounded-md">
+                              <span className="text-[9px] font-bold uppercase tracking-wider bg-[#122A16] dark:bg-emerald-500 text-white px-1.5 py-0.5 rounded-md">
                                 Anchor Item
                               </span>
                             )}
@@ -483,7 +484,7 @@ export default function SeedBundleDrawer({
                           type="button"
                           onClick={() => removeProductFromBundle(item.id)}
                           aria-label={`Remove ${item.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-stone-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                          className="flex h-10 w-10 items-center justify-center rounded-full text-stone-400 cursor-pointer hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -546,6 +547,7 @@ export default function SeedBundleDrawer({
                               src={safeImageUrl(candidate.image)}
                               alt={candidate.name}
                               fill
+                              sizes="44px"
                               className="object-cover"
                             />
                           </div>
@@ -572,7 +574,7 @@ export default function SeedBundleDrawer({
                           onClick={() => addProductToBundle(candidate)}
                           disabled={isOutOfStock}
                           aria-label={`Add ${candidate.name} to bundle`}
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-[#122A16] dark:bg-emerald-500 text-white hover:scale-105 active:scale-95 transition-all shrink-0 disabled:opacity-30 disabled:cursor-not-allowed shadow-xs"
+                          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#122A16] cursor-pointer dark:bg-emerald-500 text-white hover:scale-105 active:scale-95 transition-all shrink-0 disabled:opacity-30 disabled:cursor-not-allowed shadow-xs"
                         >
                           <Plus size={15} strokeWidth={2.5} />
                         </button>
@@ -588,7 +590,7 @@ export default function SeedBundleDrawer({
                           type="button"
                           onClick={() => addProductToBundle(candidate)}
                           disabled={isOutOfStock}
-                          className="w-full h-8 flex items-center justify-center gap-1.5 rounded-xl bg-[#122A16]/10 hover:bg-[#122A16] dark:bg-emerald-500/15 dark:hover:bg-emerald-500 text-[#122A16] hover:text-white dark:text-emerald-300 dark:hover:text-white text-[11px] font-bold tracking-wide transition-all"
+                          className="w-full h-10 flex items-center justify-center gap-1.5 cursor-pointer rounded-xl bg-[#122A16]/10 hover:bg-[#122A16] dark:bg-emerald-500/15 dark:hover:bg-emerald-500 text-[#122A16] hover:text-white dark:text-emerald-300 dark:hover:text-white text-[11px] font-bold tracking-wide transition-all"
                         >
                           <Plus size={13} />
                           <span>Add to Bundle • Get Instant Profit Savings</span>

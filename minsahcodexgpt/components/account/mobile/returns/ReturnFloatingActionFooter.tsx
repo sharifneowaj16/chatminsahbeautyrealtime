@@ -15,7 +15,7 @@ export function ReturnFloatingActionFooter({
   isLoading = false,
 }: ReturnFloatingActionFooterProps) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 p-4 shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] shadow-[0_-8px_20px_rgba(0,0,0,0.06)]">
       <div className="max-w-md mx-auto space-y-2.5">
         <button
           type="button"

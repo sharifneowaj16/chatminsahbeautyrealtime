@@ -174,6 +174,7 @@ export function OrderDetailClient({ order, printMode = false }: OrderDetailClien
   const mobileTrackingData: LiveTrackingOrderData | null = useMemo(() => {
     if (!order) return null;
     return {
+      orderId: order.id,
       orderNumber: `Order ${order.orderNumber?.startsWith('#') ? order.orderNumber : `#${order.orderNumber || ''}`}`,
       eta:
         order.status === 'delivered'
@@ -191,7 +192,7 @@ export function OrderDetailClient({ order, printMode = false }: OrderDetailClien
         order.trackingNumber ||
         '',
       deliveryDestination:
-        [order.shippingAddress?.street1, order.shippingAddress?.city].filter(Boolean).join(', ') ||
+        [order.shippingAddress?.addressLine1 || order.shippingAddress?.street1, order.shippingAddress?.city].filter(Boolean).join(', ') ||
         'Address on file',
       milestones:
         timeline && timeline.length > 0
@@ -212,11 +213,12 @@ export function OrderDetailClient({ order, printMode = false }: OrderDetailClien
         : null,
       items: (order.items || []).map((it: any) => ({
         id: it.id,
-        title: it.name || it.product?.name || 'Product',
-        variant: it.variantName || it.variant?.name || '',
+        productId: it.productId || it.id,
+        title: it.productName || it.name || it.product?.name || 'Product',
+        variant: it.variantName || it.variant?.name || it.sku || '',
         price: Number(it.price || 0),
         quantity: Number(it.quantity || 1),
-        image: it.image || it.product?.image || '/images/categories/Serum.png',
+        image: it.productImage || it.image || it.product?.image || '',
         hologramSealed: true,
       })),
       payment: {
@@ -249,7 +251,7 @@ export function OrderDetailClient({ order, printMode = false }: OrderDetailClien
 
   return (
     <>
-      {!printMode && mobileTrackingData && <LiveTrackingMobileView orderData={mobileTrackingData} />}
+      {!printMode && mobileTrackingData && <LiveTrackingMobileView orderData={mobileTrackingData} onDownloadInvoice={() => window.print()} />}
       <div className={`${!printMode ? 'hidden lg:block ' : ''}min-h-screen bg-[#010102] text-[#f7f8f8]`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}

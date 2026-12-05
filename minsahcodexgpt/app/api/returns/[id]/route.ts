@@ -49,7 +49,7 @@ export async function DELETE(
   } catch (error) {
     console.error('Error cancelling return request:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to cancel return request' },
+      { error: 'Failed to cancel return request' },
       { status: 500 }
     );
   }

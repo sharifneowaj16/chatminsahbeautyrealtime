@@ -38,7 +38,7 @@ export default function LiveTrackingHeader({
         type="button"
         aria-label="Order support"
         onClick={onOpenConcierge}
-        className="w-9 h-9 rounded-full bg-[#efeeeb] flex items-center justify-center text-[#4b6723] hover:text-[#062402] active:scale-95 transition-all shadow-xs"
+        className="w-10 h-10 rounded-full cursor-pointer bg-[#efeeeb] flex items-center justify-center text-[#4b6723] hover:text-[#062402] active:scale-95 transition-all shadow-xs"
       >
         <Headphones className="w-4 h-4" />
       </button>

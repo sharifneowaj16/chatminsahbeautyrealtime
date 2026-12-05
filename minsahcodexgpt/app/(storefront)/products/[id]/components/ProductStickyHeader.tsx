@@ -103,7 +103,7 @@ export default function ProductStickyHeader({
             <Link
               href="/"
               className={`flex h-7 items-center text-[18px] sm:text-[19px] font-semibold tracking-[-0.02em] hover:opacity-80 transition-opacity ${navTextColor}`}
-              style={{ fontFamily: '"Seed Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}
+              style={{ fontFamily: 'var(--font-seed-sans), "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}
               aria-label="Minsah Beauty Home"
             >
               <span>Minsah</span>

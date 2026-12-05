@@ -298,7 +298,7 @@ export default function SeedHeroGallery({
               onClick={handlePrevSlide}
               disabled={activeIndex === 0}
               aria-label="Previous slide"
-              className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+              className={`flex h-10 w-10 items-center justify-center rounded-full border transition-all ${
                 activeIndex === 0
                   ? 'border-black/5 dark:border-white/5 text-stone-300 dark:text-zinc-600 opacity-40 cursor-not-allowed'
                   : 'border-black/10 dark:border-white/20 text-[#122A16] dark:text-white bg-white dark:bg-zinc-800 shadow-xs active:scale-95'
@@ -330,7 +330,7 @@ export default function SeedHeroGallery({
                 onClick={handleNextSlide}
                 disabled={activeIndex === validImages.length - 1}
                 aria-label="Next slide"
-                className={`flex h-8 w-8 items-center justify-center rounded-full border transition-all ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-all ${
                   activeIndex === validImages.length - 1
                     ? 'border-black/5 dark:border-white/5 text-stone-300 dark:text-zinc-600 opacity-40 cursor-not-allowed'
                     : 'border-black/10 dark:border-white/20 text-[#122A16] dark:text-white bg-white dark:bg-zinc-800 shadow-xs active:scale-95'
@@ -441,6 +441,7 @@ export default function SeedHeroGallery({
                     src={img}
                     alt={`Thumbnail ${idx + 1}`}
                     fill
+                    sizes="48px"
                     className="object-cover"
                   />
                 </button>

@@ -69,7 +69,7 @@ export default function WarrantyReasonSelector({
           value={note}
           onChange={(e) => onNoteChange(e.target.value)}
           placeholder="Optional notes: Describe batch code, leak severity, or packaging condition..."
-          className="w-full p-3 rounded-xl bg-[#141516] border border-[#23252a] text-xs text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] transition-colors resize-none"
+          className="w-full p-3 rounded-xl bg-[#141516] border border-[#23252a] text-base sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] transition-colors resize-none"
         />
       </div>
     </div>

@@ -100,7 +100,7 @@ export default function BannerUploadDropzone({
         className={`relative flex flex-col items-center justify-center p-6 border-2 border-dashed rounded-xl cursor-pointer transition-all ${
           dragActive
             ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/20'
-            : 'border-stone-300 hover:border-emerald-500 bg-stone-50/60 dark:bg-stone-900/30'
+            : 'border-[#232636] hover:border-[#5e6ad2] bg-[#10121b]/80 text-[#f7f8f8]'
         }`}
       >
         <input
@@ -150,7 +150,7 @@ export default function BannerUploadDropzone({
           placeholder="https://example.com/banner.jpg or /images/..."
           value={manualUrl}
           onChange={(e) => setManualUrl(e.target.value)}
-          className="flex-1 px-3 py-1.5 rounded-lg border border-stone-200 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+          className="flex-1 px-3 py-2 rounded-lg border border-[#232636] text-xs bg-[#10121b] text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] focus:ring-1 focus:ring-emerald-500"
         />
         <button
           type="button"

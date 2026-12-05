@@ -26,7 +26,7 @@ export function RescheduleSuccessOverlay({
       <div className="w-full max-w-md bg-white border border-[#EADFD5] rounded-[32px] p-6 text-center space-y-4 shadow-2xl">
         {/* Animated Badge */}
         <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 border-2 border-emerald-800 flex items-center justify-center shadow-lg">
-          <CheckCircle2 className="w-9 h-9 text-emerald-800 animate-bounce" />
+          <CheckCircle2 className="w-9 h-9 text-emerald-800" />
         </div>
 
         <div>

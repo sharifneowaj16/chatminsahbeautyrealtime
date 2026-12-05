@@ -14,6 +14,7 @@ import { TRACKING_CONSENT_EVENT } from '@/lib/tracking/tracking-consent';
 interface PostHogProviderProps {
   apiKey: string;
   apiHost: string;
+  uiHost?: string;
   enabled?: boolean;
   replayEnabled?: boolean;
   debugMode?: boolean;
@@ -22,6 +23,7 @@ interface PostHogProviderProps {
 export default function PostHogProvider({
   apiKey,
   apiHost,
+  uiHost,
   enabled = true,
   replayEnabled = true,
   debugMode = false,
@@ -35,10 +37,10 @@ export default function PostHogProvider({
       return;
     }
     if (!enabled || !apiKey) return;
-    initPostHogClient({ key: apiKey, host: apiHost, replayEnabled, debug: debugMode });
+    initPostHogClient({ key: apiKey, host: apiHost, uiHost, replayEnabled, debug: debugMode });
     syncPostHogDebugMode(Boolean(debugMode));
     syncPostHogRouteState(currentPath);
-  }, [apiKey, apiHost, enabled, replayEnabled, debugMode, pathname]);
+  }, [apiKey, apiHost, uiHost, enabled, replayEnabled, debugMode, pathname]);
 
   useEffect(() => {
     const onConsentChange = () => {

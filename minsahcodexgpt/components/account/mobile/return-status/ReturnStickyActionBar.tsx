@@ -12,7 +12,7 @@ export function ReturnStickyActionBar({
   onOpenHelp,
 }: ReturnStickyActionBarProps) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 w-full z-40 bg-[#faf9f6]/95 backdrop-blur-xl p-4 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] border-t border-[#E2DED8]">
+    <div className="fixed bottom-0 left-0 right-0 w-full z-40 bg-[#faf9f6]/95 backdrop-blur-xl px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] border-t border-[#E2DED8]">
       <div className="max-w-md mx-auto flex items-center gap-3">
         <button
           type="button"

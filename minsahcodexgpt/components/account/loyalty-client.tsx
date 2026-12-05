@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Star,
   Gift,
@@ -12,6 +13,9 @@ import {
   Trophy,
   ChevronRight,
   Sparkles,
+  Copy,
+  Check,
+  Loader2,
 } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { LOYALTY_CONFIG } from '@/types/user';
@@ -34,11 +38,20 @@ function DynamicIcon({ name, className }: { name: string; className?: string }) 
   return <Icon className={className} />;
 }
 
+interface LoyaltyVoucher {
+  id: string;
+  code: string;
+  label: string;
+  used: boolean;
+  expiresAt: string | null;
+}
+
 interface LoyaltyClientProps {
   userLoyalty: any;
   transactions: LoyaltyTransaction[];
   loyaltyTiers: any[];
   rewards: any[];
+  initialVouchers?: LoyaltyVoucher[];
 }
 
 export function LoyaltyClient({
@@ -46,9 +59,17 @@ export function LoyaltyClient({
   transactions,
   loyaltyTiers,
   rewards,
+  initialVouchers = [],
 }: LoyaltyClientProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedReward, setSelectedReward] = useState<typeof rewards[0] | null>(null);
+  const [currentPoints, setCurrentPoints] = useState<number>(userLoyalty.currentPoints ?? 0);
+  const [vouchers, setVouchers] = useState<LoyaltyVoucher[]>(initialVouchers);
+  const [redeeming, setRedeeming] = useState(false);
+  const [redeemError, setRedeemError] = useState('');
+  const [unlockedVoucher, setUnlockedVoucher] = useState<{ code: string; name: string } | null>(null);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -61,12 +82,56 @@ export function LoyaltyClient({
   const nextTier = loyaltyTiers.find((tier) => tier.minPoints > userTier.minPoints);
 
   const tabs = [
-    { id: 'overview', name: 'Tier & Privileges', icon: 'Star' },
-    { id: 'rewards', name: 'Reward Vouchers', icon: 'Gift' },
-    { id: 'history', name: 'Points Ledger', icon: 'Clock' },
+    { id: 'overview', name: 'Tier & Privileges', shortName: 'Tiers', icon: 'Star' },
+    { id: 'rewards', name: 'Reward Vouchers', shortName: 'Vouchers', icon: 'Gift' },
+    { id: 'history', name: 'Points Ledger', shortName: 'Ledger', icon: 'Clock' },
   ];
 
   const formatPoints = (points: number) => points?.toLocaleString() || '0';
+
+  const handleCopyVoucher = (code: string) => {
+    void navigator.clipboard?.writeText(code);
+    setCopiedCode(code);
+    setTimeout(() => setCopiedCode(null), 2000);
+  };
+
+  const handleConfirmRedeem = async () => {
+    if (!selectedReward || redeeming) return;
+    setRedeeming(true);
+    setRedeemError('');
+    try {
+      const res = await fetch('/api/loyalty/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ rewardId: selectedReward.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to redeem voucher');
+      }
+      setCurrentPoints(Number(data.remainingPoints ?? Math.max(0, currentPoints - selectedReward.points)));
+      if (data.voucher?.code) {
+        setUnlockedVoucher({ code: data.voucher.code, name: selectedReward.name });
+        setVouchers((prev) => [
+          {
+            id: data.voucher.id || data.voucher.code,
+            code: data.voucher.code,
+            label: selectedReward.name,
+            used: false,
+            expiresAt: data.voucher.expiresAt || null,
+          },
+          ...prev,
+        ]);
+      }
+      setSelectedReward(null);
+      router.refresh();
+    } catch (err) {
+      setRedeemError(err instanceof Error ? err.message : 'Failed to redeem voucher');
+    } finally {
+      setRedeeming(false);
+    }
+  };
 
   const getTransactionIcon = (type: 'earned' | 'redeemed') =>
     type === 'earned' ? (
@@ -127,10 +192,10 @@ export function LoyaltyClient({
                 <span className="text-[10px] font-semibold text-[#8a8f98] uppercase tracking-wider">Available Balance</span>
               </div>
               <p className="text-xl sm:text-2xl font-bold text-[#f7f8f8] font-mono">
-                {mounted ? formatPoints(userLoyalty.currentPoints) : '---'}
+                {mounted ? formatPoints(currentPoints) : '---'}
               </p>
               <p className="text-[11px] text-[#27a644] mt-0.5 font-mono">
-                ≈ ৳{Math.floor(userLoyalty.currentPoints / LOYALTY_CONFIG.redemption_rate).toLocaleString()} cash value
+                ≈ ৳{Math.floor(currentPoints / LOYALTY_CONFIG.redemption_rate).toLocaleString()} cash value
               </p>
             </div>
             <div>
@@ -206,7 +271,8 @@ export function LoyaltyClient({
                 name={tab.icon}
                 className={`w-3.5 h-3.5 shrink-0 ${activeTab === tab.id ? 'text-[#828fff]' : 'text-[#8a8f98]'}`}
               />
-              <span className="truncate">{tab.name}</span>
+              <span className="hidden sm:inline truncate">{tab.name}</span>
+              <span className="sm:hidden truncate">{tab.shortName}</span>
             </button>
           ))}
         </nav>
@@ -284,9 +350,48 @@ export function LoyaltyClient({
                 <p className="text-xs text-[#8a8f98] mt-0.5">Redeem accumulated points for instant checkout coupon codes</p>
               </div>
 
+              {unlockedVoucher && (
+                <div className="mb-4 rounded-xl border border-[#27a644]/40 bg-[#27a644]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#27a644]">Voucher Unlocked: {unlockedVoucher.name}</p>
+                    <p className="text-sm font-mono font-bold text-[#f7f8f8] mt-0.5">{unlockedVoucher.code}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyVoucher(unlockedVoucher.code)}
+                    className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#27a644] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    {copiedCode === unlockedVoucher.code ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode === unlockedVoucher.code ? 'Copied!' : 'Copy Code'}</span>
+                  </button>
+                </div>
+              )}
+              {vouchers.length > 0 && (
+                <div className="mb-5 space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8a8f98]">Your Unlocked Voucher Codes</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {vouchers.map((v) => (
+                      <div key={v.id} className="rounded-xl bg-[#141516] border border-[#23252a] p-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono font-bold text-[#828fff] truncate">{v.code}</p>
+                          <p className="text-[11px] text-[#8a8f98] truncate">{v.label}</p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={v.used}
+                          onClick={() => handleCopyVoucher(v.code)}
+                          className="shrink-0 h-10 px-3.5 rounded-xl bg-[#18191a] hover:bg-[#23252a] border border-[#23252a] text-xs font-medium text-[#f7f8f8] disabled:opacity-50 cursor-pointer"
+                        >
+                          {v.used ? 'Used' : copiedCode === v.code ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {rewards.map((reward: any) => {
-                  const canRedeem = reward.points <= userLoyalty.currentPoints;
+                  const canRedeem = reward.points <= currentPoints;
                   return (
                     <div
                       key={reward.id}
@@ -301,7 +406,7 @@ export function LoyaltyClient({
                         <p className="text-xs text-[#8a8f98] mt-1 line-clamp-2">{reward.description}</p>
                       </div>
 
-                      <div className="pt-3 border-t border-[#23252a] flex items-center justify-between gap-2">
+                      <div className="pt-3 border-t border-[#23252a] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <span className="text-[10px] uppercase font-semibold text-[#8a8f98] block">Required</span>
                           <span className="text-sm font-bold text-[#f7f8f8] font-mono">
@@ -388,7 +493,7 @@ export function LoyaltyClient({
               <div className="flex justify-between items-baseline">
                 <span className="text-[#8a8f98]">Current Cash Value</span>
                 <span className="text-base font-bold text-[#f7f8f8] font-mono">
-                  ৳{Math.floor(userLoyalty.currentPoints / LOYALTY_CONFIG.redemption_rate).toLocaleString()}
+                  ৳{Math.floor(currentPoints / LOYALTY_CONFIG.redemption_rate).toLocaleString()}
                 </span>
               </div>
               <p className="text-xs text-[#8a8f98] bg-[#141516] p-3 rounded-xl border border-[#23252a] leading-relaxed">
@@ -456,6 +561,7 @@ export function LoyaltyClient({
         onClose={() => setSelectedReward(null)}
         title="Confirm Voucher Redemption"
         size="sm"
+        variant="dark"
         footer={
           <div className="flex flex-col sm:flex-row items-center justify-end gap-2.5 w-full">
             <button
@@ -467,16 +573,23 @@ export function LoyaltyClient({
             </button>
             <button
               type="button"
-              onClick={() => setSelectedReward(null)}
-              className="w-full sm:w-auto h-11 px-5 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-semibold shadow-md active:scale-95 cursor-pointer"
+              disabled={redeeming}
+              onClick={handleConfirmRedeem}
+              className="w-full sm:w-auto h-11 px-5 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-semibold shadow-md active:scale-95 cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
             >
-              Confirm & Unlock Code
+              {redeeming && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{redeeming ? 'Unlocking...' : 'Confirm & Unlock Code'}</span>
             </button>
           </div>
         }
       >
         {selectedReward && (
           <div className="space-y-3.5 text-xs">
+            {redeemError && (
+              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                {redeemError}
+              </div>
+            )}
             <div className="rounded-xl bg-[#141516] border border-[#23252a] p-4">
               <div className="flex items-center gap-2 mb-1">
                 <Ticket className="w-4 h-4 text-[#828fff]" />
@@ -493,7 +606,7 @@ export function LoyaltyClient({
             <div className="flex justify-between items-center px-1 text-[#8a8f98]">
               <span>Remaining Balance After:</span>
               <span className="font-bold text-[#f7f8f8] font-mono">
-                {formatPoints(userLoyalty.currentPoints - selectedReward.points)} pts
+                {formatPoints(currentPoints - selectedReward.points)} pts
               </span>
             </div>
           </div>

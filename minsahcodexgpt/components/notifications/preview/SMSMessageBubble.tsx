@@ -23,7 +23,7 @@ export default function SMSMessageBubble({ product }: SMSMessageBubbleProps) {
               <span className="text-xs font-bold text-[#1c3a13] tracking-wide">
                 MINSAH-BD
               </span>
-              <span className="px-1.5 py-0.2 rounded bg-[#EAF7D8] text-[#1c3a13] text-[8px] font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-[#EAF7D8] text-[#1c3a13] text-[8px] font-bold">
                 SENDER ID
               </span>
             </div>

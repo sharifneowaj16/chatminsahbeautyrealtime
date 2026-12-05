@@ -1327,7 +1327,7 @@ export default function HomeSearch({
                           className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-800 hover:bg-white hover:text-[#1c3a13] transition"
                         >
                           <span className="flex items-center gap-2">
-                            <span className="rounded bg-[#EAF7D8] px-1.5 py-0.2 font-mono text-[10px] font-bold text-[#1c3a13]">
+                            <span className="rounded bg-[#EAF7D8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1c3a13]">
                               {idx + 1}
                             </span>
                             <span>{chip}</span>

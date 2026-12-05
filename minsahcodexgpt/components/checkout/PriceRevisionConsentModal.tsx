@@ -105,7 +105,7 @@ export function PriceRevisionConsentModal({
             type="button"
             onClick={onClose}
             disabled={isSubmitting}
-            className="p-1.5 text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 transition-colors touch-manipulation disabled:opacity-50"
+            className="flex h-10 w-10 items-center justify-center text-gray-400 hover:text-gray-700 rounded-full hover:bg-gray-100 transition-colors touch-manipulation disabled:opacity-50 cursor-pointer"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />

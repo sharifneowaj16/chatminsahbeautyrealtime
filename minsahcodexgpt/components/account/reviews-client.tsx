@@ -289,7 +289,7 @@ export function ReviewsClient({ reviews: initialReviews, reviewableProducts }: R
                     <div className="flex items-center gap-1 shrink-0">
                       <Link
                         href={`/account/reviews/write?reviewId=${review.id}`}
-                        className="p-2 text-[#8a8f98] hover:text-[#828fff] hover:bg-[#141516] rounded-xl transition"
+                        className="w-10 h-10 inline-flex items-center justify-center text-[#8a8f98] hover:text-[#828fff] hover:bg-[#141516] rounded-xl transition"
                         aria-label={`Edit review for ${review.productName}`}
                       >
                         <Edit className="w-4 h-4" aria-hidden="true" />
@@ -300,7 +300,7 @@ export function ReviewsClient({ reviews: initialReviews, reviewableProducts }: R
                         size="icon"
                         onClick={() => handleDeleteReview(review.id)}
                         disabled={deletingReviewId === review.id}
-                        className="h-auto min-h-0 w-auto min-w-0 p-2 text-[#8a8f98] hover:text-red-400 hover:bg-[#141516] rounded-xl transition cursor-pointer"
+                        className="!w-10 !h-10 !min-h-10 !min-w-10 inline-flex items-center justify-center text-[#8a8f98] hover:text-red-400 hover:bg-[#141516] rounded-xl transition cursor-pointer"
                         aria-label={`Delete review for ${review.productName}`}
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />

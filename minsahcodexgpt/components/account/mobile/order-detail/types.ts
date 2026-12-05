@@ -13,6 +13,7 @@ export interface TrackingMilestone {
 
 export interface ShipmentItemLine {
   id: string;
+  productId?: string;
   title: string;
   variant: string;
   price: number;
@@ -31,6 +32,7 @@ export interface ShipmentCourierInfo {
 }
 
 export interface LiveTrackingOrderData {
+  orderId?: string;
   orderNumber: string;
   eta: string;
   etaSubtext: string;

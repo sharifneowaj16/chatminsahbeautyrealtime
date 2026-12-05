@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
@@ -53,7 +54,9 @@ export default function CategoryRail({
   className = '',
   onSelectCategory,
 }: CategoryRailProps) {
+  const pathname = usePathname();
   const [categories, setCategories] = useState<CategoryRailItem[]>(initialCategories);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [activeCategory, setActiveCategory] = useState<string>(defaultActiveCategory);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -151,6 +154,44 @@ export default function CategoryRail({
     return () => controller.abort();
   }, []);
 
+  // Cleanup momentum animation frame on unmount
+  useEffect(() => {
+    return () => {
+      if (rafId.current) {
+        cancelAnimationFrame(rafId.current);
+        rafId.current = null;
+      }
+    };
+  }, []);
+
+  // Sync activeCategory with URL so /shop?category=... or /flash-sale highlights the active item
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const queryCat = (params.get('category') || '').trim().toLowerCase();
+    const querySort = (params.get('sort') || '').trim().toLowerCase();
+
+    let matched: CategoryRailItem | undefined;
+    if (queryCat) {
+      matched = categories.find(
+        (c) => c.name.toLowerCase() === queryCat || c.slug.toLowerCase() === queryCat
+      );
+    } else if (querySort === 'newest') {
+      matched = categories.find((c) => c.slug === 'new-arrivals' || c.href.includes('sort=newest'));
+    } else if (pathname?.startsWith('/flash-sale')) {
+      matched = categories.find((c) => c.href.startsWith('/flash-sale') || c.slug === 'offers');
+    } else if (pathname?.startsWith('/categories/')) {
+      const slug = pathname.replace('/categories/', '').split('/')[0]?.toLowerCase();
+      matched = categories.find((c) => c.slug.toLowerCase() === slug);
+    } else if (pathname === '/') {
+      matched = categories.find((c) => c.slug === 'for-you') || categories[0];
+    }
+
+    if (matched) {
+      setActiveCategory(matched.name);
+    }
+  }, [pathname, categories]);
+
   // Update active indicator and background positions
   const updateIndicator = useCallback(() => {
     const activeEl = cellRefs.current.get(activeCategory);
@@ -247,10 +288,10 @@ export default function CategoryRail({
     }
   };
 
-  // Mouse Wheel Horizontal Passthrough
+  // Horizontal wheel scroll only when Shift is held (preserves smooth vertical page scrolling)
   const handleWheel = (e: React.WheelEvent) => {
     if (!railRef.current) return;
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    if (e.shiftKey && Math.abs(e.deltaY) > 0) {
       stopMomentum();
       railRef.current.scrollLeft += e.deltaY * 0.85;
       checkScrollEdges();
@@ -260,6 +301,7 @@ export default function CategoryRail({
   // Click handler with drag safety
   const handleCategoryClick = (e: React.MouseEvent, cat: CategoryRailItem) => {
     if (hasDragged.current) {
+      hasDragged.current = false;
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -348,6 +390,7 @@ export default function CategoryRail({
                   else cellRefs.current.delete(cat.name);
                 }}
                 href={cat.href}
+                draggable={false}
                 onClick={(e) => handleCategoryClick(e, cat)}
                 aria-current={isActive ? 'page' : undefined}
                 data-category={cat.name}
@@ -386,13 +429,22 @@ export default function CategoryRail({
                       />
                       <circle className="mb-icon-accent" cx="24.6" cy="24.6" r="1.15" />
                     </svg>
+                  ) : failedImages[cat.id] ? (
+                    <span className="flex h-full w-full items-center justify-center rounded-full bg-[#EAF7D8] text-xs font-bold text-[#1c3a13] select-none">
+                      {cat.name.charAt(0).toUpperCase()}
+                    </span>
                   ) : (
                     <img
                       alt=""
                       aria-hidden="true"
+                      width={32}
+                      height={32}
+                      loading="lazy"
+                      decoding="async"
+                      draggable={false}
                       src={cat.image || `/images/categories/${cat.slug}.png`}
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                      onError={() => {
+                        setFailedImages((prev) => (prev[cat.id] ? prev : { ...prev, [cat.id]: true }));
                       }}
                     />
                   )}

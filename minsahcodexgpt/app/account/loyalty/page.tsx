@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma';
 import { LoyaltyClient } from '@/components/account/loyalty-client';
 import { LOYALTY_CONFIG } from '@/types/user';
 import { getFreeDeliveryThresholdConfig } from '@/lib/commerce/offer-engine/server';
+import { LOYALTY_REWARDS, parseLoyaltyCouponPoints } from '@/lib/loyalty-rewards';
 
 function buildLoyaltyTiers(dhakaThreshold: number) {
   return [
@@ -48,13 +49,7 @@ function buildLoyaltyTiers(dhakaThreshold: number) {
 
 const defaultLoyaltyTiers = buildLoyaltyTiers(500);
 
-const rewards = [
-  { id: '1', name: 'BDT 100 Off Coupon', points: 500, description: 'Get BDT 100 off your next purchase', category: 'discount' },
-  { id: '2', name: 'BDT 200 Off Coupon', points: 900, description: 'Get BDT 200 off your next purchase', category: 'discount' },
-  { id: '3', name: 'Free Shipping', points: 300, description: 'Free shipping on your next order', category: 'shipping' },
-  { id: '4', name: 'Premium Face Serum', points: 2500, description: 'Redeem our premium face serum', category: 'product' },
-  { id: '5', name: 'Beauty Box', points: 3000, description: 'Exclusive curated beauty box', category: 'product' },
-];
+const rewards = LOYALTY_REWARDS;
 
 function getTierName(points: number) {
   if (points >= 5000) {
@@ -69,6 +64,12 @@ function getTierName(points: number) {
 }
 
 async function getLoyaltyData(userId: string, tiers = defaultLoyaltyTiers) {
+  const redeemedCoupons = await prisma.coupon.findMany({
+    where: { description: { contains: `[uid:${userId}]` } },
+    orderBy: { createdAt: 'desc' },
+    take: 25,
+    select: { id: true, code: true, description: true, value: true, type: true, minPurchase: true, usageCount: true, usageLimit: true, endDate: true, isActive: true, createdAt: true },
+  });
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -218,6 +219,13 @@ async function getLoyaltyData(userId: string, tiers = defaultLoyaltyTiers) {
         },
       ];
     }),
+    ...redeemedCoupons.map((c) => ({
+      id: `voucher-${c.id}`,
+      type: 'redeemed' as const,
+      points: parseLoyaltyCouponPoints(c.description),
+      description: `Redeemed Voucher: ${c.code}`,
+      createdAt: c.createdAt,
+    })),
   ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const currentPoints = user.loyaltyPoints;
@@ -248,6 +256,13 @@ async function getLoyaltyData(userId: string, tiers = defaultLoyaltyTiers) {
       expiryDate: new Date(now.getTime() + LOYALTY_CONFIG.points_expiry_days * 24 * 60 * 60 * 1000),
     },
     transactions,
+    vouchers: redeemedCoupons.map((c) => ({
+      id: c.id,
+      code: c.code,
+      label: (c.description || '').replace(/\s*\[uid:[^\]]+\]/g, '').trim(),
+      used: (c.usageLimit ?? 1) <= c.usageCount,
+      expiresAt: c.endDate ? c.endDate.toISOString() : null,
+    })),
   };
 }
 
@@ -268,6 +283,7 @@ export default async function LoyaltyPage() {
       transactions={data.transactions}
       loyaltyTiers={loyaltyTiers}
       rewards={rewards}
+      initialVouchers={data.vouchers}
     />
   );
 }

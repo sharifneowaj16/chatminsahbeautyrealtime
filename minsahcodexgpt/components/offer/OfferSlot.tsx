@@ -68,7 +68,7 @@ export function OfferSlot({
             <button
               type="button"
               onClick={(e) => handleCopy(offer.code, e)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800 shadow-xs hover:bg-white active:scale-95 transition-all"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-white/80 px-3 py-1.5 text-[11px] cursor-pointer font-bold uppercase tracking-wider text-emerald-800 shadow-xs hover:bg-white active:scale-95 transition-all"
             >
               {copiedCode === offer.code ? (
                 <>
@@ -125,7 +125,7 @@ export function OfferSlot({
             <button
               type="button"
               onClick={(e) => handleCopy(offer.code, e)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#D5C6BA] bg-white px-3 py-1.5 text-xs font-bold text-[#2D1F18] shadow-xs hover:border-[#984B29] hover:text-[#984B29] active:scale-95 transition-all"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#D5C6BA] bg-white px-3.5 py-2 text-xs cursor-pointer font-bold text-[#2D1F18] shadow-xs hover:border-[#984B29] hover:text-[#984B29] active:scale-95 transition-all"
             >
               {copiedCode === offer.code ? (
                 <>

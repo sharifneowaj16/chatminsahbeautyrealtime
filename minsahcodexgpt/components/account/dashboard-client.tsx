@@ -56,6 +56,7 @@ interface DashboardData {
     createdAt: Date;
     itemCount: number;
   }>;
+  totalOrders?: number;
   wishlistItems: number;
   savedAddresses: number;
   unreadNotifications: number;
@@ -179,7 +180,7 @@ export function DashboardClient({ initialData, quickActions }: DashboardClientPr
               <button
                 type="button"
                 onClick={() => setIsBreakdownOpen(true)}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#141516] hover:bg-[#18191a] active:scale-95 px-2.5 py-1 text-xs font-medium text-[#828fff] border border-[#5e6ad2]/30 cursor-pointer transition-all"
+                className="mt-2.5 inline-flex items-center gap-1.5 min-h-10 rounded-xl bg-[#141516] hover:bg-[#18191a] active:scale-95 px-3 py-1.5 text-xs font-medium text-[#828fff] border border-[#5e6ad2]/30 cursor-pointer transition-all"
               >
                 <span>⭐ {memberLabel}</span>
                 <span className="text-[#62666d]">•</span>
@@ -254,7 +255,7 @@ export function DashboardClient({ initialData, quickActions }: DashboardClientPr
       {/* ── Bento Grid Stats Row ────────────────────────────────────────────── */}
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
         {[
-          { icon: <Package size={18} />, label: 'Total Orders', value: initialData.recentOrders.length, href: '/account/orders' },
+          { icon: <Package size={18} />, label: 'Total Orders', value: initialData.totalOrders ?? initialData.recentOrders.length, href: '/account/orders' },
           { icon: <Heart size={18} />, label: 'Saved Wishlist', value: initialData.wishlistItems, href: '/account/wishlist' },
           { icon: <MapPin size={18} />, label: 'Delivery Hubs', value: initialData.savedAddresses, href: '/account/addresses' },
         ].map((s) => (

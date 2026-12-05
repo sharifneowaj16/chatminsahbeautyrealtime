@@ -33,7 +33,7 @@ export function RiderNotesTextarea({
         value={notes}
         onChange={(e) => onChangeNotes(e.target.value)}
         placeholder="e.g. Leave with security guard on 3rd floor if not home, or call 15 mins before arrival..."
-        className="w-full bg-white border border-[#EADFD5] focus:border-emerald-700 text-[#2D1F18] text-xs rounded-2xl p-3 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-700 transition resize-none shadow-xs"
+        className="w-full bg-white border border-[#EADFD5] focus:border-emerald-700 text-[#2D1F18] text-base sm:text-sm rounded-2xl p-3 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-emerald-700 transition resize-none shadow-xs"
       />
 
       <div className="bg-[#FAF6F2] border border-[#EADFD5] rounded-xl p-2.5 flex items-center gap-2 text-[11px] text-emerald-900">

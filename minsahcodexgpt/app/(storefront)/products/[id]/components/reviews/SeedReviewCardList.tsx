@@ -237,7 +237,7 @@ export function SeedReviewCardList({
           ───────────────────────────────────────────────────────────── */}
       {lightboxPhoto && (
         <div
-          className="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[195] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => setLightboxPhoto(null)}
         >
           <div
@@ -247,7 +247,7 @@ export function SeedReviewCardList({
             <button
               type="button"
               onClick={() => setLightboxPhoto(null)}
-              className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black transition-colors z-10"
+              className="absolute top-3 right-3 w-10 h-10 rounded-full bg-black/60 cursor-pointer text-white flex items-center justify-center hover:bg-black transition-colors z-10"
             >
               <X className="w-4 h-4" />
             </button>
@@ -257,6 +257,7 @@ export function SeedReviewCardList({
                 src={safeImageUrl(lightboxPhoto)}
                 alt="Enlarged customer photo"
                 fill
+                sizes="(max-width: 640px) 320px, (max-width: 1024px) 480px, 600px"
                 className="object-contain"
               />
             </div>

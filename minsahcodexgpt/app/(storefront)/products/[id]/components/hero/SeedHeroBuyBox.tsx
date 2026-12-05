@@ -152,7 +152,7 @@ export default function SeedHeroBuyBox({
       updatedAt: new Date().toISOString(),
     });
     updateCommerceDebugSnapshot('funnel', {
-      flagKey: 'pdp-checkout-funnel-test',
+      flagKey: 'checkout-funnel-mode',
       activeFlow: funnelMode,
       source: 'experiment',
       distinctId: ph.distinctId ?? null,

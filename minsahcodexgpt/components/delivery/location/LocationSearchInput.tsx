@@ -22,7 +22,7 @@ export default function LocationSearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Search Dhaka area, road, or postal code..."
-        className="w-full pl-10 pr-10 py-3 rounded-full bg-[#efeeeb] text-[#1a1c1a] placeholder:text-[#5A615D]/70 text-xs font-medium border border-[#E2DED8]/60 focus:outline-none focus:border-[#4b6723] transition-all shadow-inner"
+        className="w-full pl-10 pr-10 py-3 rounded-full bg-[#efeeeb] text-[#1a1c1a] placeholder:text-[#5A615D]/70 text-base sm:text-xs font-medium border border-[#E2DED8]/60 focus:outline-none focus:border-[#4b6723] transition-all shadow-inner"
       />
       {value && (
         <button

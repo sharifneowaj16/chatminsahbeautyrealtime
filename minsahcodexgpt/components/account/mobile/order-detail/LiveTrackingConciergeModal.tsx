@@ -43,7 +43,7 @@ export default function LiveTrackingConciergeModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#efeeeb] flex items-center justify-center text-[#43483f]"
+            className="w-10 h-10 rounded-full cursor-pointer bg-[#efeeeb] flex items-center justify-center text-[#43483f]"
           >
             <X className="w-4 h-4" />
           </button>

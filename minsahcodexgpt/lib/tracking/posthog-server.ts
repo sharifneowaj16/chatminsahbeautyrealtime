@@ -24,13 +24,15 @@ export function getServerPostHogConfig() {
     process.env.NEXT_PUBLIC_POSTHOG_KEY ||
     ''
   ).trim();
-  const host = (
+  const rawHost = (
     process.env.POSTHOG_HOST ||
     process.env.NEXT_PUBLIC_POSTHOG_HOST ||
     'https://us.i.posthog.com'
   )
     .trim()
     .replace(/\/$/, '');
+  // Server-side posthog-node must always hit an absolute https:// PostHog ingestion host (never a relative browser proxy path)
+  const host = /^https?:\/\//i.test(rawHost) ? rawHost : 'https://us.i.posthog.com';
   const enabled = process.env.NEXT_PUBLIC_POSTHOG_ENABLED !== 'false' && Boolean(key);
   return { enabled, key, host };
 }

@@ -2,14 +2,14 @@ import React from 'react';
 import { Metadata } from 'next';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth/nextauth';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
 import { ReturnStatusMobileView } from '@/components/account/mobile/return-status/ReturnStatusMobileView';
 import { ReturnStatusData } from '@/components/account/mobile/return-status/types';
 
 export const metadata: Metadata = {
-  title: 'Return Tracking & QA Telemetry | Minsah Beauty',
-  description: 'Live Steadfast/Pathao courier return pickup tracking and bKash instant refund status.',
+  title: 'Return Tracking | Minsah Beauty',
+  description: 'Track your Minsah Beauty return request status and refund updates.',
 };
 
 export default async function ReturnTrackPage({
@@ -21,10 +21,9 @@ export default async function ReturnTrackPage({
   const session = await getServerSession(authOptions);
 
   if (!session?.user?.id) {
-    redirect(`/login?redirect=/account/returns/track/${id}`);
+    redirect(`/login?redirect=/account/returns/track/${encodeURIComponent(id)}`);
   }
 
-  // Find return by returnNumber or id
   const returnRecord = await prisma.return.findFirst({
     where: {
       OR: [{ id }, { returnNumber: id }],
@@ -35,104 +34,98 @@ export default async function ReturnTrackPage({
         select: {
           id: true,
           orderNumber: true,
+          paymentMethod: true,
+          shippingAddress: {
+            select: { street1: true, street2: true, city: true, state: true, phone: true },
+          },
         },
       },
       items: true,
     },
   });
 
-  const returnData: ReturnStatusData = returnRecord
-    ? {
-        returnNumber: returnRecord.returnNumber,
-        orderNumber: returnRecord.order.orderNumber,
-        orderId: returnRecord.order.id,
-        status: returnRecord.status.toLowerCase(),
-        refundAmount: Number(returnRecord.refundAmount),
-        paymentMethod: 'bKash Instant Refund',
-        accountNumber: '01712-***102',
-        pickupWindow: 'Today • 2:00 PM – 5:00 PM',
-        riderName: 'Tanvir Hossain (Steadfast Courier)',
-        riderPhone: '+880 1812-998877',
-        riderDistance: '1.2 km away',
-        etaMinutes: 25,
-        pickupAddress: {
-          street: 'House 42, Road 11, Block D',
-          area: 'Banani',
-          city: 'Dhaka',
-          note: 'Leave with building reception if unavailable',
-        },
-        items: returnRecord.items.map((it) => ({
-          name: it.name,
-          quantity: it.quantity,
-          price: Number(it.price),
-          image: null,
-          issueDescription: returnRecord.reason || 'Covered under Minsah 100% Authenticity Guarantee',
-        })),
-      }
-    : {
-        returnNumber: id.startsWith('#') ? id : `#RET-${id}`,
-        orderNumber: 'MB-88294-KR',
-        status: 'in_transit',
-        refundAmount: 2850,
-        paymentMethod: 'bKash Instant Refund',
-        accountNumber: '01712-***102',
-        pickupWindow: 'Today • 2:00 PM – 5:00 PM',
-        riderName: 'Tanvir Hossain (Steadfast Courier)',
-        riderPhone: '+880 1812-998877',
-        riderDistance: '1.2 km away',
-        etaMinutes: 25,
-        pickupAddress: {
-          street: 'House 42, Road 11, Block D',
-          area: 'Banani',
-          city: 'Dhaka',
-          note: 'Leave with building reception if unavailable',
-        },
-        items: [
-          {
-            name: 'Laneige Lip Sleeping Mask (Berry 20g)',
-            quantity: 1,
-            price: 1720,
-            image: '/images/categories/Skincare.png',
-            issueDescription: 'Broken seal upon unboxing • 100% Covered under Warranty',
-          },
-        ],
-        timeline: [
-          {
-            title: 'Return Request Approved',
-            description: 'Automated verification completed by Gulshan Hub system.',
-            timestamp: 'Oct 26, 10:15 AM',
-            status: 'completed',
-          },
-          {
-            title: 'Rider Assigned for Doorstep Pickup',
-            description: 'Steadfast rider Tanvir Hossain assigned for Banani pickup.',
-            timestamp: 'Oct 26, 11:30 AM',
-            status: 'active',
-          },
-          {
-            title: 'Gulshan-2 QA Inspection',
-            description: 'Product serial & batch verification at central hub.',
-            status: 'upcoming',
-          },
-          {
-            title: 'Instant bKash Refund Dispatched',
-            description: '৳2,850 will be credited directly to your bKash wallet.',
-            status: 'upcoming',
-          },
-        ],
-      };
+  if (!returnRecord) {
+    notFound();
+  }
+
+  const statusLower = returnRecord.status.toLowerCase();
+  const reqDateStr = returnRecord.requestDate.toLocaleDateString('en-BD', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const updDateStr = returnRecord.updatedAt.toLocaleDateString('en-BD', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const timeline: NonNullable<ReturnStatusData['timeline']> = [
+    {
+      title: 'Return Request Submitted',
+      description: returnRecord.reason,
+      timestamp: reqDateStr,
+      status: 'completed',
+    },
+    {
+      title: statusLower === 'rejected' ? 'Request Reviewed' : 'Team Verification & Approval',
+      description:
+        statusLower === 'pending'
+          ? 'Our support team is reviewing your request.'
+          : statusLower === 'rejected'
+            ? (returnRecord.adminNote || 'Request did not meet return criteria.')
+            : 'Approved for pickup / inspection.',
+      timestamp: statusLower !== 'pending' ? updDateStr : undefined,
+      status: statusLower === 'pending' ? 'active' : 'completed',
+    },
+    {
+      title: 'Pickup & Inspection',
+      description: 'Item received and verified at Minsah Beauty hub.',
+      status:
+        statusLower === 'processing'
+          ? 'active'
+          : statusLower === 'completed'
+            ? 'completed'
+            : 'upcoming',
+    },
+    {
+      title: 'Refund / Resolution Completed',
+      description: `৳${Number(returnRecord.refundAmount).toLocaleString()} refund / replacement finalized.`,
+      timestamp: statusLower === 'completed' ? updDateStr : undefined,
+      status: statusLower === 'completed' ? 'completed' : 'upcoming',
+    },
+  ];
+
+  const addr = returnRecord.order.shippingAddress;
+  const returnData: ReturnStatusData = {
+    returnNumber: returnRecord.returnNumber,
+    orderNumber: returnRecord.order.orderNumber,
+    orderId: returnRecord.order.id,
+    status: statusLower,
+    refundAmount: Number(returnRecord.refundAmount),
+    paymentMethod: (returnRecord.order.paymentMethod || 'cod').toUpperCase(),
+    accountNumber: addr?.phone || undefined,
+    pickupWindow: statusLower === 'completed' ? 'Completed' : 'Scheduled by support team',
+    pickupAddress: addr
+      ? {
+          street: [addr.street1, addr.street2].filter(Boolean).join(', '),
+          area: addr.city,
+          city: addr.state,
+        }
+      : undefined,
+    items: returnRecord.items.map((it) => ({
+      name: it.name,
+      quantity: it.quantity,
+      price: Number(it.price),
+      image: returnRecord.images[0] ?? null,
+      issueDescription: returnRecord.reason,
+    })),
+    timeline,
+  };
 
   return (
-    <div className="w-full">
-      {/* Mobile Form Factor */}
-      <div className="lg:hidden">
-        <ReturnStatusMobileView returnRecord={returnData} />
-      </div>
-
-      {/* Desktop View */}
-      <div className="hidden lg:block bg-white rounded-2xl shadow-sm border border-gray-100 p-6 max-w-3xl mx-auto">
-        <ReturnStatusMobileView returnRecord={returnData} />
-      </div>
+    <div className="w-full max-w-3xl mx-auto">
+      <ReturnStatusMobileView returnRecord={returnData} fullWidth />
     </div>
   );
 }

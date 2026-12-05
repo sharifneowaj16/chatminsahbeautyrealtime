@@ -8,8 +8,10 @@ import SavedAddressOptionList from './SavedAddressOptionList';
 import QuickDhakaZonePills from './QuickDhakaZonePills';
 import { SavedAddressItem, DeliveryZoneItem } from './types';
 import { useDeliveryLocation } from '@/contexts/DeliveryLocationContext';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function DeliveryLocationModal() {
+  const { user } = useAuth();
   const { savedLocation, saveLocation } = useDeliveryLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -20,9 +22,12 @@ export default function DeliveryLocationModal() {
   );
 
   useEffect(() => {
+    if (!isOpen || !user) return;
+    let active = true;
     async function loadAddresses() {
       try {
-        const res = await fetch('/api/addresses');
+        const res = await fetch('/api/addresses', { credentials: 'include' });
+        if (!active) return;
         if (res.ok) {
           const data = await res.json();
           const list = Array.isArray(data.addresses) ? data.addresses : [];
@@ -44,8 +49,9 @@ export default function DeliveryLocationModal() {
         console.warn('Failed to load user addresses', err);
       }
     }
-    loadAddresses();
-  }, []);
+    void loadAddresses();
+    return () => { active = false; };
+  }, [isOpen, user]);
 
   useEffect(() => {
     if (savedLocation?.area) {
@@ -66,7 +72,7 @@ export default function DeliveryLocationModal() {
   const commitLocation = (areaName: string, street: string) => {
     saveLocation({
       fullName: savedLocation?.fullName || 'Valued Customer',
-      phoneNumber: savedLocation?.phoneNumber || '+8801700000000',
+      phoneNumber: savedLocation?.phoneNumber || user?.phone || '',
       city: 'Dhaka',
       zone: 'Dhaka Metro',
       area: areaName,

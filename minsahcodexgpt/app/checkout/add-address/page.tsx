@@ -321,11 +321,11 @@ function AddAddressContent() {
             name="phoneNumber"
             value={formData.phoneNumber}
             onChange={handleInputChange}
-            placeholder="+880 1234 567890"
+            placeholder="017XXXXXXXX"
             required
             label="Phone Number"
             labelClassName="text-sm font-semibold text-minsah-dark"
-            className="rounded-xl border-minsah-accent py-3 focus:ring-2 focus:ring-minsah-primary"
+            className="rounded-xl border-minsah-accent py-3 text-base sm:text-sm focus:ring-2 focus:ring-minsah-primary"
           />
 
           {/* Full Name */}
@@ -334,11 +334,11 @@ function AddAddressContent() {
             name="fullName"
             value={formData.fullName}
             onChange={handleInputChange}
-            placeholder="John Doe"
+            placeholder="e.g. Nusrat Jahan"
             required
             label="Full Name"
             labelClassName="text-sm font-semibold text-minsah-dark"
-            className="rounded-xl border-minsah-accent py-3 focus:ring-2 focus:ring-minsah-primary"
+            className="rounded-xl border-minsah-accent py-3 text-base sm:text-sm focus:ring-2 focus:ring-minsah-primary"
           />
 
           <div className="grid grid-cols-2 gap-4">
@@ -358,7 +358,7 @@ function AddAddressContent() {
               required
               label="Pathao City"
               labelClassName="text-sm font-semibold text-minsah-dark"
-              className="rounded-xl border-minsah-accent py-3 focus:ring-2 focus:ring-minsah-primary"
+              className="rounded-xl border-minsah-accent py-3 text-base sm:text-sm focus:ring-2 focus:ring-minsah-primary"
               placeholder={isLoadingCities ? 'Loading Pathao cities...' : 'Select Pathao city'}
               error={
                 citiesError
@@ -387,7 +387,7 @@ function AddAddressContent() {
               required
               label="Pathao Zone"
               labelClassName="text-sm font-semibold text-minsah-dark"
-              className="rounded-xl border-minsah-accent py-3 focus:ring-2 focus:ring-minsah-primary"
+              className="rounded-xl border-minsah-accent py-3 text-base sm:text-sm focus:ring-2 focus:ring-minsah-primary"
               placeholder={
                 !formData.pathao_city_id
                   ? 'Select Pathao city first'
@@ -416,7 +416,7 @@ function AddAddressContent() {
             disabled={!formData.pathao_zone_id || isLoadingAreas}
             label="Pathao Area"
             labelClassName="text-sm font-semibold text-minsah-dark"
-            className="rounded-xl border-minsah-accent py-3 focus:ring-2 focus:ring-minsah-primary"
+            className="rounded-xl border-minsah-accent py-3 text-base sm:text-sm focus:ring-2 focus:ring-minsah-primary"
             placeholder={
               !formData.pathao_zone_id
                 ? 'Select Pathao zone first'

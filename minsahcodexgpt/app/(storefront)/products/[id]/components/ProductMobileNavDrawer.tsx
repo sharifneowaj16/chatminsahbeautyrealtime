@@ -183,7 +183,7 @@ export default function ProductMobileNavDrawer({
                         {item.code || item.category || 'Formulation'}
                       </span>
                       {item.badge && (
-                        <span className="rounded-full bg-emerald-400/20 px-1.5 py-0.2 text-[8.5px] font-semibold text-emerald-200">
+                        <span className="rounded-full bg-emerald-400/20 px-1.5 py-0.5 text-[8.5px] font-semibold text-emerald-200">
                           {item.badge}
                         </span>
                       )}

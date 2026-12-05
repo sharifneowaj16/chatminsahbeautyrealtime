@@ -10,7 +10,7 @@ interface ReviewSuccessFloatingToastProps {
 }
 
 export function ReviewSuccessFloatingToast({
-  orderNumber = 'MB-88294',
+  orderNumber = '',
   onDismiss,
   durationMs = 6000,
 }: ReviewSuccessFloatingToastProps) {
@@ -40,7 +40,7 @@ export function ReviewSuccessFloatingToast({
         <div className="flex items-start gap-3 z-10">
           <div className="relative w-10 h-10 rounded-full bg-[#EAF7D8] text-[#516d29] flex items-center justify-center shrink-0 shadow-sm">
             <CheckCircle2 className="w-5 h-5 text-[#4b6723]" />
-            <span className="absolute inset-0 rounded-full bg-[#4b6723]/20 animate-ping" />
+            
           </div>
 
           <div className="flex-1 min-w-0">
@@ -48,9 +48,11 @@ export function ReviewSuccessFloatingToast({
               <span className="text-[10px] text-[#4b6723] uppercase font-bold tracking-wider">
                 Successfully Received!
               </span>
-              <span className="text-[10px] text-[#43483f] font-mono font-semibold">
-                Order #{orderNumber}
-              </span>
+              {orderNumber ? (
+                <span className="text-[10px] text-[#43483f] font-mono font-semibold">
+                  Order #{orderNumber}
+                </span>
+              ) : null}
             </div>
             <h3 className="text-sm font-bold text-[#062402] leading-tight mt-0.5">
               Review Submitted Successfully!
@@ -63,7 +65,7 @@ export function ReviewSuccessFloatingToast({
           <button
             type="button"
             onClick={onDismiss}
-            className="w-7 h-7 rounded-full bg-[#F2F6F0] flex items-center justify-center text-[#43483f] hover:text-[#062402] transition-all shrink-0 active:scale-95"
+            className="w-10 h-10 rounded-full cursor-pointer bg-[#F2F6F0] flex items-center justify-center text-[#43483f] hover:text-[#062402] transition-all shrink-0 active:scale-95"
             aria-label="Close notification"
           >
             <X className="w-4 h-4" />

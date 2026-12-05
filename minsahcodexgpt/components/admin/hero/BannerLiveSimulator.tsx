@@ -27,7 +27,7 @@ export default function BannerLiveSimulator({ slides }: BannerLiveSimulatorProps
         </div>
 
         {/* View Switcher */}
-        <div className="flex items-center gap-1 bg-white dark:bg-stone-800 p-1 rounded-lg border border-stone-200">
+        <div className="flex items-center gap-1 bg-[#10121b] p-1 rounded-lg border border-[#232636]">
           <button
             type="button"
             onClick={() => setViewMode('mobile')}
@@ -62,11 +62,11 @@ export default function BannerLiveSimulator({ slides }: BannerLiveSimulatorProps
       ) : (
         <div className="overflow-hidden flex justify-center py-2">
           {viewMode === 'mobile' ? (
-            <div className="w-[390px] border border-stone-300 rounded-[28px] p-2 bg-white dark:bg-stone-950 shadow-md">
+            <div className="w-[390px] border border-[#232636] rounded-[28px] p-2 bg-[#090a0f] shadow-md">
               <MobileHeroSlider slides={activeSlides} intervalMs={3000} />
             </div>
           ) : (
-            <div className="w-full bg-white dark:bg-stone-950 p-3 rounded-xl border border-stone-300 shadow-md">
+            <div className="w-full bg-[#090a0f] p-3 rounded-xl border border-[#232636] shadow-md">
               {/* Force desktop slider visibility in desktop simulator */}
               <div className="block">
                 <DesktopHeroSlider slides={activeSlides} intervalMs={3000} />

@@ -197,7 +197,7 @@ export function SeedTimelineList({
               <div className="relative flex items-center justify-center mt-[10px] w-4 h-4">
                 {/* Glowing Aura Ring for Current/Active Milestone */}
                 {isCurrentMilestone && (
-                  <span className="absolute w-5 h-5 rounded-full bg-[#1C3A13]/20 animate-ping duration-1000 pointer-events-none" />
+                  <span className="absolute w-5 h-5 rounded-full bg-[#1C3A13]/15 pointer-events-none" />
                 )}
 
                 {/* Milestone Dot */}

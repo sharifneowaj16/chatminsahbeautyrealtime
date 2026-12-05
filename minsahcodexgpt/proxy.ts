@@ -376,7 +376,54 @@ function buildPublicRedirectUrl(request: NextRequest, pathWithQuery: string): UR
   return new URL(pathWithQuery, `${proto}://${cleanHost}`);
 }
 
+// Official PostHog Next.js 16 Reverse Proxy (strips app cookies & auth headers, preserves GeoIP)
+function handlePostHogProxy(request: NextRequest): NextResponse {
+  const url = request.nextUrl.clone();
+  const rawHost = (
+    process.env.POSTHOG_HOST ||
+    process.env.NEXT_PUBLIC_POSTHOG_HOST ||
+    'https://us.i.posthog.com'
+  ).trim();
+  const isEu = /eu\.i\.posthog\.com|eu\.posthog\.com/i.test(rawHost);
+  const isAssetPath =
+    url.pathname.startsWith('/ingest/static/') ||
+    url.pathname.startsWith('/ingest/array/');
+  const hostname = isAssetPath
+    ? isEu
+      ? 'eu-assets.i.posthog.com'
+      : 'us-assets.i.posthog.com'
+    : isEu
+      ? 'eu.i.posthog.com'
+      : 'us.i.posthog.com';
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('host', hostname);
+  requestHeaders.delete('cookie');
+  if (!/^Bearer ph[csx]_/i.test(requestHeaders.get('authorization') ?? '')) {
+    requestHeaders.delete('authorization');
+  }
+  const clientIp =
+    request.headers.get('cf-connecting-ip')?.trim() ||
+    request.headers.get('true-client-ip')?.trim() ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  if (clientIp) {
+    requestHeaders.set('x-forwarded-for', clientIp);
+  }
+
+  url.protocol = 'https';
+  url.hostname = hostname;
+  url.port = '443';
+  url.pathname = url.pathname.replace(/^\/ingest/, '') || '/';
+
+  return NextResponse.rewrite(url, {
+    request: { headers: requestHeaders },
+  });
+}
+
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/ingest')) {
+    return handlePostHogProxy(request);
+  }
   const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
     .split(',')[0]
     .trim()
@@ -467,7 +514,8 @@ export const config = {
   matcher: [
     '/admin/:path*',
     '/account/:path*',
+    '/ingest/:path*',
     '/api/:path*',
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.jpg$|.*\\.jpeg$|.*\\.gif$|.*\\.svg$|.*\\.ico$).*)',
+    '/((?!ingest|_next/static|_next/image|favicon.ico|.*\\.png$|.*\\.jpg$|.*\\.jpeg$|.*\\.gif$|.*\\.svg$|.*\\.ico$).*)',
   ],
 };

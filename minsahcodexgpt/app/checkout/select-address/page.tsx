@@ -47,7 +47,7 @@ export default function SelectAddressPage() {
               hideLabel
               leading={<MapPin size={20} aria-hidden="true" />}
               containerClassName="flex-1"
-              className="border-0 bg-transparent p-0 text-sm text-minsah-dark shadow-none focus:outline-none focus:ring-0"
+              className="border-0 bg-transparent p-0 text-base sm:text-sm text-minsah-dark shadow-none focus:outline-none focus:ring-0"
             />
           </div>
         </div>

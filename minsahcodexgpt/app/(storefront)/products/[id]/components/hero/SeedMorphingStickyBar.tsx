@@ -403,7 +403,7 @@ export default function SeedMorphingStickyBar({
           >
             <span
               style={{
-                fontFamily: '"Seed Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                fontFamily: 'var(--font-seed-sans), "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontWeight: 500,
                 color: '#fcfcf7',
               }}
@@ -428,7 +428,7 @@ export default function SeedMorphingStickyBar({
               onClick={handleCtaClick}
               disabled={(!needsVariantSelection && !offer.canPurchase) || isAdding}
               style={{
-                fontFamily: '"Seed Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                fontFamily: 'var(--font-seed-sans), "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontWeight: 650,
               }}
               className="group flex items-center justify-center gap-1.5 px-3.5 md:px-5 min-w-[96px] md:min-w-[120px] h-[40px] md:h-[48px] rounded-full bg-white hover:bg-stone-100 text-[#1c3a13] font-bold text-xs md:text-sm tracking-tight shadow-[0_2px_10px_rgba(0,0,0,0.25)] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
@@ -436,7 +436,7 @@ export default function SeedMorphingStickyBar({
             >
               {isAdding ? (
                 <span className="flex items-center gap-1">
-                  <Check size={16} className="text-emerald-700 animate-bounce" />
+                  <Check size={16} className="text-emerald-700 transition-transform duration-300" />
                   <span>Added!</span>
                 </span>
               ) : needsVariantSelection ? (

@@ -100,15 +100,15 @@ export function ReviewFormClient({
       }
 
       setSubmittedData({
-        orderNumber: 'MB-88294',
+        orderNumber: String(data.orderNumber || ''),
         productName: product.name,
-        productImage: product.image || '/images/products/laneige-lip.png',
+        productImage: product.image || '',
         rating,
         comment: comment.trim(),
-        photosCount: 2,
-        earnedPoints: 50,
-        totalPointsBalance: 900,
-        reviewId: String(data.id || reviewId || '882'),
+        photosCount: 0,
+        earnedPoints: mode === 'edit' ? 0 : Number(data.earnedPoints ?? 0),
+        totalPointsBalance: Number(data.totalPointsBalance ?? 0),
+        reviewId: String(data.id || data.review?.id || reviewId || ''),
       });
       router.refresh();
     } catch (error) {
@@ -175,7 +175,7 @@ export function ReviewFormClient({
                   key={value}
                   type="button"
                   onClick={() => setRating(value)}
-                  className="p-1.5 hover:scale-110 transition-transform cursor-pointer"
+                  className="w-11 h-11 inline-flex items-center justify-center rounded-xl hover:bg-[#141516] active:scale-95 transition-all cursor-pointer"
                   aria-label={`Rate ${value} star${value > 1 ? 's' : ''}`}
                 >
                   <Star

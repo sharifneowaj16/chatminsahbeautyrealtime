@@ -6,7 +6,7 @@ import { DashboardClient } from '@/components/account/dashboard-client';
 
 // Fetch real dashboard data from DB
 async function getDashboardData(userId: string) {
-  const [recentOrders, wishlistCount, addressCount, user] = await Promise.all([
+  const [recentOrders, totalOrdersCount, wishlistCount, addressCount] = await Promise.all([
     prisma.order.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
@@ -20,12 +20,9 @@ async function getDashboardData(userId: string) {
         items: { select: { quantity: true } },
       },
     }),
+    prisma.order.count({ where: { userId } }),
     prisma.wishlistItem.count({ where: { userId } }),
     prisma.address.count({ where: { userId } }),
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: { loyaltyPoints: true, createdAt: true },
-    }),
   ]);
 
   return {
@@ -37,6 +34,7 @@ async function getDashboardData(userId: string) {
       createdAt: o.createdAt,
       itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
     })),
+    totalOrders: totalOrdersCount,
     wishlistItems: wishlistCount,
     savedAddresses: addressCount,
     unreadNotifications: 0,

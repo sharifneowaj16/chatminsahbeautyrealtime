@@ -243,14 +243,14 @@ export function OrdersClient({ initialOrders }: OrdersClientProps) {
             placeholder="Search by order # or product..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full h-11 pl-10 pr-4 bg-[#141516] border border-[#23252a] rounded-xl text-xs sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] transition-colors"
+            className="w-full h-11 pl-10 pr-4 bg-[#141516] border border-[#23252a] rounded-xl text-base sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] transition-colors"
           />
         </div>
         <div className="sm:w-48">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full h-11 px-3 bg-[#141516] border border-[#23252a] rounded-xl text-xs sm:text-sm text-[#f7f8f8] focus:outline-none focus:border-[#5e6ad2] transition-colors cursor-pointer"
+            className="w-full h-11 px-3 bg-[#141516] border border-[#23252a] rounded-xl text-base sm:text-sm text-[#f7f8f8] focus:outline-none focus:border-[#5e6ad2] transition-colors cursor-pointer"
           >
             <option value="all">All Status</option>
             <option value="pending">Pending</option>
@@ -328,7 +328,7 @@ export function OrdersClient({ initialOrders }: OrdersClientProps) {
                   </div>
                   <Link
                     href={`/account/orders/${order.id}`}
-                    className="inline-flex items-center justify-center h-9 px-3.5 bg-[#141516] hover:bg-[#18191a] border border-[#23252a] rounded-xl text-xs font-medium text-[#f7f8f8] transition-all"
+                    className="inline-flex items-center justify-center h-10 px-4 bg-[#141516] hover:bg-[#18191a] border border-[#23252a] rounded-xl text-xs font-medium text-[#f7f8f8] transition-all"
                   >
                     <span>Details</span>
                     <ChevronRight className="w-3.5 h-3.5 ml-1 text-[#8a8f98]" />
@@ -368,7 +368,7 @@ export function OrdersClient({ initialOrders }: OrdersClientProps) {
                         {order.canReview && (
                           <Link
                             href={`/account/reviews/write?productId=${item.productId}&orderId=${order.id}`}
-                            className="inline-flex items-center text-[11px] font-medium text-[#828fff] hover:underline mt-1"
+                            className="inline-flex items-center gap-1 min-h-9 px-2.5 rounded-lg bg-[#5e6ad2]/15 border border-[#5e6ad2]/30 text-xs font-medium text-[#828fff] hover:bg-[#5e6ad2]/25 mt-1.5 transition-colors"
                           >
                             <Star className="w-3 h-3 mr-1 text-amber-400 fill-amber-400" />
                             Review

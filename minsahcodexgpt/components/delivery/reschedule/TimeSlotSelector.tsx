@@ -76,7 +76,7 @@ export function TimeSlotSelector({
                   >
                     <span>{slot.labelEnglish}</span>
                     {slot.isPopular && (
-                      <span className="text-[9px] bg-emerald-100 text-emerald-900 px-1.5 py-0.2 rounded font-extrabold border border-emerald-200">
+                      <span className="text-[9px] bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-extrabold border border-emerald-200">
                         Popular
                       </span>
                     )}

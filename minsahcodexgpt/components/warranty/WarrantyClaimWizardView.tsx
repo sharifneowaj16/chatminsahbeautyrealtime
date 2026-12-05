@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Loader2 } from 'lucide-react';
 import WarrantyClaimHeroBanner from './WarrantyClaimHeroBanner';
 import WarrantyStepIndicator from './WarrantyStepIndicator';
 import WarrantyProductSelector from './WarrantyProductSelector';
@@ -14,69 +14,143 @@ import WarrantyPickupAddressBar from './WarrantyPickupAddressBar';
 import WarrantyClaimSubmitFooter from './WarrantyClaimSubmitFooter';
 import { WarrantyEligibleProduct, WarrantyReasonId, WarrantyResolutionType, WarrantyStep } from './types';
 
+interface UploadedPhoto {
+  key: string;
+  url: string;
+}
+
 export default function WarrantyClaimWizardView() {
   const router = useRouter();
   const [products, setProducts] = useState<WarrantyEligibleProduct[]>([]);
+  const [pickupAddressLabel, setPickupAddressLabel] = useState('Loading your saved shipping address...');
+  const [loading, setLoading] = useState(true);
   const [selectedProductId, setSelectedProductId] = useState('');
   const [selectedReason, setSelectedReason] = useState<WarrantyReasonId>('broken_dropper');
   const [note, setNote] = useState('');
-  const [hasPhoto, setHasPhoto] = useState(false);
+  const [photos, setPhotos] = useState<UploadedPhoto[]>([]);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [selectedResolution, setSelectedResolution] = useState<WarrantyResolutionType>('replacement');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [submittedClaimNumber, setSubmittedClaimNumber] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    async function fetchOrders() {
+    let active = true;
+    async function loadWarrantyEligibility() {
       try {
-        const res = await fetch('/api/orders');
-        if (res.ok) {
-          const data = await res.json();
-          const orders = Array.isArray(data.orders) ? data.orders : (Array.isArray(data) ? data : []);
-          const eligible: WarrantyEligibleProduct[] = [];
-          for (const order of orders) {
-            const items = order.items || order.orderItems || [];
-            for (const item of items) {
-              eligible.push({
-                id: item.id || item.productId || `item-${eligible.length}`,
-                name: item.product?.title || item.title || item.name || 'Beauty Product',
-                image: item.product?.thumbnail || item.image || '/placeholder-product.png',
-                size: item.variant?.title || item.size || 'Standard',
-                orderNumber: order.orderNumber || order.id || 'MB',
-                daysRemaining: 14,
-              });
-            }
-          }
-          setProducts(eligible);
-          if (eligible.length > 0) {
-            setSelectedProductId(eligible[0].id);
-          }
+        const res = await fetch('/api/warranty', { credentials: 'include', cache: 'no-store' });
+        if (!res.ok) throw new Error('Unable to load eligible orders');
+        const data = await res.json();
+        if (!active) return;
+        const list: WarrantyEligibleProduct[] = Array.isArray(data.eligibleProducts) ? data.eligibleProducts : [];
+        setProducts(list);
+        if (list.length > 0) {
+          const urlOrderId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('orderId') : null;
+          const matching = urlOrderId ? list.find((p) => p.orderId === urlOrderId) : null;
+          setSelectedProductId((matching || list[0]).id);
+        }
+        if (typeof data.pickupAddressLabel === 'string') {
+          setPickupAddressLabel(data.pickupAddressLabel);
         }
       } catch (err) {
-        console.warn('Failed to load eligible warranty products', err);
+        if (active) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to load eligible orders');
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     }
-    fetchOrders();
+    void loadWarrantyEligibility();
+    return () => { active = false; };
   }, []);
 
-  // Dynamic step indicator
   let currentStep: WarrantyStep = 1;
   if (selectedProductId && selectedReason) currentStep = 2;
   if (selectedProductId && selectedReason && selectedResolution) currentStep = 3;
 
-  const handleSubmit = () => {
+  const handleUploadPhotos = async (fileList: FileList) => {
+    const remaining = 4 - photos.length;
+    if (remaining <= 0) return;
+    setErrorMessage('');
+    setUploadingPhotos(true);
+    try {
+      const files = Array.from(fileList).slice(0, remaining);
+      const uploaded: UploadedPhoto[] = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('image', file);
+        const res = await fetch('/api/returns/upload', {
+          method: 'POST',
+          credentials: 'include',
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `Failed to upload ${file.name}`);
+        uploaded.push({ key: data.key, url: data.url });
+      }
+      setPhotos((prev) => [...prev, ...uploaded]);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to upload photo');
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const handleRemovePhoto = async (photo: UploadedPhoto) => {
+    try {
+      await fetch(`/api/returns/upload?key=${encodeURIComponent(photo.key)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+    } catch {
+      // Ignore storage cleanup error
+    }
+    setPhotos((prev) => prev.filter((p) => p.key !== photo.key));
+  };
+
+  const handleSubmit = async () => {
+    const selectedItem = products.find((p) => p.id === selectedProductId);
+    if (!selectedItem || !selectedItem.orderId) {
+      setErrorMessage('Please select an eligible delivered or shipped product first.');
+      return;
+    }
+
+    setErrorMessage('');
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      const res = await fetch('/api/warranty', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          orderId: selectedItem.orderId,
+          orderItemId: selectedItem.orderItemId || selectedItem.id,
+          reasonId: selectedReason,
+          resolutionType: selectedResolution,
+          note: note.trim(),
+          images: photos.map((p) => p.url),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to submit warranty claim');
+      }
+      setSubmittedClaimNumber(data.claim?.claimNumber || null);
       setIsSuccess(true);
       setTimeout(() => {
         router.push('/account/warranty');
-      }, 1500);
-    }, 1200);
+        router.refresh();
+      }, 1200);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Failed to submit warranty claim');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className="w-full space-y-6 overflow-x-hidden text-[#f7f8f8]">
-      {/* ── Top Header ──────────────────────────────────────────────────────── */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
           <Link
@@ -102,15 +176,29 @@ export default function WarrantyClaimWizardView() {
         </span>
       </div>
 
-      {/* ── Main Form Body ──────────────────────────────────────────────────── */}
+      {errorMessage && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
+          {errorMessage}
+        </div>
+      )}
+
       <div className="space-y-4">
         <WarrantyClaimHeroBanner />
         <WarrantyStepIndicator currentStep={currentStep} />
-        <WarrantyProductSelector
-          products={products}
-          selectedProductId={selectedProductId}
-          onSelect={setSelectedProductId}
-        />
+
+        {loading ? (
+          <div className="rounded-2xl p-8 bg-[#0f1011] border border-[#23252a] flex items-center justify-center gap-2 text-xs text-[#8a8f98]">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Checking your eligible orders...</span>
+          </div>
+        ) : (
+          <WarrantyProductSelector
+            products={products}
+            selectedProductId={selectedProductId}
+            onSelect={setSelectedProductId}
+          />
+        )}
+
         <WarrantyReasonSelector
           selectedReason={selectedReason}
           onSelectReason={setSelectedReason}
@@ -118,24 +206,26 @@ export default function WarrantyClaimWizardView() {
           onNoteChange={setNote}
         />
         <WarrantyPhotoUploader
-          hasUploadedPhoto={hasPhoto}
-          onRemovePhoto={() => setHasPhoto(false)}
-          onAddPhoto={() => setHasPhoto(true)}
+          photos={photos}
+          uploading={uploadingPhotos}
+          onSelectFiles={handleUploadPhotos}
+          onRemovePhoto={handleRemovePhoto}
         />
         <WarrantyResolutionPicker
           selectedResolution={selectedResolution}
           onSelect={setSelectedResolution}
         />
         <WarrantyPickupAddressBar
-          addressLabel="Banani Delivery Hub / Customer Doorstep"
+          addressLabel={pickupAddressLabel}
           onChangeLocation={() => {
-            window.dispatchEvent(new CustomEvent('minsah:open-location-modal'));
+            router.push('/account/addresses');
           }}
         />
-
         <WarrantyClaimSubmitFooter
           isSubmitting={isSubmitting}
           isSuccess={isSuccess}
+          disabled={loading || products.length === 0 || !selectedProductId || uploadingPhotos}
+          submittedClaimNumber={submittedClaimNumber}
           onSubmit={handleSubmit}
         />
       </div>

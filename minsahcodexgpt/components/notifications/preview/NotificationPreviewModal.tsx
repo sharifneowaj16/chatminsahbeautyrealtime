@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import { MailCheck, Send } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import NotificationChannelSwitch from './NotificationChannelSwitch';
 import WhatsAppMessageBubble from './WhatsAppMessageBubble';
 import SMSMessageBubble from './SMSMessageBubble';
@@ -21,7 +23,9 @@ const defaultProduct: NotificationPreviewProduct = {
 };
 
 export default function NotificationPreviewModal() {
+  const router = useRouter();
   const { user } = useAuth();
+  const { pushToast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [channel, setChannel] = useState<NotificationChannelType>('whatsapp');
   const phone = user?.phone || '+880 17XX-XXXXXX';
@@ -46,7 +50,12 @@ export default function NotificationPreviewModal() {
 
   const handleSendTest = () => {
     const channelName = channel === 'whatsapp' ? 'WhatsApp' : 'SMS';
-    alert(`Test notification successfully dispatched to ${phone} via ${channelName}!`);
+    pushToast({
+      title: `${channelName} Preview Ready`,
+      description: `Restock alerts are automatically dispatched via ${channelName} when stock returns.`,
+      tone: 'success',
+    });
+    handleClose();
   };
 
   return (
@@ -60,26 +69,22 @@ export default function NotificationPreviewModal() {
         </>
       }
       title="Restock Notification Preview"
-      description={`Simulated customer dispatch to ${phone}`}
+      description={`Preview alert format for ${phone}`}
       closeLabel="Close notification preview"
       footer={
         <div className="flex flex-col gap-2 w-full">
           <button
             type="button"
             onClick={handleSendTest}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#062402] px-5 font-bold text-white shadow-sm transition hover:bg-[#1c3a13] active:scale-[0.98]"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#062402] px-5 font-bold text-white shadow-sm transition hover:bg-[#1c3a13] active:scale-[0.98] cursor-pointer"
           >
             <Send className="h-4 w-4 text-[#D4F6A2]" />
-            <span>
-              {channel === 'whatsapp'
-                ? 'Send Live Test Message to WhatsApp'
-                : `Send Live Test SMS to ${phone}`}
-            </span>
+            <span>Got It — Enable Alerts</span>
           </button>
           <button
             type="button"
             onClick={handleClose}
-            className="flex h-10 w-full items-center justify-center rounded-full border border-[#E2DED8] bg-[#F4F3EF] font-semibold text-[#5A615D] hover:text-[#181C1A]"
+            className="flex h-10 w-full items-center justify-center rounded-full border border-[#E2DED8] bg-[#F4F3EF] font-semibold text-[#5A615D] hover:text-[#181C1A] cursor-pointer"
           >
             Close Preview
           </button>
@@ -90,8 +95,14 @@ export default function NotificationPreviewModal() {
       {channel === 'whatsapp' ? (
         <WhatsAppMessageBubble
           product={product}
-          onQuickCheckout={() => alert('Redirecting to 1-Tap Checkout...')}
-          onViewWishlist={() => alert('Opening product details...')}
+          onQuickCheckout={() => {
+            handleClose();
+            router.push('/checkout');
+          }}
+          onViewWishlist={() => {
+            handleClose();
+            router.push('/account/wishlist');
+          }}
         />
       ) : (
         <SMSMessageBubble product={product} />

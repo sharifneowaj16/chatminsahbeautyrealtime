@@ -119,7 +119,7 @@ export default function ProductShopDrawer({
                     {item.code || item.category || 'Formulation'}
                   </span>
                   {item.badge && (
-                    <span className="inline-flex items-center rounded-full bg-emerald-400/20 border border-emerald-400/30 px-1.5 py-0.2 text-[9px] font-semibold text-emerald-200">
+                    <span className="inline-flex items-center rounded-full bg-emerald-400/20 border border-emerald-400/30 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-200">
                       {item.badge}
                     </span>
                   )}

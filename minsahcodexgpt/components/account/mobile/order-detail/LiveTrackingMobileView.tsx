@@ -36,23 +36,22 @@ export default function LiveTrackingMobileView({
   const handleReorder = async () => {
     try {
       const drawerIntentId = registerAddIntent();
-      const firstItem = orderData.items[0];
-      if (firstItem) {
-        await addItem({
-          id: firstItem.id,
-          productId: firstItem.id,
-          name: firstItem.title,
-          price: firstItem.price,
-          quantity: 1,
-          image: firstItem.image,
-        });
-        openForSuccessfulAdd(drawerIntentId, {
-          id: firstItem.id,
-          name: firstItem.title,
-          price: firstItem.price,
-          quantity: 1,
-          image: firstItem.image,
-        }, 1);
+      const addedItems = [];
+      for (const item of orderData.items) {
+        const pid = item.productId || item.id;
+        const cartPayload = {
+          id: pid,
+          productId: pid,
+          name: item.title,
+          price: item.price,
+          quantity: item.quantity || 1,
+          image: item.image,
+        };
+        const ok = await addItem(cartPayload);
+        if (ok) addedItems.push(cartPayload);
+      }
+      if (addedItems[0]) {
+        openForSuccessfulAdd(drawerIntentId, addedItems[0], addedItems[0].quantity);
       }
     } catch {
       // Graceful fallback
@@ -116,10 +115,11 @@ export default function LiveTrackingMobileView({
       <DeliveryRescheduleModal
         isOpen={isRescheduleOpen}
         onClose={() => setIsRescheduleOpen(false)}
+        orderId={orderData.orderId}
         orderNumber={orderData.orderNumber}
         currentSchedule={{
-          date: 'Today, 15 November (Friday)',
-          timeSlot: '1pm - 5pm',
+          date: orderData.eta || 'Scheduled Delivery',
+          timeSlot: '01:00 PM – 05:00 PM',
         }}
       />
     </div>

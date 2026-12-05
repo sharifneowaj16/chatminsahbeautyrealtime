@@ -25,7 +25,7 @@ export function DispatchDestinationCard({
             <span className="text-xs font-bold text-[#2D1F18]">
               Dispatch Destination
             </span>
-            <span className="text-[10px] bg-emerald-100 text-emerald-900 px-1.5 py-0.2 rounded font-bold border border-emerald-200">
+            <span className="text-[10px] bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
               {address.label}
             </span>
           </div>
@@ -42,7 +42,7 @@ export function DispatchDestinationCard({
         <button
           type="button"
           onClick={onChangeAddress}
-          className="text-xs font-bold text-emerald-800 hover:text-emerald-900 flex items-center gap-0.5 transition underline-offset-4 hover:underline py-1 px-2 rounded-lg hover:bg-[#FAF6F2] shrink-0 cursor-pointer"
+          className="text-xs font-bold text-emerald-800 hover:text-emerald-900 flex items-center gap-0.5 transition underline-offset-4 hover:underline min-h-10 px-3 rounded-xl inline-flex items-center hover:bg-[#FAF6F2] shrink-0 cursor-pointer"
         >
           <span>Change</span>
           <ChevronRight className="w-3.5 h-3.5" />

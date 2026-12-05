@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { AlertTriangle, Receipt, ShieldCheck, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Package, Receipt, ShieldCheck, RefreshCw } from 'lucide-react';
 import WarrantyTelemetryStepper from './WarrantyTelemetryStepper';
 import { WarrantyActiveClaim } from './types';
 
@@ -36,13 +36,11 @@ export default function WarrantyActiveClaimCard({ claim }: WarrantyActiveClaimCa
       {/* Product Preview Block */}
       <div className="p-3.5 rounded-2xl bg-[#141516] border border-[#23252a] flex items-center gap-3.5">
         <div className="relative w-16 h-16 rounded-xl bg-[#0f1011] overflow-hidden shrink-0 border border-[#23252a]">
-          <Image
-            src={claim.productImage}
-            alt={claim.productName}
-            fill
-            sizes="64px"
-            className="object-cover"
-          />
+          {claim.productImage ? (
+            <Image src={claim.productImage} alt={claim.productName} fill sizes="64px" className="object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center"><Package className="w-6 h-6 text-[#62666d]" /></div>
+          )}
         </div>
         <div className="flex flex-col min-w-0 flex-1">
           <span className="text-sm font-semibold text-[#f7f8f8] truncate">
@@ -61,9 +59,7 @@ export default function WarrantyActiveClaimCard({ claim }: WarrantyActiveClaimCa
       {/* Telemetry Stepper */}
       <WarrantyTelemetryStepper
         currentStep={claim.currentStep}
-        riderName={claim.assignedRiderName}
         hubName={claim.assignedHub}
-        scheduledWindow={claim.scheduledTimeWindow}
       />
 
       {/* Guaranteed Resolution Ribbon */}

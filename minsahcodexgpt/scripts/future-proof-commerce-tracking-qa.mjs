@@ -223,8 +223,25 @@ check('SECURITY', 'Buy-Now orders API filters deletedAt: null, active variants &
   buyNowOrdersSrc.includes('isActive: true, deletedAt: null') &&
   buyNowOrdersSrc.includes('resolveProductOffer('));
 
-check('POSTHOG_SPEC', 'PostHog server order events attach official $feature/pdp-checkout-funnel-test flag property',
-  phOrders.includes("'$feature/pdp-checkout-funnel-test': resolvedCheckoutFlow"));
+const nextCfgSrc = read('next.config.ts');
+const phServerSrc = read('lib/tracking/posthog-server.ts');
+const metaRefundSrc = read('lib/tracking/meta-capi-refund.ts');
+
+check('POSTHOG_SPEC', 'PostHog server order events attach live $feature/checkout-funnel-mode flag property',
+  phOrders.includes("'$feature/checkout-funnel-mode': resolvedCheckoutFlow"));
+
+check('POSTHOG_SPEC', 'PostHog Next.js 16 proxy.ts reverse proxy strips cookies, forwards Bearer ph_ & GeoIP, sets ui_host, autocapture=true & server https guard',
+  proxySrc.includes('function handlePostHogProxy(') &&
+  proxySrc.includes("requestHeaders.delete('cookie')") &&
+  proxySrc.includes('us-assets.i.posthog.com') &&
+  proxySrc.includes("'/ingest/:path*'") &&
+  nextCfgSrc.includes('skipTrailingSlashRedirect: true') &&
+  phClient.includes('ui_host: uiHost') &&
+  phClient.includes('autocapture: true') &&
+  phServerSrc.includes('/^https?:\\/\\//i.test(rawHost)'));
+
+check('META_SPEC', 'Meta CAPI Refund rejects synthetic guest emails & placeholder locations before hashing',
+  metaRefundSrc.includes('@guest\\.') && metaRefundSrc.includes('normalizePiiLocationValue'));
 
 const debugStoreSrc = read('lib/tracking/commerce-debug-store.ts');
 const allPixelsSrc = read('lib/tracking/pixels/AllPixels.tsx');

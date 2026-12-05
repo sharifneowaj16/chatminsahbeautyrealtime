@@ -229,7 +229,7 @@ export async function captureOrderLifecycleToPostHog(params: {
         ...(resolvedCheckoutFlow === 'add_to_cart' ||
         resolvedCheckoutFlow === 'buy_now_modal' ||
         resolvedCheckoutFlow === 'inline_checkout'
-          ? { '$feature/pdp-checkout-funnel-test': resolvedCheckoutFlow }
+          ? { '$feature/checkout-funnel-mode': resolvedCheckoutFlow }
           : {}),
         lifecycle_source: params.source,
         product_ids: order.items.map((i) => i.productId).filter(Boolean).slice(0, 20),

@@ -34,7 +34,7 @@ export function RescheduleReasonDropdown({
           id="reschedule-reason-select"
           value={selectedReason}
           onChange={(e) => onSelectReason(e.target.value)}
-          className="w-full bg-white border border-[#EADFD5] focus:border-emerald-700 text-[#2D1F18] text-xs rounded-2xl p-3.5 pr-10 appearance-none focus:outline-none focus:ring-1 focus:ring-emerald-700 transition cursor-pointer shadow-xs"
+          className="w-full bg-white border border-[#EADFD5] focus:border-emerald-700 text-[#2D1F18] text-base sm:text-sm rounded-2xl p-3.5 pr-10 appearance-none focus:outline-none focus:ring-1 focus:ring-emerald-700 transition cursor-pointer shadow-xs"
         >
           {RESCHEDULE_REASONS.map((r) => (
             <option key={r.value} value={r.value}>

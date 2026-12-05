@@ -8,7 +8,7 @@ interface OffersCategoryFilterCarouselProps {
 }
 
 const CATEGORIES: Array<{ id: OfferFilterCategory; label: string }> = [
-  { id: 'all', label: 'All Offers (5)' },
+  { id: 'all', label: 'All Offers' },
   { id: 'vouchers', label: 'Voucher Codes' },
   { id: 'flash', label: 'Flash Markdown' },
   { id: 'bundles', label: 'Bundle Saves' },

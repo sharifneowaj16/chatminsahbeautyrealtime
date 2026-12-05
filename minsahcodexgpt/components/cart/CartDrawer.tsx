@@ -110,7 +110,7 @@ export default function CartDrawer({
 
   // Seed.com 100% Pixel-Perfect Sticky Footer
   const drawerFooter = hasItems ? (
-    <div className="w-full px-6 pt-5 md:pt-2 pb-7 md:pb-3 space-y-4 md:space-y-2">
+    <div className="w-full px-6 pt-4 md:pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] md:pb-5 space-y-3.5 md:space-y-3">
       {/* ── Total & Pricing Breakdown ── */}
       <div>
         <div className="flex items-center justify-between">
@@ -138,9 +138,16 @@ export default function CartDrawer({
         type="button"
         onClick={handleCheckout}
         disabled={cartLoading || !hasItems}
-        className="w-full h-[54px] md:h-[42px] rounded-full bg-[#1B361B] hover:bg-[#254825] active:scale-[0.99] text-white font-[350] text-base md:text-[14px] transition-all duration-200 flex items-center justify-center shadow-[0_4px_14px_rgba(27,54,27,0.2)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer tracking-wide"
+        className="w-full h-[52px] md:h-[48px] rounded-full bg-[#1B361B] hover:bg-[#254825] active:scale-[0.99] text-white font-medium text-base md:text-[15px] transition-all duration-200 flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(27,54,27,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B361B] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer tracking-wide"
       >
-        Checkout
+        {cartLoading ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <span>Updating...</span>
+          </>
+        ) : (
+          <span>Checkout</span>
+        )}
       </button>
     </div>
   ) : undefined;
@@ -187,7 +194,7 @@ export default function CartDrawer({
 
 
           {/* ── Seed-style "Apply Promo Code" Editorial Link ── */}
-          {((couponsEnabled && availableCoupons.length > 0) || (discount > 0 && promoCode)) && (
+          {(couponsEnabled || (discount > 0 && promoCode)) && (
             <div className="px-6 mt-4 pt-3 border-t border-black/[0.06]">
               {discount > 0 && promoCode ? (
                 <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs">
@@ -199,13 +206,13 @@ export default function CartDrawer({
                   <button
                     type="button"
                     onClick={removePromoCode}
-                    className="rounded-full p-1 text-gray-400 hover:bg-emerald-100 hover:text-red-600 transition-colors cursor-pointer"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-gray-400 hover:bg-emerald-100 hover:text-red-600 transition-colors cursor-pointer"
                     aria-label="Remove coupon"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              ) : couponsEnabled && availableCoupons.length > 0 ? (
+              ) : couponsEnabled ? (
                 <div className="space-y-2">
                   <button
                     type="button"
@@ -252,7 +259,7 @@ export default function CartDrawer({
                               key={coupon.code}
                               type="button"
                               onClick={() => handleApplyCoupon(coupon.code)}
-                              className="rounded-full border border-dashed border-[#1B361B]/30 bg-[#F2F2EC] px-2 py-0.5 font-semibold text-[#1B361B] hover:bg-[#1B361B] hover:text-white transition-colors cursor-pointer shrink-0"
+                              className="rounded-full border border-dashed border-[#1B361B]/30 bg-[#F2F2EC] px-3 py-1.5 font-semibold text-[#1B361B] hover:bg-[#1B361B] hover:text-white transition-colors cursor-pointer shrink-0"
                             >
                               {coupon.code}
                             </button>

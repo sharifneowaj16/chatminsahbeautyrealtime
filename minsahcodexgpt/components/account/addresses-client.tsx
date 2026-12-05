@@ -68,6 +68,7 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingAddress, setEditingAddress] = useState<UserAddress | null>(null);
   const [saving, setSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [formData, setFormData] = useState<Partial<UserAddress>>(BLANK_FORM);
   const [mounted, setMounted] = useState(false);
 
@@ -102,32 +103,37 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
       phone: formData.phone,
     };
 
+    setErrorMessage('');
     try {
-      if (editingAddress) {
-        await fetch(`/api/addresses/${editingAddress.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify(body),
-        });
-      } else {
-        await fetch('/api/addresses', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify(body),
-        });
+      const res = editingAddress
+        ? await fetch(`/api/addresses/${editingAddress.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body),
+          })
+        : await fetch('/api/addresses', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body),
+          });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMessage(data.error || 'Failed to save address. Please check your details.');
+        setSaving(false);
+        return;
       }
       const updated = await refreshAddresses();
       setAddresses(updated);
+      setFormData(BLANK_FORM);
+      setShowAddForm(false);
+      setEditingAddress(null);
     } catch {
-      /* ignore */
+      setErrorMessage('Network error while saving address. Please try again.');
+    } finally {
+      setSaving(false);
     }
-
-    setFormData(BLANK_FORM);
-    setShowAddForm(false);
-    setEditingAddress(null);
-    setSaving(false);
   };
 
   const handleEdit = (address: UserAddress) => {
@@ -223,6 +229,12 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
           </button>
         )}
       </div>
+
+      {errorMessage && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
+          {errorMessage}
+        </div>
+      )}
 
       {/* ── Add / Edit Address Form ───────────────────────────────────────────── */}
       {showAddForm && (
@@ -484,7 +496,7 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
                       <button
                         type="button"
                         onClick={() => handleSetDefault(address.id, 'shipping')}
-                        className="px-2.5 py-1 text-[11px] font-medium rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#141516] transition-colors cursor-pointer"
+                        className="h-10 px-3 inline-flex items-center text-xs font-medium rounded-xl text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#141516] transition-colors cursor-pointer"
                       >
                         Set Default
                       </button>
@@ -492,7 +504,7 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
                     <button
                       type="button"
                       onClick={() => handleEdit(address)}
-                      className="p-2 rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#141516] transition-colors cursor-pointer"
+                      className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#141516] transition-colors cursor-pointer"
                       title="Edit Hub"
                       aria-label="Edit address"
                     >
@@ -501,7 +513,7 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
                     <button
                       type="button"
                       onClick={() => handleDelete(address.id)}
-                      className="p-2 rounded-lg text-[#8a8f98] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#8a8f98] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                       title="Delete Hub"
                       aria-label="Delete address"
                     >
@@ -542,14 +554,14 @@ export function AddressesClient({ initialAddresses }: AddressesClientProps) {
                       <button
                         type="button"
                         onClick={() => handleEdit(address)}
-                        className="p-2 rounded-lg text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#141516] transition-colors"
+                        className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#8a8f98] hover:text-[#f7f8f8] hover:bg-[#141516] transition-colors cursor-pointer"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDelete(address.id)}
-                        className="p-2 rounded-lg text-[#8a8f98] hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                        className="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#8a8f98] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

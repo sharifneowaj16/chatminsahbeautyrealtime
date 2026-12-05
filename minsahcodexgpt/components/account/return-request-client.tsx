@@ -320,41 +320,41 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
 
         <div className="hidden lg:block space-y-6">
           {errorMessage && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border rounded-xl border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
             {errorMessage}
           </div>
         )}
 
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-1">Return Request</h1>
-            <p className="text-gray-600">Order {order.orderNumber}</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#f7f8f8] mb-1">Return Request</h1>
+            <p className="text-xs sm:text-sm text-[#8a8f98] font-mono">Order #{order.orderNumber}</p>
           </div>
           <Link
             href={`/account/orders/${order.id}`}
-            className="inline-flex items-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="inline-flex items-center h-10 rounded-xl border border-[#23252a] bg-[#141516] px-4 text-xs font-medium text-[#f7f8f8] hover:bg-[#18191a] transition-colors"
           >
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back to Order
           </Link>
         </div>
 
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-6">
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 sm:p-6">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 h-5 w-5 text-amber-700" />
+            <CheckCircle2 className="mt-0.5 h-5 w-5 text-amber-300" />
             <div className="space-y-2">
-              <h2 className="text-lg font-semibold text-amber-900">
+              <h2 className="text-lg font-semibold text-amber-200">
                 Return already requested
               </h2>
-              <p className="text-sm text-amber-800">
+              <p className="text-sm text-amber-100/90">
                 Return #{order.latestReturn.returnNumber} is currently {order.latestReturn.status.replace('_', ' ')}.
               </p>
-              <p className="text-sm text-amber-800">
+              <p className="text-sm text-amber-100/90">
                 Requested on {new Date(order.latestReturn.requestDate).toLocaleDateString()} with estimated refund {formatPrice(order.latestReturn.refundAmount)}.
               </p>
-              <p className="text-sm text-amber-800">Reason: {order.latestReturn.reason}</p>
+              <p className="text-sm text-amber-100/90">Reason: {order.latestReturn.reason}</p>
               {canCancelExistingReturn && (
-                <p className="text-sm text-amber-800">
+                <p className="text-sm text-amber-100/90">
                   You can still cancel this pending request and submit a new one from this page.
                 </p>
               )}
@@ -362,27 +362,27 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
           </div>
         </div>
 
-        <div className="rounded-lg bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900">Requested Items</h2>
+        <div className="rounded-2xl border border-[#23252a] bg-[#0f1011] p-5 sm:p-6 shadow-xl">
+          <h2 className="mb-4 text-sm sm:text-base font-semibold text-[#f7f8f8]">Requested Items</h2>
           <div className="space-y-4">
             {order.latestReturn.items.map((item) => (
-              <div key={`${item.name}-${item.quantity}`} className="flex items-center justify-between border-b pb-4 last:border-0 last:pb-0">
+              <div key={`${item.name}-${item.quantity}`} className="flex items-center justify-between border-b border-[#23252a] pb-4 last:border-0 last:pb-0">
                 <div>
-                  <p className="font-medium text-gray-900">{item.name}</p>
-                  <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
+                  <p className="font-semibold text-[#f7f8f8]">{item.name}</p>
+                  <p className="text-xs sm:text-sm text-[#8a8f98]">Quantity: {item.quantity}</p>
                 </div>
-                <p className="font-medium text-gray-900">{formatPrice(item.price * item.quantity)}</p>
+                <p className="font-semibold text-[#f7f8f8]">{formatPrice(item.price * item.quantity)}</p>
               </div>
             ))}
           </div>
         </div>
 
         {order.latestReturn.images.length > 0 && (
-          <div className="rounded-lg bg-white p-6 shadow-sm">
-            <h2 className="mb-4 text-lg font-semibold text-gray-900">Uploaded Photos</h2>
+          <div className="rounded-2xl border border-[#23252a] bg-[#0f1011] p-5 sm:p-6 shadow-xl">
+            <h2 className="mb-4 text-sm sm:text-base font-semibold text-[#f7f8f8]">Uploaded Photos</h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {order.latestReturn.images.map((imageUrl, index) => (
-                <div key={imageUrl} className="overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                <div key={imageUrl} className="overflow-hidden rounded-lg border border-[#23252a] bg-[#141516]">
                   <div className="relative h-32 w-full">
                     <CatalogProductImage
                       src={imageUrl}
@@ -412,7 +412,7 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
             </Button>
             <Link
               href="/account/returns"
-              className="inline-flex items-center rounded-lg border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="inline-flex items-center h-11 rounded-xl border border-[#23252a] bg-[#141516] px-5 text-xs font-medium text-[#f7f8f8] hover:bg-[#18191a] transition-colors"
             >
               View All Returns
             </Link>
@@ -457,12 +457,12 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
       <div className="hidden lg:block space-y-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 mb-1">Request Return</h1>
-            <p className="text-gray-600">Order {order.orderNumber}</p>
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#f7f8f8] mb-1">Request Return</h1>
+            <p className="text-xs sm:text-sm text-[#8a8f98] font-mono">Order #{order.orderNumber}</p>
           </div>
         <Link
           href={`/account/orders/${order.id}`}
-          className="inline-flex items-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          className="inline-flex items-center h-10 rounded-xl border border-[#23252a] bg-[#141516] px-4 text-xs font-medium text-[#f7f8f8] hover:bg-[#18191a] transition-colors"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Order
@@ -471,17 +471,17 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {errorMessage && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-lg border rounded-xl border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
             {errorMessage}
           </div>
         )}
 
-        <div className="rounded-lg bg-white p-6 shadow-sm">
+        <div className="rounded-2xl border border-[#23252a] bg-[#0f1011] p-5 sm:p-6 shadow-xl">
           <div className="mb-6 flex items-center gap-3">
             <RotateCcw className="h-5 w-5 text-minsah-action-primary" />
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Choose items to return</h2>
-              <p className="text-sm text-gray-600">Select full or partial quantities from this order.</p>
+              <h2 className="text-sm sm:text-base font-semibold text-[#f7f8f8]">Choose items to return</h2>
+              <p className="text-xs sm:text-sm text-[#8a8f98]">Select full or partial quantities from this order.</p>
             </div>
           </div>
 
@@ -491,7 +491,7 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
               const selectedQuantity = selectedItems[item.id] ?? 0;
 
               return (
-                <div key={item.id} className="rounded-lg border border-gray-200 p-4">
+                <div key={item.id} className="rounded-lg border border-[#23252a] bg-[#141516] p-4 rounded-xl">
                   <div className="flex items-start gap-4">
                     <Checkbox
                       checked={isSelected}
@@ -499,15 +499,15 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
                       label={<span className="sr-only">Select {item.productName} for return</span>}
                       containerClassName="mt-1 w-auto"
                     />
-                    <div className="h-16 w-16 overflow-hidden rounded-lg bg-gray-100">
+                    <div className="h-16 w-16 overflow-hidden rounded-lg bg-[#18191a]">
                       <ProductImage src={item.productImage} alt={item.productName} />
                     </div>
                     <div className="flex-1">
-                      <Link href={productPath({ id: item.productId, slug: item.productSlug })} className="font-medium text-gray-900 hover:text-minsah-action-primary">
+                      <Link href={productPath({ id: item.productId, slug: item.productSlug })} className="font-semibold text-[#f7f8f8] hover:text-minsah-action-primary">
                         {item.productName}
                       </Link>
-                      <p className="text-sm text-gray-600">SKU: {item.sku}</p>
-                      <p className="text-sm text-gray-600">
+                      <p className="text-xs sm:text-sm text-[#8a8f98]">SKU: {item.sku}</p>
+                      <p className="text-xs sm:text-sm text-[#8a8f98]">
                         Ordered: {item.quantity} x {formatPrice(item.price)}
                       </p>
 
@@ -526,9 +526,9 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
                             }
                             label="Return Qty"
                             containerClassName="w-24"
-                            className="focus:ring-minsah-focus"
+                            className="!bg-[#141516] !border-[#23252a] !text-[#f7f8f8] placeholder:!text-[#62666d] text-base sm:text-sm focus:!border-[#5e6ad2]"
                           />
-                          <span className="text-sm text-gray-500">
+                          <span className="text-xs text-[#8a8f98]">
                             Refund: {formatPrice(selectedQuantity * item.price)}
                           </span>
                         </div>
@@ -541,8 +541,8 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
           </div>
         </div>
 
-        <div className="rounded-lg bg-white p-6 shadow-sm">
-          <h2 className="mb-4 text-lg font-semibold text-gray-900">Reason for return</h2>
+        <div className="rounded-2xl border border-[#23252a] bg-[#0f1011] p-5 sm:p-6 shadow-xl">
+          <h2 className="mb-4 text-sm sm:text-base font-semibold text-[#f7f8f8]">Reason for return</h2>
           <div className="mb-4 flex flex-wrap gap-2">
             {RETURN_REASON_PRESETS.map((preset) => (
               <Button
@@ -550,7 +550,7 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
                 type="button"
                 variant="secondary"
                 onClick={() => setReason(preset)}
-                className={`rounded-full px-3 py-2 text-sm ${reason === preset ? 'border-minsah-action-primary bg-minsah-surface-subtle text-minsah-action-primary' : 'hover:bg-gray-50'}`}
+                className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-medium border ${reason === preset ? '!border-[#5e6ad2] !bg-[#5e6ad2]/20 !text-[#828fff]' : '!border-[#23252a] !bg-[#141516] !text-[#c9cdd4] hover:!bg-[#18191a]'}`}
               >
                 {preset}
               </Button>
@@ -566,11 +566,11 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
             className="focus:ring-minsah-focus"
           />
 
-          <div className="mt-6 rounded-lg border border-dashed border-gray-300 p-4">
+          <div className="mt-6 rounded-lg border border-dashed border-[#23252a] bg-[#141516] p-4 rounded-xl">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="text-sm font-medium text-gray-900">Upload photos</h3>
-                <p className="text-sm text-gray-600">
+                <h3 className="text-sm font-semibold text-[#f7f8f8]">Upload photos</h3>
+                <p className="text-xs sm:text-sm text-[#8a8f98]">
                   Add up to {MAX_RETURN_IMAGES} photos to show damage, leakage, or the wrong item.
                 </p>
               </div>
@@ -597,7 +597,7 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
             {evidenceImages.length > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
                 {evidenceImages.map((image, index) => (
-                  <div key={image.key} className="relative overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+                  <div key={image.key} className="relative overflow-hidden rounded-lg border border-[#23252a] bg-[#141516]">
                     <div className="relative h-28 w-full">
                       <CatalogProductImage
                         src={image.url}
@@ -623,13 +623,13 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
             )}
           </div>
 
-          <div className="mt-6 rounded-lg bg-gray-50 p-4">
-            <div className="flex items-center justify-between text-sm text-gray-600">
+          <div className="mt-6 rounded-xl border border-[#23252a] bg-[#141516] p-4">
+            <div className="flex items-center justify-between text-xs sm:text-sm text-[#8a8f98]">
               <span>Selected items</span>
               <span>{selectedCount}</span>
             </div>
             <div className="mt-2 flex items-center justify-between">
-              <span className="font-medium text-gray-900">Estimated refund</span>
+              <span className="font-semibold text-[#f7f8f8]">Estimated refund</span>
               <span className="text-lg font-bold text-minsah-action-primary">{formatPrice(estimatedRefund)}</span>
             </div>
           </div>
@@ -639,14 +639,14 @@ export function ReturnRequestClient({ order }: ReturnRequestClientProps) {
               type="submit"
               variant="primary"
               disabled={isSubmitting}
-              className="bg-minsah-action-primary px-6 py-3 hover:bg-minsah-action-primary-hover"
+              className="!h-11 !rounded-xl !bg-[#5e6ad2] hover:!bg-[#828fff] !text-white px-6 text-xs font-semibold"
             >
               {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               Submit Return Request
             </Button>
             <Link
               href={`/account/orders/${order.id}`}
-              className="inline-flex items-center rounded-lg border border-gray-300 px-6 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              className="inline-flex items-center h-11 rounded-xl border border-[#23252a] bg-[#141516] px-5 text-xs font-medium text-[#f7f8f8] hover:bg-[#18191a] transition-colors"
             >
               Cancel
             </Link>

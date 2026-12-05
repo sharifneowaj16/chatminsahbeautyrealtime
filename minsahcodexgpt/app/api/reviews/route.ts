@@ -4,6 +4,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
 import { enqueueProductIndex } from '@/lib/queue/productQueue';
+import { LOYALTY_CONFIG } from '@/types/user';
 
 async function updateProductReviewStats(tx: Prisma.TransactionClient, productId: string) {
   const remainingReviews = await tx.review.findMany({
@@ -67,7 +68,7 @@ export async function POST(request: NextRequest) {
             status: 'DELIVERED',
           },
         },
-        select: { id: true },
+        select: { id: true, order: { select: { orderNumber: true } } },
       }),
     ]);
 
@@ -83,8 +84,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'You can review only delivered products' }, { status: 403 });
     }
 
-    const review = await prisma.$transaction(async (tx) => {
-      const createdReview = await tx.review.create({
+    const earnedPoints = LOYALTY_CONFIG.points_for_review;
+    const { createdReview, totalPointsBalance } = await prisma.$transaction(async (tx) => {
+      const created = await tx.review.create({
         data: {
           userId,
           productId,
@@ -96,11 +98,25 @@ export async function POST(request: NextRequest) {
       });
 
       await updateProductReviewStats(tx, productId);
-      return createdReview;
+      const updatedUser = await tx.user.update({
+        where: { id: userId },
+        data: { loyaltyPoints: { increment: earnedPoints } },
+        select: { loyaltyPoints: true },
+      });
+      return { createdReview: created, totalPointsBalance: updatedUser.loyaltyPoints };
     });
 
     void enqueueProductIndex(productId, 'review created');
-    return NextResponse.json({ review }, { status: 201 });
+    return NextResponse.json(
+      {
+        review: createdReview,
+        id: createdReview.id,
+        orderNumber: deliveredOrderItem.order.orderNumber,
+        earnedPoints,
+        totalPointsBalance,
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error('Error creating review:', error);
     return NextResponse.json({ error: 'Failed to create review' }, { status: 500 });

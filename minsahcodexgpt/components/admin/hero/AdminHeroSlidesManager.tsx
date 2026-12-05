@@ -190,7 +190,7 @@ export default function AdminHeroSlidesManager() {
       )}
 
       {/* 1. Easy Upload Dropzone */}
-      <div className="bg-white dark:bg-stone-900 p-5 rounded-2xl border border-stone-200 shadow-2xs">
+      <div className="bg-[#161824] p-5 rounded-2xl border border-[#232636] text-[#f7f8f8] shadow-sm">
         <h3 className="text-sm font-bold text-stone-900 dark:text-stone-100 mb-2 flex items-center gap-1.5">
           <Plus className="w-4 h-4 text-emerald-600" />
           <span>Upload New Hero Banner</span>

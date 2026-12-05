@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Layers, ShieldCheck } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { useCart } from '@/contexts/CartContext';
+import { useCartDrawer } from '@/contexts/CartDrawerContext';
+import { useToast } from '@/components/ui/ToastProvider';
 import CompareProductHeaderCard from './CompareProductHeaderCard';
 import SpecsGlanceSection from './SpecsGlanceSection';
 import SpecsActivesSection from './SpecsActivesSection';
@@ -11,12 +14,14 @@ import SpecsPackagingSection from './SpecsPackagingSection';
 import AuthenticityTrustBanner from './AuthenticityTrustBanner';
 import { ComparisonProduct } from './types';
 
-const defaultPlaceholderImage = '/images/categories/Skincare.png';
-
 export default function ProductComparisonDesktopModal() {
+  const { addItem } = useCart();
+  const { openDrawer } = useCartDrawer();
+  const { pushToast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [productA, setProductA] = useState<ComparisonProduct | null>(null);
   const [productB, setProductB] = useState<ComparisonProduct | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const handleOpen = useCallback((event: Event) => {
     const customEvt = event as CustomEvent<{ productA?: ComparisonProduct; productB?: ComparisonProduct }>;
@@ -32,6 +37,60 @@ export default function ProductComparisonDesktopModal() {
     window.addEventListener('minsah:open-product-comparison', handleOpen);
     return () => window.removeEventListener('minsah:open-product-comparison', handleOpen);
   }, [handleOpen]);
+
+  const handleAddSingle = async (product: ComparisonProduct) => {
+    if (adding) return;
+    setAdding(true);
+    try {
+      const ok = await addItem({
+        id: product.id,
+        productId: product.id,
+        name: product.name,
+        price: product.price,
+        quantity: 1,
+        image: product.image,
+      });
+      if (ok) {
+        handleClose();
+        openDrawer();
+      } else {
+        pushToast({ title: 'Could not add to bag', description: 'Please try again.', tone: 'danger' });
+      }
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleAddPairBundle = async () => {
+    if (!productA || !productB || adding) return;
+    setAdding(true);
+    try {
+      const okA = await addItem({
+        id: productA.id,
+        productId: productA.id,
+        name: productA.name,
+        price: productA.price,
+        quantity: 1,
+        image: productA.image,
+      });
+      const okB = await addItem({
+        id: productB.id,
+        productId: productB.id,
+        name: productB.name,
+        price: productB.price,
+        quantity: 1,
+        image: productB.image,
+      });
+      if (okA || okB) {
+        handleClose();
+        openDrawer();
+      } else {
+        pushToast({ title: 'Could not add pair bundle', description: 'Please try again.', tone: 'danger' });
+      }
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <Modal
@@ -51,19 +110,20 @@ export default function ProductComparisonDesktopModal() {
           <div className="flex items-center justify-between gap-3 w-full">
             <div className="min-w-0">
               <span className="block text-xs font-bold uppercase text-[#4b6723]">
-                Routine Pair Bundle
+                Routine Pair
               </span>
               <span className="block truncate font-bold text-[#062402] font-price">
-                ৳{(productA.price + productB.price - 200).toLocaleString()} (Save ৳200)
+                ৳{(productA.price + productB.price).toLocaleString()}
               </span>
             </div>
             <button
               type="button"
-              onClick={() => alert('Bundle added to bag!')}
-              className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#062402] px-5 font-bold text-white shadow-sm transition hover:bg-[#1c3a13] active:scale-[0.98]"
+              disabled={adding}
+              onClick={() => void handleAddPairBundle()}
+              className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#062402] px-5 font-bold text-white shadow-sm transition hover:bg-[#1c3a13] active:scale-[0.98] disabled:opacity-50 cursor-pointer"
             >
               <Layers className="h-4 w-4 text-[#D4F6A2]" />
-              <span>Add Pair Bundle</span>
+              <span>{adding ? 'Adding...' : 'Add Both to Bag'}</span>
             </button>
           </div>
         ) : undefined
@@ -86,11 +146,11 @@ export default function ProductComparisonDesktopModal() {
           <div className="grid grid-cols-2 gap-2.5">
             <CompareProductHeaderCard
               product={productA}
-              onAddToCart={() => alert(`Added ${productA.name} to bag!`)}
+              onAddToCart={() => void handleAddSingle(productA)}
             />
             <CompareProductHeaderCard
               product={productB}
-              onAddToCart={() => alert(`Added ${productB.name} to bag!`)}
+              onAddToCart={() => void handleAddSingle(productB)}
             />
           </div>
           <AuthenticityTrustBanner />

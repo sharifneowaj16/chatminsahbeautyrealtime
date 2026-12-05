@@ -24,6 +24,7 @@ export interface DeliveryAddressSummary {
 export interface DeliveryRescheduleModalProps {
   isOpen: boolean;
   onClose: () => void;
+  orderId?: string;
   orderNumber?: string;
   currentSchedule?: {
     date: string;

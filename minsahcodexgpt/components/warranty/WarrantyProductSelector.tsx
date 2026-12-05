@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { Check } from 'lucide-react';
+import { Check, Package } from 'lucide-react';
 import { WarrantyEligibleProduct } from './types';
 
 interface WarrantyProductSelectorProps {
@@ -54,13 +54,11 @@ export default function WarrantyProductSelector({
                   className="sr-only"
                 />
                 <div className="relative w-14 h-14 rounded-xl bg-[#0f1011] overflow-hidden shrink-0 border border-[#23252a]">
-                  <Image
-                    src={item.image}
-                    alt={item.name}
-                    fill
-                    sizes="56px"
-                    className="object-cover"
-                  />
+                  {item.image ? (
+                    <Image src={item.image} alt={item.name} fill sizes="56px" className="object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center"><Package className="w-5 h-5 text-[#62666d]" /></div>
+                  )}
                 </div>
                 <div className="flex flex-col min-w-0 flex-1">
                   <span className="text-sm font-semibold text-[#f7f8f8] truncate">

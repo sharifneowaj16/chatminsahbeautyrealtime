@@ -18,6 +18,8 @@ import {
   ShieldCheck,
   LogOut,
   Layers,
+  Menu,
+  X,
 } from 'lucide-react';
 import { User } from '@/lib/auth';
 
@@ -92,10 +94,18 @@ interface AccountLayoutClientProps {
 export function AccountLayoutClient({ user, children }: AccountLayoutClientProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  const isNavActive = (href: string) =>
+    href === '/account' ? pathname === '/account' : pathname === href || pathname.startsWith(`${href}/`);
 
   const isVip = user.role === 'vip' || user.role === 'premium';
   const isPremium = user.role === 'premium';
@@ -103,17 +113,23 @@ export function AccountLayoutClient({ user, children }: AccountLayoutClientProps
   return (
     <div
       lang="en"
-      className="min-h-screen bg-[#010102] text-[#f7f8f8] pb-28 md:pb-16 selection:bg-[#5e6ad2]/30 selection:text-[#ffffff] overflow-x-hidden antialiased"
+      className="account-workspace min-h-screen bg-[#010102] text-[#f7f8f8] pb-28 md:pb-16 selection:bg-[#5e6ad2]/30 selection:text-[#ffffff] overflow-x-hidden antialiased"
     >
-      {/* ── Native App Mobile Sticky Header ────────────────────────────────────── */}
-      <div className="lg:hidden sticky top-0 z-30 bg-[#010102]/90 backdrop-blur-xl border-b border-[#23252a]">
-        <div className="px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="relative w-10 h-10 shrink-0 bg-gradient-to-br from-[#141516] to-[#0f1011] text-[#f7f8f8] rounded-xl flex items-center justify-center font-bold text-sm border border-[#23252a] shadow-inner">
-              {user.firstName?.charAt(0) ?? ''}
-              {user.lastName?.charAt(0) ?? ''}
+      {/* ── Native App Mobile Sticky Header (Compact & Thumb-Friendly) ─────────── */}
+      <div className="lg:hidden sticky top-0 z-30 bg-[#010102]/95 backdrop-blur-xl border-b border-[#23252a]">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="relative w-10 h-10 shrink-0 bg-gradient-to-br from-[#141516] to-[#0f1011] text-[#f7f8f8] rounded-xl flex items-center justify-center font-bold text-sm border border-[#23252a] shadow-inner overflow-hidden">
+              {user.avatar ? (
+                <img src={user.avatar} alt={user.firstName ?? 'Member'} className="w-full h-full object-cover" />
+              ) : (
+                <>
+                  {user.firstName?.charAt(0) ?? ''}
+                  {user.lastName?.charAt(0) ?? ''}
+                </>
+              )}
               {isVip && (
-                <span className="absolute -bottom-1 -right-1 text-[11px] filter drop-shadow" aria-hidden="true">
+                <span className="absolute -bottom-0.5 -right-0.5 text-[10px] filter drop-shadow" aria-hidden="true">
                   👑
                 </span>
               )}
@@ -123,7 +139,7 @@ export function AccountLayoutClient({ user, children }: AccountLayoutClientProps
                 <h1 className="font-semibold text-sm text-[#f7f8f8] truncate tracking-tight">
                   {user.firstName ?? 'Member'}
                 </h1>
-                <span className="inline-flex items-center px-1.5 py-0.2 rounded-md text-[10px] font-medium bg-[#5e6ad2]/15 text-[#828fff] border border-[#5e6ad2]/30 shrink-0">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-[#5e6ad2]/15 text-[#828fff] border border-[#5e6ad2]/30 shrink-0">
                   {user.role === 'premium' ? 'Premium' : isVip ? 'VIP' : 'Member'}
                 </span>
               </div>
@@ -133,46 +149,80 @@ export function AccountLayoutClient({ user, children }: AccountLayoutClientProps
             </div>
           </div>
 
-          <Link
-            href="/shop"
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-medium shadow-sm transition-all active:scale-95 cursor-pointer"
-          >
-            <ShoppingBag className="w-3.5 h-3.5 text-white" />
-            <span>Shop</span>
-          </Link>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Link
+              href="/shop"
+              className="inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-medium shadow-sm transition-all active:scale-95"
+            >
+              <ShoppingBag className="w-3.5 h-3.5 text-white" />
+              <span>Shop</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close account menu' : 'Open account menu'}
+              className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#141516] border border-[#23252a] text-[#f7f8f8] hover:bg-[#18191a] active:scale-95 transition-all cursor-pointer"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
 
-        {/* Permanent 2-Column Mobile Navigation Grid (Zero Horizontal Scroll) */}
-        <div className="px-4 pb-3">
-          <div className="p-2.5 bg-[#0b0c0d] border border-[#23252a] rounded-2xl shadow-xl space-y-1.5">
-            <div className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#8a8f98] flex items-center justify-between">
-              <span>NAVIGATE ACCOUNT (10)</span>
-              <span className="text-[#828fff] font-mono">1-TAP DIRECT</span>
-            </div>
+        {/* Slim 1-Row Quick Pill Strip (1-Tap, Minimal Height) */}
+        <nav aria-label="Quick account navigation" className="px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {navigation.map((item) => {
+            const isActive = isNavActive(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.name}
+                href={item.href}
+                className={`shrink-0 inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl text-xs font-medium transition-all border ${
+                  isActive
+                    ? 'bg-[#5e6ad2] text-white border-[#5e6ad2] shadow-sm font-semibold'
+                    : 'bg-[#141516] text-[#8a8f98] border-[#23252a] hover:text-[#f7f8f8]'
+                }`}
+              >
+                <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-[#828fff]'}`} />
+                <span className="whitespace-nowrap">{item.name}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Expandable Full Mobile Menu + Sign Out */}
+        {mobileMenuOpen && (
+          <div className="px-4 pb-3.5 pt-1 border-t border-[#23252a] bg-[#0b0c0d] space-y-2.5">
             <div className="grid grid-cols-2 gap-1.5">
               {navigation.map((item) => {
-                const isActive = pathname === item.href;
+                const isActive = isNavActive(item.href);
                 const Icon = item.icon;
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`flex items-center gap-2 p-2 rounded-xl text-xs font-medium transition-all border ${
+                    className={`flex items-center gap-2 min-h-[42px] px-2.5 py-2 rounded-xl text-xs font-medium transition-all border ${
                       isActive
-                        ? 'bg-[#5e6ad2] text-white border-[#5e6ad2] shadow-sm font-semibold'
-                        : 'bg-[#141516] text-[#8a8f98] border-[#23252a] hover:text-[#f7f8f8] hover:bg-[#18191a]'
+                        ? 'bg-[#5e6ad2] text-white border-[#5e6ad2] font-semibold'
+                        : 'bg-[#141516] text-[#8a8f98] border-[#23252a] hover:text-[#f7f8f8]'
                     }`}
                   >
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-[#828fff]'}`} />
-                    <div className="min-w-0">
-                      <p className="truncate leading-tight">{item.name}</p>
-                    </div>
+                    <span className="truncate">{item.name}</span>
                   </Link>
                 );
               })}
             </div>
+            <Link
+              href="/logout"
+              className="w-full h-11 flex items-center justify-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold hover:bg-rose-500/20 transition-all"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Sign Out</span>
+            </Link>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ── Main Layout Container ─────────────────────────────────────────────── */}
@@ -186,9 +236,15 @@ export function AccountLayoutClient({ user, children }: AccountLayoutClientProps
               <div className="absolute top-0 inset-x-0 h-24 bg-gradient-to-b from-[#5e6ad2]/10 to-transparent pointer-events-none" />
 
               <div className="relative text-center">
-                <div className="relative w-16 h-16 mx-auto mb-3 bg-gradient-to-br from-[#18191a] to-[#0f1011] text-[#f7f8f8] rounded-2xl flex items-center justify-center text-xl font-bold border border-[#23252a] shadow-inner">
-                  {user.firstName?.charAt(0) ?? ''}
-                  {user.lastName?.charAt(0) ?? ''}
+                <div className="relative w-16 h-16 mx-auto mb-3 bg-gradient-to-br from-[#18191a] to-[#0f1011] text-[#f7f8f8] rounded-2xl flex items-center justify-center text-xl font-bold border border-[#23252a] shadow-inner overflow-hidden">
+                  {user.avatar ? (
+                    <img src={user.avatar} alt={user.firstName ?? 'Member'} className="w-full h-full object-cover" />
+                  ) : (
+                    <>
+                      {user.firstName?.charAt(0) ?? ''}
+                      {user.lastName?.charAt(0) ?? ''}
+                    </>
+                  )}
                   {isVip && (
                     <span className="absolute -top-1 -right-1 text-sm filter drop-shadow" aria-hidden="true">
                       👑
@@ -240,14 +296,14 @@ export function AccountLayoutClient({ user, children }: AccountLayoutClientProps
                 <div className="mt-3.5 grid grid-cols-2 gap-2">
                   <Link
                     href="/shop"
-                    className="flex items-center justify-center gap-1.5 h-9 bg-[#5e6ad2] hover:bg-[#828fff] text-white rounded-xl text-xs font-medium transition-all active:scale-95 shadow-sm"
+                    className="flex items-center justify-center gap-1.5 h-10 bg-[#5e6ad2] hover:bg-[#828fff] text-white rounded-xl text-xs font-medium transition-all active:scale-95 shadow-sm"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
                     <span>Shop</span>
                   </Link>
                   <Link
                     href="/logout"
-                    className="flex items-center justify-center gap-1.5 h-9 bg-[#141516] text-[#8a8f98] border border-[#23252a] hover:border-rose-500/40 hover:text-rose-400 rounded-xl text-xs font-medium transition-all"
+                    className="flex items-center justify-center gap-1.5 h-10 bg-[#141516] text-[#8a8f98] border border-[#23252a] hover:border-rose-500/40 hover:text-rose-400 rounded-xl text-xs font-medium transition-all"
                   >
                     <LogOut className="w-3 h-3" />
                     <span>Sign Out</span>
@@ -259,7 +315,7 @@ export function AccountLayoutClient({ user, children }: AccountLayoutClientProps
             {/* Desktop Navigation Links */}
             <nav aria-label="Account pages" className="bg-[#0f1011] rounded-2xl border border-[#23252a] p-2 space-y-1 shadow-xl">
               {navigation.map((item) => {
-                const isActive = pathname === item.href;
+                const isActive = isNavActive(item.href);
                 const Icon = item.icon;
                 return (
                   <Link

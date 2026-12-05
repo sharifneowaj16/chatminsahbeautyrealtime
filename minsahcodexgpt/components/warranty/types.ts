@@ -6,6 +6,8 @@ export type WarrantyResolutionType = 'replacement' | 'refund';
 
 export interface WarrantyEligibleProduct {
   id: string;
+  orderId?: string;
+  orderItemId?: string;
   name: string;
   image: string;
   size: string;
@@ -15,6 +17,7 @@ export interface WarrantyEligibleProduct {
 
 export interface WarrantyClaimHistoryItem {
   id: string;
+  orderId?: string;
   claimNumber: string;
   orderNumber: string;
   resolvedDate: string;
@@ -28,6 +31,8 @@ export interface WarrantyClaimHistoryItem {
 }
 
 export interface WarrantyActiveClaim {
+  id?: string;
+  orderId?: string;
   claimNumber: string;
   orderNumber: string;
   orderDate: string;

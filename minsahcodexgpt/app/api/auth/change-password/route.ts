@@ -4,12 +4,21 @@ import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
 import { hashPassword, validatePassword, verifyPassword } from '@/lib/auth/password';
 import { invalidateUserSessionGuardCache } from '@/lib/auth/session-revocation';
+import { checkRateLimit } from '@/lib/cache/redis';
 
 export async function POST(request: NextRequest) {
   try {
     const userId = await getAuthenticatedUserId(request);
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const rl = await checkRateLimit(`change-password:user:${userId}`, 5, 900);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'Too many password change attempts. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': String(rl.resetIn) } }
+      );
     }
 
     const body = await request.json();

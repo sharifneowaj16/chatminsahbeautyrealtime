@@ -195,7 +195,7 @@ export default function SeedHowToApplyDrawer({
                 type="button"
                 onClick={onClose}
                 aria-label="Close ritual guide drawer"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 dark:border-white/15 bg-white dark:bg-zinc-800 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-zinc-700 transition-all active:scale-95"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-black/10 cursor-pointer dark:border-white/15 bg-white dark:bg-zinc-800 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-zinc-700 transition-all active:scale-95"
               >
                 <X size={16} />
               </button>

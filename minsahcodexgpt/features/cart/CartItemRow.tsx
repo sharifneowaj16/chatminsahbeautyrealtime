@@ -298,7 +298,7 @@ export default function CartItemRow({
                     aria-expanded={isVariantMenuOpen}
                     aria-haspopup="listbox"
                     aria-label={`Change variant for ${item.name}. Currently: ${activeVariant ? getVariantShadeName(activeVariant) : item.name}`}
-                    className={`w-full h-8 sm:h-8.5 md:h-7 px-2.5 md:px-2 flex items-center justify-between gap-1.5 rounded-xl border bg-white dark:bg-zinc-800/90 text-left transition-all shadow-2xs cursor-pointer ${
+                    className={`w-full h-10 sm:h-9 md:h-7 px-2.5 md:px-2 flex items-center justify-between gap-1.5 rounded-xl border bg-white dark:bg-zinc-800/90 text-left transition-all shadow-2xs cursor-pointer ${
                       isVariantMenuOpen
                         ? "border-[#1B361B] ring-1 ring-[#1B361B]/30 dark:border-emerald-400 dark:ring-emerald-400"
                         : "border-stone-200 dark:border-white/10 hover:border-stone-400 dark:hover:border-white/30"
@@ -500,7 +500,7 @@ export default function CartItemRow({
               {onQuantityChange && (
                 isCompact ? (
                   <div
-                    className="grid grid-cols-3 items-center h-[32px] md:h-[26px] w-[86px] md:w-[74px] rounded-full border border-[#D0D5DD] bg-white shadow-xs overflow-hidden select-none"
+                    className="grid grid-cols-3 items-center h-[38px] md:h-[28px] w-[102px] md:w-[78px] rounded-full border border-[#D0D5DD] bg-white shadow-xs overflow-hidden select-none"
                   >
                     <button
                       type="button"

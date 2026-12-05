@@ -307,17 +307,23 @@ export function SettingsClient() {
             {/* Avatar Section */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-[#141516] border border-[#23252a]">
               <div className="relative w-16 h-16 shrink-0">
-                <div className="w-16 h-16 bg-gradient-to-br from-[#18191a] to-[#0f1011] rounded-2xl flex items-center justify-center text-[#f7f8f8] text-xl font-bold border border-[#23252a] shadow-inner">
-                  {user.firstName?.charAt(0) ?? ''}{user.lastName?.charAt(0) ?? ''}
+                <div className="w-16 h-16 bg-gradient-to-br from-[#18191a] to-[#0f1011] rounded-2xl flex items-center justify-center text-[#f7f8f8] text-xl font-bold border border-[#23252a] shadow-inner overflow-hidden">
+                  {user.avatar ? (
+                    <img src={user.avatar} alt={user.firstName ?? 'Profile'} className="w-full h-full object-cover" />
+                  ) : (
+                    <>
+                      {user.firstName?.charAt(0) ?? ''}{user.lastName?.charAt(0) ?? ''}
+                    </>
+                  )}
                 </div>
                 <button
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
                   disabled={savingSection === 'avatar'}
-                  className="absolute -bottom-1 -right-1 h-6 w-6 rounded-lg bg-[#5e6ad2] hover:bg-[#828fff] text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
+                  className="absolute -bottom-2 -right-2 h-9 w-9 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white flex items-center justify-center shadow-md border-2 border-[#141516] transition-all cursor-pointer"
                   aria-label="Upload profile photo"
                 >
-                  <Camera className="w-3 h-3" />
+                  <Camera className="w-4 h-4" />
                 </button>
                 <input
                   ref={avatarInputRef}
@@ -538,7 +544,7 @@ export function SettingsClient() {
                       <button
                         type="button"
                         onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8a8f98]"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                       >
                         {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -561,7 +567,7 @@ export function SettingsClient() {
                       <button
                         type="button"
                         onClick={() => setShowNewPassword(!showNewPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8a8f98]"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                       >
                         {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -584,7 +590,7 @@ export function SettingsClient() {
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8a8f98]"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-[#8a8f98] hover:text-[#f7f8f8] cursor-pointer"
                       >
                         {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>

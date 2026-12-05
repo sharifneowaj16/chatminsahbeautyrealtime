@@ -15,7 +15,7 @@ export function ReturnStatusMobileHeader({
   const router = useRouter();
 
   return (
-    <header className="sticky top-0 z-40 bg-[#faf9f6]/90 backdrop-blur-xl border-b border-[#E2DED8] px-4 py-3 shadow-[0_1px_8px_rgba(0,0,0,0.03)]">
+    <header className="relative z-10 bg-[#faf9f6]/95 backdrop-blur-xl border-b border-[#E2DED8] px-4 py-3 shadow-[0_1px_8px_rgba(0,0,0,0.03)]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5 min-w-0">
           <button

@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Image from 'next/image';
-import { CheckCircle2, Download, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { CheckCircle2, ExternalLink, Package, RefreshCw } from 'lucide-react';
 import { WarrantyClaimHistoryItem } from './types';
 
 interface WarrantyPastClaimCardProps {
@@ -23,13 +24,11 @@ export default function WarrantyPastClaimCard({ claim }: WarrantyPastClaimCardPr
 
       <div className="p-3.5 rounded-2xl bg-[#141516] border border-[#23252a] flex items-center gap-3.5">
         <div className="relative w-14 h-14 rounded-xl bg-[#0f1011] overflow-hidden shrink-0 border border-[#23252a]">
-          <Image
-            src={claim.productImage}
-            alt={claim.productName}
-            fill
-            sizes="56px"
-            className="object-cover"
-          />
+          {claim.productImage ? (
+            <Image src={claim.productImage} alt={claim.productName} fill sizes="56px" className="object-cover" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center"><Package className="w-5 h-5 text-[#62666d]" /></div>
+          )}
         </div>
         <div className="flex flex-col min-w-0 flex-1">
           <span className="text-sm font-semibold text-[#f7f8f8] truncate">
@@ -55,15 +54,14 @@ export default function WarrantyPastClaimCard({ claim }: WarrantyPastClaimCardPr
             {claim.resolutionText}
           </span>
         </div>
-        {claim.hasSlipDownload && (
-          <button
-            type="button"
-            onClick={() => alert(`Downloading warranty resolution slip for ${claim.claimNumber}...`)}
+        {claim.orderId && (
+          <Link
+            href={`/account/orders/${claim.orderId}`}
             className="text-[#828fff] hover:text-[#f7f8f8] font-semibold text-xs flex items-center gap-1 shrink-0 active:opacity-75 cursor-pointer transition-colors"
           >
-            <span>Slip</span>
-            <Download className="w-3.5 h-3.5" />
-          </button>
+            <span>View Order</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </Link>
         )}
       </div>
     </div>

@@ -33,7 +33,7 @@ export function ReturnRiderQrModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-full bg-[#f4f3f1] flex items-center justify-center text-[#1a1c1a] hover:bg-[#e9e8e5] transition-colors"
+            className="w-10 h-10 rounded-full cursor-pointer bg-[#f4f3f1] flex items-center justify-center text-[#1a1c1a] hover:bg-[#e9e8e5] transition-colors"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />

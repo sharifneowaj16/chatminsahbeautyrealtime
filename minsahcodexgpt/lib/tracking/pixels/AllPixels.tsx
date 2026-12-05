@@ -80,7 +80,14 @@ const BUILD_TIME_GA4_ID =
 const GA_ENABLED_FLAG = process.env.NEXT_PUBLIC_GA_ENABLED;
 
 const BUILD_TIME_POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY || '';
-const BUILD_TIME_POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+const BUILD_TIME_POSTHOG_DIRECT_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
+const BUILD_TIME_POSTHOG_HOST =
+  process.env.NEXT_PUBLIC_POSTHOG_DISABLE_PROXY === 'true'
+    ? BUILD_TIME_POSTHOG_DIRECT_HOST
+    : (process.env.NEXT_PUBLIC_POSTHOG_PROXY_PATH || '/ingest');
+const BUILD_TIME_POSTHOG_UI_HOST = /eu\./i.test(BUILD_TIME_POSTHOG_DIRECT_HOST)
+  ? 'https://eu.posthog.com'
+  : 'https://us.posthog.com';
 const POSTHOG_ENABLED_FLAG = process.env.NEXT_PUBLIC_POSTHOG_ENABLED;
 const POSTHOG_REPLAY_ENABLED_FLAG = process.env.NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED;
 
@@ -96,11 +103,13 @@ export default function AllPixels() {
     enabled: boolean;
     key: string;
     host: string;
+    uiHost: string;
     replayEnabled: boolean;
   }>({
     enabled: POSTHOG_ENABLED_FLAG !== 'false' && Boolean(BUILD_TIME_POSTHOG_KEY),
     key: BUILD_TIME_POSTHOG_KEY,
     host: BUILD_TIME_POSTHOG_HOST,
+    uiHost: BUILD_TIME_POSTHOG_UI_HOST,
     replayEnabled: POSTHOG_REPLAY_ENABLED_FLAG !== 'false',
   });
   const [runtimeDebugConfig, setRuntimeDebugConfig] = useState<MbDebugRuntimeConfig>(() =>
@@ -199,7 +208,11 @@ export default function AllPixels() {
           host:
             typeof data.host === 'string' && data.host.trim()
               ? data.host.trim()
-              : 'https://us.i.posthog.com',
+              : BUILD_TIME_POSTHOG_HOST,
+          uiHost:
+            typeof data.uiHost === 'string' && data.uiHost.trim()
+              ? data.uiHost.trim()
+              : BUILD_TIME_POSTHOG_UI_HOST,
           replayEnabled: data.replayEnabled !== false,
         });
       })
@@ -257,6 +270,7 @@ export default function AllPixels() {
             <PostHogProvider
               apiKey={runtimePostHog.key}
               apiHost={runtimePostHog.host}
+          uiHost={runtimePostHog.uiHost}
               replayEnabled={runtimePostHog.replayEnabled}
               debugMode={runtimeDebugConfig.posthogDebugMode}
               enabled

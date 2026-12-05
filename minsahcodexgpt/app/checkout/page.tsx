@@ -1539,7 +1539,7 @@ function CheckoutContent() {
                     {/* Searchable Dropdown Popup */}
                     {openDropdown === "city" && (
                       <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-hidden rounded-2xl border border-[#E2D9CF] bg-white shadow-xl animate-in fade-in zoom-in-95 duration-150">
-                        <div className="sticky top-0 border-b border-[#F4EFEA] bg-white p-2">
+                        <div className="sticky top-0 z-10 border-b border-[#F4EFEA] bg-white p-2">
                           <div className="relative flex items-center">
                             <Search size={14} className="absolute left-2.5 text-[#7A6E65]" />
                             <input
@@ -1549,7 +1549,7 @@ function CheckoutContent() {
                               placeholder="Search city / district..."
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
-                              className="w-full rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] py-1.5 pl-8 pr-3 text-xs text-[#2D1F18] outline-none focus:border-[#984B29]"
+                              className="w-full rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] py-2 pl-8 pr-3 text-base sm:text-xs text-[#2D1F18] outline-none focus:border-[#984B29]"
                             />
                             {searchQuery && (
                               <button
@@ -1651,7 +1651,7 @@ function CheckoutContent() {
                     {/* Searchable Dropdown Popup */}
                     {openDropdown === "zone" && (
                       <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-hidden rounded-2xl border border-[#E2D9CF] bg-white shadow-xl animate-in fade-in zoom-in-95 duration-150">
-                        <div className="sticky top-0 border-b border-[#F4EFEA] bg-white p-2">
+                        <div className="sticky top-0 z-10 border-b border-[#F4EFEA] bg-white p-2">
                           <div className="relative flex items-center">
                             <Search size={14} className="absolute left-2.5 text-[#7A6E65]" />
                             <input
@@ -1661,7 +1661,7 @@ function CheckoutContent() {
                               placeholder="Search zone / thana..."
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
-                              className="w-full rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] py-1.5 pl-8 pr-3 text-xs text-[#2D1F18] outline-none focus:border-[#984B29]"
+                              className="w-full rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] py-2 pl-8 pr-3 text-base sm:text-xs text-[#2D1F18] outline-none focus:border-[#984B29]"
                             />
                             {searchQuery && (
                               <button
@@ -1763,7 +1763,7 @@ function CheckoutContent() {
                     {/* Searchable Dropdown Popup */}
                     {openDropdown === "area" && (
                       <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-60 overflow-hidden rounded-2xl border border-[#E2D9CF] bg-white shadow-xl animate-in fade-in zoom-in-95 duration-150">
-                        <div className="sticky top-0 border-b border-[#F4EFEA] bg-white p-2">
+                        <div className="sticky top-0 z-10 border-b border-[#F4EFEA] bg-white p-2">
                           <div className="relative flex items-center">
                             <Search size={14} className="absolute left-2.5 text-[#7A6E65]" />
                             <input
@@ -1773,7 +1773,7 @@ function CheckoutContent() {
                               placeholder="Search area..."
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
-                              className="w-full rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] py-1.5 pl-8 pr-3 text-xs text-[#2D1F18] outline-none focus:border-[#984B29]"
+                              className="w-full rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] py-2 pl-8 pr-3 text-base sm:text-xs text-[#2D1F18] outline-none focus:border-[#984B29]"
                             />
                             {searchQuery && (
                               <button
@@ -2042,7 +2042,7 @@ function CheckoutContent() {
                           <button
                             type="button"
                             onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
-                            className="p-1 text-[#7A6E65] hover:text-[#2D1F18]"
+                            className="flex h-9 w-9 items-center justify-center text-[#7A6E65] hover:text-[#2D1F18] active:scale-95 transition-transform cursor-pointer"
                             aria-label="Decrease quantity"
                           >
                             <Minus size={11} />
@@ -2053,7 +2053,7 @@ function CheckoutContent() {
                           <button
                             type="button"
                             onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
-                            className="p-1 text-[#7A6E65] hover:text-[#2D1F18]"
+                            className="flex h-9 w-9 items-center justify-center text-[#7A6E65] hover:text-[#2D1F18] active:scale-95 transition-transform cursor-pointer"
                             aria-label="Increase quantity"
                           >
                             <Plus size={11} />
@@ -2067,7 +2067,7 @@ function CheckoutContent() {
                           <button
                             type="button"
                             onClick={() => removeItem(item.id)}
-                            className="p-1 text-[#A3978C] hover:text-[#8B261D] transition-colors"
+                            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#A3978C] hover:bg-rose-50 hover:text-[#8B261D] transition-colors cursor-pointer"
                             aria-label="Remove item"
                           >
                             <Trash2 size={13} />
@@ -2116,7 +2116,7 @@ function CheckoutContent() {
                         value={promoInput}
                         onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                         placeholder="Promo / coupon code"
-                        className="flex-1 rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] px-3 py-2 text-xs font-medium uppercase tracking-wide text-[#2D1F18] outline-none focus:border-[#984B29]"
+                        className="flex-1 rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] px-3 py-2 text-base sm:text-xs font-medium uppercase tracking-wide text-[#2D1F18] outline-none focus:border-[#984B29]"
                       />
                       <button
                         type="button"

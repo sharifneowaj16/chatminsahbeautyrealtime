@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server';
 import type { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/app/api/auth/_utils';
+import { verifyAdminAccessToken } from '@/lib/auth/jwt';
 import { enqueueProductIndex } from '@/lib/queue/productQueue';
 
 async function updateProductReviewStats(tx: Prisma.TransactionClient, productId: string) {
@@ -128,6 +129,15 @@ export async function PATCH(
   context: { params: Promise<{ reviewId: string }> }
 ) {
   try {
+    const accessToken = request.cookies.get('admin_access_token')?.value;
+    if (!accessToken) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const adminPayload = await verifyAdminAccessToken(accessToken);
+    if (!adminPayload) {
+      return NextResponse.json({ error: 'Invalid or expired admin token' }, { status: 401 });
+    }
+
     const { reviewId } = await context.params;
     const body = await request.json();
     const status = String(body.status || '').toLowerCase();

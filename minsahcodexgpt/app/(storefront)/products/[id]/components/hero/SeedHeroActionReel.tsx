@@ -399,7 +399,7 @@ export default function SeedHeroActionReel({
                   type="button"
                   onClick={togglePlayPause}
                   aria-label={isPaused ? 'Resume video' : 'Pause video'}
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md border border-white/20 active:scale-95 transition-transform"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 cursor-pointer text-white backdrop-blur-md border border-white/20 active:scale-95 transition-transform"
                 >
                   {isPaused ? <Play size={12} className="fill-current ml-0.5" /> : <Pause size={12} className="fill-current" />}
                 </button>
@@ -409,7 +409,7 @@ export default function SeedHeroActionReel({
                   type="button"
                   onClick={toggleMute}
                   aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md border border-white/20 active:scale-95 transition-transform"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 cursor-pointer text-white backdrop-blur-md border border-white/20 active:scale-95 transition-transform"
                 >
                   {isMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
                 </button>
@@ -419,7 +419,7 @@ export default function SeedHeroActionReel({
                   type="button"
                   onClick={closeStory}
                   aria-label="Close story player"
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md border border-white/20 active:scale-95 transition-transform"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 cursor-pointer text-white backdrop-blur-md border border-white/20 active:scale-95 transition-transform"
                 >
                   <X size={15} />
                 </button>
@@ -471,6 +471,7 @@ export default function SeedHeroActionReel({
                     src={safeImageUrl(productImage)}
                     alt={productName}
                     fill
+                    sizes="36px"
                     className="object-cover"
                   />
                 </div>

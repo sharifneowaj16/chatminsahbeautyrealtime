@@ -258,7 +258,7 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
             <button
               type="button"
               onClick={handleRemoveSelected}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-semibold transition-all cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Remove Selected</span>
@@ -282,7 +282,7 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
             placeholder="Search saved cosmetics & skincare..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full h-11 pl-10 pr-4 bg-[#141516] border border-[#23252a] rounded-xl text-xs sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] transition-colors"
+            className="w-full h-11 pl-10 pr-4 bg-[#141516] border border-[#23252a] rounded-xl text-base sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:outline-none focus:border-[#5e6ad2] transition-colors"
           />
         </div>
 
@@ -291,7 +291,7 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full h-11 px-3 bg-[#141516] border border-[#23252a] rounded-xl text-xs sm:text-sm text-[#f7f8f8] focus:outline-none focus:border-[#5e6ad2] transition-colors cursor-pointer"
+              className="w-full h-11 px-3 bg-[#141516] border border-[#23252a] rounded-xl text-base sm:text-sm text-[#f7f8f8] focus:outline-none focus:border-[#5e6ad2] transition-colors cursor-pointer"
             >
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
@@ -305,7 +305,7 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="w-full h-11 px-3 bg-[#141516] border border-[#23252a] rounded-xl text-xs sm:text-sm text-[#f7f8f8] focus:outline-none focus:border-[#5e6ad2] transition-colors cursor-pointer"
+              className="w-full h-11 px-3 bg-[#141516] border border-[#23252a] rounded-xl text-base sm:text-sm text-[#f7f8f8] focus:outline-none focus:border-[#5e6ad2] transition-colors cursor-pointer"
             >
               <option value="dateAdded">Recently Saved</option>
               <option value="name">Product Name</option>
@@ -370,7 +370,7 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
                       <button
                         type="button"
                         onClick={() => handleSelectItem(item.id)}
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center border transition-all cursor-pointer ${
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all cursor-pointer ${
                           selectedItems.includes(item.id)
                             ? 'bg-[#5e6ad2] border-[#5e6ad2] text-white'
                             : 'bg-[#0f1011]/80 backdrop-blur-md border-[#23252a] text-[#8a8f98]'
@@ -384,7 +384,7 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
                         type="button"
                         onClick={() => handleRemoveItem(item.id)}
                         disabled={removingIds.includes(item.id)}
-                        className="w-7 h-7 rounded-lg bg-[#0f1011]/80 backdrop-blur-md border border-[#23252a] flex items-center justify-center text-[#8a8f98] hover:text-rose-400 hover:border-rose-500/40 transition-all cursor-pointer"
+                        className="w-10 h-10 rounded-xl bg-[#0f1011]/80 backdrop-blur-md border border-[#23252a] flex items-center justify-center text-[#8a8f98] hover:text-rose-400 hover:border-rose-500/40 transition-all cursor-pointer"
                         aria-label={`Remove ${item.productName} from wishlist`}
                       >
                         <X className="w-3.5 h-3.5" />
@@ -423,8 +423,14 @@ export function WishlistClient({ initialItems }: WishlistClientProps) {
                     {/* Rating */}
                     <div className="flex items-center gap-1 mt-2 text-xs">
                       <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                      <span className="font-semibold text-[#f7f8f8] font-mono">{item.rating || 4.9}</span>
-                      <span className="text-[#8a8f98] text-[11px]">({item.reviewCount || 12})</span>
+                      {item.reviewCount > 0 ? (
+                        <>
+                          <span className="font-semibold text-[#f7f8f8] font-mono">{item.rating.toFixed(1)}</span>
+                          <span className="text-[#8a8f98] text-[11px]">({item.reviewCount})</span>
+                        </>
+                      ) : (
+                        <span className="text-[#8a8f98] text-[11px]">No reviews yet</span>
+                      )}
                     </div>
 
                     {/* Pricing */}

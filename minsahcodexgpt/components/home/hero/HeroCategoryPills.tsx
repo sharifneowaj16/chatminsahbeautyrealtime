@@ -36,7 +36,7 @@ export default function HeroCategoryPills({ pills = DEFAULT_PILLS }: { pills?: H
         <Link
           key={pill.id}
           href={pill.href}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-stone-200/80 text-stone-800 text-[12px] font-medium shadow-2xs whitespace-nowrap active:scale-95 transition-transform hover:border-emerald-500 hover:text-emerald-700"
+          className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-stone-200/80 text-stone-800 text-[12px] font-medium shadow-2xs whitespace-nowrap active:scale-95 transition-transform hover:border-emerald-500 hover:text-emerald-700"
         >
           {renderPillIcon(pill.iconName)}
           <span>{pill.name}</span>

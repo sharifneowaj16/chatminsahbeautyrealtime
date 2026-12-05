@@ -140,7 +140,7 @@ export function SeedReviewFilters({
             onClick={onOpenWriteReview}
             className="h-[44px] px-6 bg-[#1C3A13] hover:bg-[#12280C] text-[#FCFCF7] text-[13.5px] font-bold tracking-wider uppercase rounded-[2px] transition-all flex items-center justify-center gap-2 shadow-xs shrink-0 active:scale-98"
           >
-            <span>✍️ Write a Review</span>
+            <span>Write a Review</span>
           </button>
         )}
       </div>
@@ -331,7 +331,7 @@ export function SeedReviewFilters({
 
           {onlyWithPhotos && (
             <span className="inline-flex items-center gap-1 bg-white border border-[#D8D7CF] px-2 py-0.5 rounded text-xs text-[#1C3A13]">
-              📸 Photos Only
+              Photos Only
               <button type="button" onClick={onTogglePhotosOnly} className="hover:text-red-500">
                 <X className="w-3 h-3" />
               </button>

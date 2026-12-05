@@ -103,10 +103,15 @@ export function Drawer({
             : undefined,
         backdropClassName,
       )}
-      viewportClassName="overflow-hidden"
+      noViewportPadding
+      viewportClassName={joinClassNames(
+        'overflow-hidden',
+        isSeed ? '!p-2 sm:!p-3 md:!p-4' : '!p-0',
+      )}
       containerClassName={joinClassNames(
+        'h-full max-h-full',
         getContainerClassName(side),
-        isSeed && 'h-dvh max-h-dvh p-[1%] items-stretch justify-end',
+        isSeed && 'items-stretch justify-end',
       )}
       panelClassName={joinClassNames(
         isSeed
@@ -178,7 +183,7 @@ export function Drawer({
                 type="button"
                 onClick={onClose}
                 aria-label={closeLabel}
-                className="w-9 h-9 md:w-7 md:h-7 rounded-full bg-[#E5E5DF] hover:bg-[#DCDCD6] flex items-center justify-center text-[#1B361B] transition-colors focus:outline-none cursor-pointer shrink-0"
+                className="w-10 h-10 md:w-8 md:h-8 rounded-full bg-[#E5E5DF] hover:bg-[#DCDCD6] flex items-center justify-center text-[#1B361B] transition-colors focus:outline-none cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4 md:w-3.5 md:h-3.5 stroke-[1.5]" aria-hidden="true" />
               </button>

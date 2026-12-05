@@ -88,6 +88,16 @@ export function ReferralsClient({ referralData, referrals, shareOptions, emailTe
 
   const formatPoints = (points: number) => points.toLocaleString();
 
+  const handleSendEmailInvite = () => {
+    const cleanRecipient = recipientEmail.trim();
+    const body = selectedTemplate.body
+      .replace(/\{referralCode\}/g, referralData.referralCode)
+      .replace(/\{referralLink\}/g, referralData.referralLink);
+    const mailto = `mailto:${encodeURIComponent(cleanRecipient)}?subject=${encodeURIComponent(selectedTemplate.subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = mailto;
+    setShowEmailModal(false);
+  };
+
   return (
     <div className="w-full space-y-6 overflow-x-hidden">
       {/* ── Page Header ───────────────────────────────────────────────────────── */}
@@ -178,7 +188,7 @@ export function ReferralsClient({ referralData, referrals, shareOptions, emailTe
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-semibold shadow-sm transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-semibold shadow-sm transition-all active:scale-95 cursor-pointer"
               >
                 {copied ? <CheckCircle className="w-3.5 h-3.5 text-[#D4F6A2]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Copied!' : 'Copy Code'}</span>
@@ -186,7 +196,7 @@ export function ReferralsClient({ referralData, referrals, shareOptions, emailTe
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#18191a] hover:bg-[#202225] text-[#8a8f98] hover:text-[#f7f8f8] border border-[#23252a] text-xs font-medium transition-all active:scale-95 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl bg-[#18191a] hover:bg-[#202225] text-[#8a8f98] hover:text-[#f7f8f8] border border-[#23252a] text-xs font-medium transition-all active:scale-95 cursor-pointer"
               >
                 <LinkIcon className="w-3.5 h-3.5" />
                 <span>Copy Link</span>
@@ -273,21 +283,22 @@ export function ReferralsClient({ referralData, referrals, shareOptions, emailTe
         onClose={() => setShowEmailModal(false)}
         title="Send Referral Email"
         size="lg"
+        variant="dark"
         footer={
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowEmailModal(false)}
-              className="h-9 px-4 rounded-xl bg-[#141516] hover:bg-[#18191a] text-[#8a8f98] hover:text-[#f7f8f8] border border-[#23252a] text-xs font-medium transition-all"
+              className="h-10 px-4 rounded-xl bg-[#141516] hover:bg-[#18191a] text-[#8a8f98] hover:text-[#f7f8f8] border border-[#23252a] text-xs font-medium transition-all"
             >
               Cancel
             </button>
             <button
               type="button"
-              onClick={() => setShowEmailModal(false)}
-              className="h-9 px-4 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-semibold shadow-sm transition-all"
+              onClick={handleSendEmailInvite}
+              className="h-10 px-4 rounded-xl bg-[#5e6ad2] hover:bg-[#828fff] text-white text-xs font-semibold shadow-sm transition-all cursor-pointer"
             >
-              Send Email
+              Open Email App
             </button>
           </div>
         }
@@ -300,7 +311,7 @@ export function ReferralsClient({ referralData, referrals, shareOptions, emailTe
                 key={tmpl.id}
                 type="button"
                 onClick={() => setSelectedTemplate(tmpl)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-medium transition-all ${
+                className={`h-10 rounded-xl px-3.5 text-xs font-medium transition-all cursor-pointer ${
                   selectedTemplate.id === tmpl.id
                     ? 'bg-[#5e6ad2] text-white shadow-sm'
                     : 'bg-[#141516] text-[#8a8f98] border border-[#23252a] hover:text-[#f7f8f8]'
@@ -316,7 +327,7 @@ export function ReferralsClient({ referralData, referrals, shareOptions, emailTe
             value={recipientEmail}
             onChange={(e) => setRecipientEmail(e.target.value)}
             placeholder="friend@example.com"
-            className="w-full h-11 px-3.5 bg-[#141516] border border-[#23252a] rounded-xl text-xs sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:border-[#5e6ad2] focus:outline-none transition-colors"
+            className="w-full h-11 px-3.5 bg-[#141516] border border-[#23252a] rounded-xl text-base sm:text-sm text-[#f7f8f8] placeholder-[#62666d] focus:border-[#5e6ad2] focus:outline-none transition-colors"
           />
 
           <div className="bg-[#141516] border border-[#23252a] rounded-xl p-4 text-xs text-[#c9cdd4] whitespace-pre-wrap max-h-48 overflow-y-auto font-mono">
