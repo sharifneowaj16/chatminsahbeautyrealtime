@@ -378,6 +378,34 @@ function buildPublicRedirectUrl(request: NextRequest, pathWithQuery: string): UR
 
 // Official PostHog Next.js 16 Reverse Proxy (strips app cookies & auth headers, preserves GeoIP)
 function handlePostHogProxy(request: NextRequest): NextResponse {
+  const allowedMethods = new Set(['GET', 'POST', 'HEAD', 'OPTIONS']);
+  if (!allowedMethods.has(request.method)) {
+    return new NextResponse('Method Not Allowed', {
+      status: 405,
+      headers: { Allow: 'GET, POST, HEAD, OPTIONS' },
+    });
+  }
+
+  const origin = request.headers.get('origin');
+  if (origin && !isOriginAllowed(origin)) {
+    return new NextResponse('Forbidden', { status: 403 });
+  }
+
+  if (request.method === 'OPTIONS') {
+    const preflightHeaders = new Headers({
+      'Access-Control-Allow-Methods': 'GET, POST, HEAD, OPTIONS',
+      'Access-Control-Allow-Headers':
+        'Content-Type, Content-Encoding, Authorization, PostHog-Sdk-Info, PostHog-Attempt, PostHog-Request-Id, PostHog-Request-Timestamp',
+      'Access-Control-Expose-Headers': 'Retry-After',
+      'Access-Control-Max-Age': '86400',
+    });
+    if (origin) {
+      preflightHeaders.set('Access-Control-Allow-Origin', origin);
+      preflightHeaders.set('Vary', 'Origin');
+    }
+    return new NextResponse(null, { status: 204, headers: preflightHeaders });
+  }
+
   const url = request.nextUrl.clone();
   const rawHost = (
     process.env.POSTHOG_HOST ||
@@ -413,7 +441,7 @@ function handlePostHogProxy(request: NextRequest): NextResponse {
   url.protocol = 'https';
   url.hostname = hostname;
   url.port = '443';
-  url.pathname = url.pathname.replace(/^\/ingest/, '') || '/';
+  url.pathname = url.pathname.replace(/^\/ingest(?=\/|$)/, '') || '/';
 
   return NextResponse.rewrite(url, {
     request: { headers: requestHeaders },
@@ -421,7 +449,8 @@ function handlePostHogProxy(request: NextRequest): NextResponse {
 }
 
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith('/ingest')) {
+  const reqPath = request.nextUrl.pathname;
+  if (reqPath === '/ingest' || reqPath.startsWith('/ingest/')) {
     return handlePostHogProxy(request);
   }
   const host = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
