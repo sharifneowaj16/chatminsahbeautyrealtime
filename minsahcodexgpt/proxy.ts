@@ -309,7 +309,7 @@ function createSecureResponse(response: NextResponse): NextResponse {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('X-XSS-Protection', '1; mode=block');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(self)');
+  response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), payment=(self)');
 
   // CSP header for production
   if (process.env.NODE_ENV === 'production') {

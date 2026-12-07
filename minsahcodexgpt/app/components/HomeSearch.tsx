@@ -483,9 +483,21 @@ export default function HomeSearch({
     }
   }, [pathname, router]);
 
-  // Voice Search (Bangladesh/English friendly with visual feedback)
+  // Voice Search (Bangladesh/English friendly with toggle + clear error feedback)
+  const voiceRecognitionRef = useRef<any>(null);
+
   const startVoiceSearch = useCallback(() => {
     if (typeof window === 'undefined') return;
+
+    if (voiceRecognitionRef.current) {
+      try {
+        voiceRecognitionRef.current.stop();
+      } catch {}
+      voiceRecognitionRef.current = null;
+      setIsListening(false);
+      return;
+    }
+
     const SpeechRecognition =
       (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).SpeechRecognition ||
       (window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any }).webkitSpeechRecognition;
@@ -502,14 +514,40 @@ export default function HomeSearch({
 
     try {
       const recognition = new SpeechRecognition();
+      voiceRecognitionRef.current = recognition;
       recognition.lang = 'en-IN';
+      recognition.continuous = false;
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
       recognition.onstart = () => setIsListening(true);
-      recognition.onerror = () => setIsListening(false);
-      recognition.onend = () => setIsListening(false);
+      recognition.onerror = (event: any) => {
+        voiceRecognitionRef.current = null;
+        setIsListening(false);
+        const code = String(event?.error || '');
+        if (code === 'aborted') return;
+        const message =
+          code === 'not-allowed' || code === 'service-not-allowed'
+            ? 'Microphone permission blocked. Please allow microphone access in browser settings.'
+            : code === 'audio-capture'
+              ? 'No microphone detected on this device.'
+              : code === 'no-speech'
+                ? 'No voice detected. Tap the mic and speak clearly.'
+                : code === 'network'
+                  ? 'Voice service needs an active internet connection.'
+                  : 'Could not start voice search. Please try again.';
+        pushToast({
+          title: 'Voice search',
+          description: message,
+          tone: 'info',
+          duration: 3000,
+        });
+      };
+      recognition.onend = () => {
+        voiceRecognitionRef.current = null;
+        setIsListening(false);
+      };
       recognition.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript;
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
         if (transcript) {
           setSearchQuery(transcript);
           navigateToSearch(transcript);
@@ -517,6 +555,7 @@ export default function HomeSearch({
       };
       recognition.start();
     } catch {
+      voiceRecognitionRef.current = null;
       setIsListening(false);
     }
   }, [navigateToSearch, pushToast]);

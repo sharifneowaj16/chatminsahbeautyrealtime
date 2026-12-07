@@ -142,15 +142,27 @@ export default function ShopSearchBar() {
     router.push(buildCatalogSearchPath(trimmed, searchParams));
   }, [saveRecentSearch, searchParams, router]);
 
+  const voiceRecognitionRef = useRef<{ stop: () => void } | null>(null);
+
   const startVoiceSearch = useCallback(() => {
     if (typeof window === 'undefined') return;
+
+    if (voiceRecognitionRef.current) {
+      try {
+        voiceRecognitionRef.current.stop();
+      } catch {}
+      voiceRecognitionRef.current = null;
+      setIsListening(false);
+      return;
+    }
+
     type SpeechRecognitionConstructor = new () => {
       lang: string;
       continuous: boolean;
       interimResults: boolean;
       onstart: (() => void) | null;
       onend: (() => void) | null;
-      onerror: (() => void) | null;
+      onerror: ((event: { error?: string }) => void) | null;
       onresult: ((event: { results: Array<Array<{ transcript: string }>> }) => void) | null;
       start: () => void;
       stop: () => void;
@@ -166,16 +178,27 @@ export default function ShopSearchBar() {
 
     try {
       const recognition = new SpeechRecognition();
-      recognition.lang = 'en-US';
+      voiceRecognitionRef.current = recognition;
+      recognition.lang = 'en-IN';
       recognition.continuous = false;
       recognition.interimResults = false;
 
       recognition.onstart = () => setIsListening(true);
-      recognition.onend = () => setIsListening(false);
-      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => {
+        voiceRecognitionRef.current = null;
+        setIsListening(false);
+      };
+      recognition.onerror = (event) => {
+        voiceRecognitionRef.current = null;
+        setIsListening(false);
+        const code = String(event?.error || '');
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          alert('Microphone permission is blocked. Please allow microphone access in your browser.');
+        }
+      };
 
       recognition.onresult = (event) => {
-        const transcript = event.results?.[0]?.[0]?.transcript;
+        const transcript = event.results?.[0]?.[0]?.transcript?.trim();
         if (transcript) {
           setInputValue(transcript);
           executeSearch(transcript, 'shop_voice_search');
@@ -184,6 +207,7 @@ export default function ShopSearchBar() {
 
       recognition.start();
     } catch {
+      voiceRecognitionRef.current = null;
       setIsListening(false);
     }
   }, [executeSearch]);
