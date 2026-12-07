@@ -60,7 +60,7 @@ export default function CheckoutMobileStickyBar({
             type="button"
             disabled={isSubmitting}
             onClick={onPlaceOrder}
-            className="flex-1 h-12 px-5 rounded-full bg-[#062402] hover:bg-[#1c3a13] disabled:opacity-60 text-white text-[13px] font-bold flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(6,36,2,0.18)] active:scale-[0.98] transition-all"
+            className="flex-1 min-w-0 h-12 px-5 rounded-xl bg-[#1c3a13] hover:bg-[#122A16] disabled:opacity-60 text-white text-sm font-semibold whitespace-nowrap flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(28,58,19,0.18)] active:scale-[0.98] transition-all"
           >
             {isSubmitting ? (
               <svg className="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24" fill="none">

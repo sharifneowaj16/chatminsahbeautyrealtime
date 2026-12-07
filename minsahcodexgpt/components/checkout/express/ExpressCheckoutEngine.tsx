@@ -941,12 +941,12 @@ export default function ExpressCheckoutEngine({
         </div>
 
         {/* Bangla / English Switch */}
-        <div className="inline-flex shrink-0 rounded-full border border-[#E2DED8] bg-[#F2F6F0] p-0.5 text-[11px] font-bold">
+        <div className="inline-flex shrink-0 items-center rounded-xl border border-[#E2DED8] bg-[#F2F6F0] p-1">
           <button
             type="button"
             onClick={() => setLang('bn')}
-            className={`rounded-full px-2.5 py-1 transition-all ${
-              lang === 'bn' ? 'bg-[#1c3a13] text-white shadow-xs' : 'text-[#5A615D]'
+            className={`h-7 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold leading-none transition-all ${
+              lang === 'bn' ? 'bg-[#1c3a13] text-white shadow-2xs' : 'text-[#5A615D] hover:text-[#1c3a13]'
             }`}
           >
             বাংলা
@@ -954,8 +954,8 @@ export default function ExpressCheckoutEngine({
           <button
             type="button"
             onClick={() => setLang('en')}
-            className={`rounded-full px-2.5 py-1 transition-all ${
-              lang === 'en' ? 'bg-[#1c3a13] text-white shadow-xs' : 'text-[#5A615D]'
+            className={`h-7 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold leading-none transition-all ${
+              lang === 'en' ? 'bg-[#1c3a13] text-white shadow-2xs' : 'text-[#5A615D] hover:text-[#1c3a13]'
             }`}
           >
             EN
@@ -1017,17 +1017,17 @@ export default function ExpressCheckoutEngine({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-1 rounded-full border border-[#1c3a13]/20 bg-white px-1 py-0.5">
+                  <div className="flex shrink-0 items-center gap-1 rounded-xl border border-[#1c3a13]/20 bg-white p-1">
                     <button
                       type="button"
                       disabled={qty <= 0 || submitting}
                       onClick={() => updateVariantQty(variant.id, qty - 1, variant.stock)}
                       aria-label={`Decrease ${label}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-full text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35 transition"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="min-w-5 text-center font-mono text-xs font-bold text-[#062402]">
+                    <span className="min-w-6 text-center font-price text-xs font-bold text-[#062402]">
                       {qty}
                     </span>
                     <button
@@ -1035,7 +1035,7 @@ export default function ExpressCheckoutEngine({
                       disabled={outOfStock || qty >= variant.stock || submitting}
                       onClick={() => updateVariantQty(variant.id, qty + 1, variant.stock)}
                       aria-label={`Increase ${label}`}
-                      className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1c3a13] text-white hover:bg-[#062402] disabled:bg-stone-200 disabled:text-stone-400"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1c3a13] text-white hover:bg-[#122A16] disabled:bg-stone-200 disabled:text-stone-400 transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -1062,7 +1062,7 @@ export default function ExpressCheckoutEngine({
                 {formatPrice(resolvedBasePrice)}
               </p>
             </div>
-            <div className="flex items-center gap-1 rounded-full border border-[#1c3a13]/20 bg-white px-1 py-0.5">
+            <div className="flex shrink-0 items-center gap-1 rounded-xl border border-[#1c3a13]/20 bg-white p-1">
               <button
                 type="button"
                 disabled={(selectedQuantities.simple ?? 0) <= 1 || submitting}
@@ -1070,11 +1070,11 @@ export default function ExpressCheckoutEngine({
                   updateVariantQty('simple', (selectedQuantities.simple ?? 1) - 1, simpleStock)
                 }
                 aria-label="Decrease quantity"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35 transition"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="min-w-5 text-center font-mono text-xs font-bold text-[#062402]">
+              <span className="min-w-6 text-center font-price text-xs font-bold text-[#062402]">
                 {selectedQuantities.simple ?? 0}
               </span>
               <button
@@ -1086,7 +1086,7 @@ export default function ExpressCheckoutEngine({
                   updateVariantQty('simple', (selectedQuantities.simple ?? 0) + 1, simpleStock)
                 }
                 aria-label="Increase quantity"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1c3a13] text-white hover:bg-[#062402] disabled:bg-stone-200 disabled:text-stone-400"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1c3a13] text-white hover:bg-[#122A16] disabled:bg-stone-200 disabled:text-stone-400 transition"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
@@ -1151,7 +1151,7 @@ export default function ExpressCheckoutEngine({
               onFocus={fireInitiateCheckoutOnce}
               onChange={(e) => setFullName(e.target.value)}
               placeholder={t.namePlaceholder}
-              className={`w-full rounded-xl border bg-[#fcfcf7] px-3.5 py-2.5 text-sm text-[#062402] outline-none transition focus:bg-white ${
+              className={`h-11 w-full min-w-0 rounded-xl border bg-[#fcfcf7] px-3.5 text-base text-[#062402] outline-none transition focus:bg-white ${
                 submitAttempted && nameInvalid
                   ? 'border-[#8B261D]'
                   : 'border-[#E2DED8] focus:border-[#1c3a13]'
@@ -1167,13 +1167,13 @@ export default function ExpressCheckoutEngine({
               {t.phoneLabel} <span className="text-[#8B261D]">*</span>
             </label>
             <div
-              className={`flex items-center rounded-xl border bg-[#fcfcf7] transition focus-within:bg-white ${
+              className={`flex h-11 w-full items-center overflow-hidden rounded-xl border bg-[#fcfcf7] transition focus-within:bg-white ${
                 (submitAttempted && phoneInvalid) || (phone.length > 0 && phoneInvalid && phone.length >= 11)
                   ? 'border-[#8B261D]'
                   : 'border-[#E2DED8] focus-within:border-[#1c3a13]'
               }`}
             >
-              <span className="border-r border-[#E2DED8] px-3 py-2.5 text-xs font-bold text-[#5A615D] select-none">
+              <span className="flex h-full shrink-0 items-center border-r border-[#E2DED8] bg-[#F2F6F0]/60 px-3 text-xs font-bold text-[#5A615D] select-none">
                 +88
               </span>
               <input
@@ -1189,7 +1189,7 @@ export default function ExpressCheckoutEngine({
                   setPhone((curr) => normalizeBangladeshPhoneNumber(curr) || sanitizeBdPhoneInput(curr))
                 }
                 placeholder={t.phonePlaceholder}
-                className="w-full bg-transparent px-3 py-2.5 text-sm font-medium text-[#062402] outline-none"
+                className="h-full min-w-0 flex-1 bg-transparent px-3 text-base font-medium text-[#062402] outline-none"
               />
             </div>
             {phone.length > 0 && phoneInvalid && (submitAttempted || phone.length >= 11) && (
@@ -1269,12 +1269,12 @@ export default function ExpressCheckoutEngine({
           </label>
           <textarea
             id={`express-address-${checkoutFlow}`}
-            rows={2}
+            rows={3}
             value={streetAddress}
             onFocus={fireInitiateCheckoutOnce}
             onChange={(e) => setStreetAddress(e.target.value)}
             placeholder={t.addressPlaceholder}
-            className={`w-full rounded-xl border bg-[#fcfcf7] px-3.5 py-2 text-sm text-[#062402] outline-none transition focus:bg-white ${
+            className={`min-h-[84px] w-full min-w-0 rounded-xl border bg-[#fcfcf7] px-3.5 py-2.5 text-base text-[#062402] outline-none transition focus:bg-white ${
               submitAttempted && addressInvalid
                 ? 'border-[#8B261D]'
                 : 'border-[#E2DED8] focus:border-[#1c3a13]'
@@ -1349,14 +1349,14 @@ export default function ExpressCheckoutEngine({
                   setAppliedCouponCode('');
                   setCouponError(null);
                 }}
-                className="text-[11px] font-bold text-[#8B261D] hover:underline"
+                className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[#8B261D] hover:bg-rose-50"
               >
                 {t.promoRemove}
               </button>
             </div>
           ) : (
             <div className="space-y-2">
-              <div className="flex gap-2">
+              <div className="flex w-full items-center gap-2">
                 <input
                   type="text"
                   value={couponInput}
@@ -1371,13 +1371,13 @@ export default function ExpressCheckoutEngine({
                     }
                   }}
                   placeholder={t.promoPlaceholder}
-                  className="flex-1 rounded-xl border border-[#E2DED8] bg-[#fcfcf7] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-[#062402] outline-none focus:border-[#1c3a13]"
+                  className="h-11 min-w-0 flex-1 rounded-xl border border-[#E2DED8] bg-[#fcfcf7] px-3.5 text-base font-semibold uppercase tracking-wide text-[#062402] outline-none transition focus:border-[#1c3a13] focus:bg-white"
                 />
                 <button
                   type="button"
                   onClick={() => handleApplyExpressCoupon()}
                   disabled={!couponInput.trim()}
-                  className="rounded-xl border border-[#1c3a13] px-3.5 py-2 text-xs font-bold text-[#1c3a13] transition-colors hover:bg-[#1c3a13] hover:text-white disabled:opacity-40"
+                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-[#1c3a13] bg-white px-4 text-sm font-semibold text-[#1c3a13] transition-colors hover:bg-[#1c3a13] hover:text-white disabled:opacity-40"
                 >
                   {t.promoApply}
                 </button>
@@ -1389,7 +1389,7 @@ export default function ExpressCheckoutEngine({
                       key={c.code}
                       type="button"
                       onClick={() => handleApplyExpressCoupon(c.code)}
-                      className="rounded-full border border-dashed border-[#1c3a13]/35 bg-[#F2F6F0] px-2.5 py-0.5 text-[11px] font-bold text-[#1c3a13] hover:bg-[#1c3a13] hover:text-white transition-colors"
+                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center rounded-full border border-dashed border-[#1c3a13]/35 bg-[#F2F6F0] px-3 text-xs font-semibold text-[#1c3a13] hover:bg-[#1c3a13] hover:text-white transition-colors"
                     >
                       {c.code}
                     </button>
@@ -1450,7 +1450,7 @@ export default function ExpressCheckoutEngine({
         type="button"
         disabled={submitting || itemsInvalid}
         onClick={() => void submitExpressOrder()}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1c3a13] px-5 py-3.5 text-sm font-bold text-white shadow-[0_6px_20px_rgba(28,58,19,0.22)] transition-all hover:bg-[#062402] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex h-12 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-5 text-[15px] font-semibold text-white shadow-[0_6px_20px_rgba(28,58,19,0.20)] transition-all hover:bg-[#122A16] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
       >
         {submitting ? (
           <>

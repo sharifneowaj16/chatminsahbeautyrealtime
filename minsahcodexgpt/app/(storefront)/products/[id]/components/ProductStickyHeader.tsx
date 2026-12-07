@@ -122,7 +122,7 @@ export default function ProductStickyHeader({
                   type="button"
                   onClick={() => toggleFlyout('shop')}
                   aria-expanded={activeFlyout === 'shop'}
-                  className={`flex h-[22px] items-center justify-center rounded-full px-3 text-[13px] font-normal leading-none transition-all ${
+                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-3 text-[13px] font-medium leading-none transition-all ${
                     activeFlyout === 'shop' ? activeBtnClass : inactiveBtnClass
                   }`}
                 >
@@ -147,7 +147,7 @@ export default function ProductStickyHeader({
                   type="button"
                   onClick={() => toggleFlyout('categories')}
                   aria-expanded={activeFlyout === 'categories'}
-                  className={`flex h-[22px] items-center justify-center rounded-full px-3 text-[13px] font-normal leading-none transition-all ${
+                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-3 text-[13px] font-medium leading-none transition-all ${
                     activeFlyout === 'categories' ? activeBtnClass : inactiveBtnClass
                   }`}
                 >
@@ -172,7 +172,7 @@ export default function ProductStickyHeader({
                   type="button"
                   onClick={() => toggleFlyout('offers')}
                   aria-expanded={activeFlyout === 'offers'}
-                  className={`flex h-[22px] items-center justify-center rounded-full px-3 text-[13px] font-normal leading-none transition-all ${
+                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-3 text-[13px] font-medium leading-none transition-all ${
                     activeFlyout === 'offers' ? activeBtnClass : inactiveBtnClass
                   }`}
                 >
@@ -201,7 +201,7 @@ export default function ProductStickyHeader({
             <Link
               href="/search"
               aria-label="Search catalog"
-              className={`flex h-[34px] w-[34px] sm:h-9 sm:w-9 items-center justify-center rounded-full transition ${navTextColor} ${navHoverBg}`}
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${navTextColor} ${navHoverBg}`}
             >
               <Search size={16} />
             </Link>
@@ -211,10 +211,10 @@ export default function ProductStickyHeader({
               type="button"
               onClick={openCartDrawer}
               aria-label={`Open shopping cart${cartCount > 0 ? `, ${cartCount} items` : ''}`}
-              className={`inline-flex h-[34px] sm:h-9 items-center justify-center rounded-full px-3.5 sm:px-4 text-[13px] sm:text-[13.5px] font-medium tracking-[-0.01em] leading-none transition-all active:scale-95 shadow-xs ${
+              className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-xl px-4 text-[13px] font-semibold tracking-tight leading-none transition-all active:scale-95 shadow-xs ${
                 isScrolled
                   ? 'bg-[#fcfcf7] text-[#1c3a13] hover:bg-[#f0f0eb]'
-                  : 'bg-[#1c3a13] text-[#fcfcf7] hover:bg-[#28521c]'
+                  : 'bg-[#1c3a13] text-[#fcfcf7] hover:bg-[#122A16]'
               }`}
             >
               <span>Cart</span>
@@ -232,7 +232,7 @@ export default function ProductStickyHeader({
             <Link
               href="/search"
               aria-label="Search catalog"
-              className={`flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
                 isScrolled
                   ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-sm text-[#fcfcf7] hover:bg-[#fcfcf730]'
                   : 'bg-transparent border border-transparent text-[#1c3a13] hover:bg-[#1c3a1310]'
@@ -246,10 +246,10 @@ export default function ProductStickyHeader({
               type="button"
               onClick={openCartDrawer}
               aria-label={`Open shopping cart${cartCount > 0 ? `, ${cartCount} items` : ''}`}
-              className={`inline-flex h-[34px] items-center justify-center rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] leading-none transition-all duration-300 active:scale-95 shadow-xs ${
+              className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-xl px-3.5 text-[13px] font-semibold tracking-tight leading-none transition-all duration-300 active:scale-95 shadow-xs ${
                 isScrolled
-                  ? 'bg-[#1c3a13] text-[#fcfcf7] border border-white/12 shadow-md hover:bg-[#28521c]'
-                  : 'bg-[#1c3a13] text-[#fcfcf7] hover:bg-[#28521c]'
+                  ? 'bg-[#1c3a13] text-[#fcfcf7] border border-white/12 shadow-md hover:bg-[#122A16]'
+                  : 'bg-[#1c3a13] text-[#fcfcf7] hover:bg-[#122A16]'
               }`}
             >
               <span>Cart</span>
@@ -265,7 +265,7 @@ export default function ProductStickyHeader({
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
               aria-label="Open mobile navigation menu"
-              className={`flex h-[34px] w-[34px] items-center justify-center rounded-full transition-all duration-300 ${
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
                 isScrolled
                   ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-sm text-[#fcfcf7] hover:bg-[#fcfcf730]'
                   : 'bg-transparent border border-transparent text-[#1c3a13] hover:bg-[#1c3a1310]'

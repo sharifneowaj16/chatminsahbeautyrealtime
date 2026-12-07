@@ -81,7 +81,7 @@ export default function CheckoutRewardsCard({
                 <button
                   type="button"
                   onClick={onOpenVouchers}
-                  className="text-[11px] font-bold text-[#4b6723] hover:underline"
+                  className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[#1c3a13] hover:underline"
                 >
                   Change
                 </button>
@@ -90,7 +90,7 @@ export default function CheckoutRewardsCard({
                 <button
                   type="button"
                   onClick={onRemoveVoucher}
-                  className="text-[11px] font-bold text-[#5A615D] hover:text-[#ba1a1a] underline"
+                  className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[#5A615D] hover:text-[#ba1a1a] underline"
                 >
                   Remove
                 </button>
@@ -147,8 +147,8 @@ export default function CheckoutRewardsCard({
           role="switch"
           aria-checked={glowPointsActive}
           onClick={onToggleGlowPoints}
-          className={`w-12 h-7 rounded-full flex items-center p-0.5 transition-colors ${
-            glowPointsActive ? 'bg-[#062402]' : 'bg-[#e3e2e0]'
+          className={`w-12 h-7 shrink-0 rounded-full flex items-center p-0.5 transition-colors ${
+            glowPointsActive ? 'bg-[#1c3a13]' : 'bg-[#e3e2e0]'
           }`}
         >
           <span

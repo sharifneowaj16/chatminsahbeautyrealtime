@@ -44,9 +44,9 @@ export function PromoInputBar({ onApply, disabled }: PromoInputBarProps) {
         Add Promo Voucher
       </label>
 
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1 flex items-center">
-          <span className="absolute left-3.5 text-[#4b6723] pointer-events-none flex items-center">
+      <div className="flex w-full items-center gap-2">
+        <div className="relative min-w-0 flex-1 flex items-center">
+          <span className="absolute left-3.5 text-[#1c3a13] pointer-events-none flex items-center">
             <svg
               className="w-4 h-4"
               viewBox="0 0 24 24"
@@ -66,12 +66,12 @@ export function PromoInputBar({ onApply, disabled }: PromoInputBarProps) {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="Enter promo code"
             disabled={disabled}
-            className="w-full pl-10 pr-20 py-3 rounded-full bg-[#faf9f6] text-[#062402] placeholder:text-[#5A615D]/60 text-base sm:text-xs font-semibold uppercase tracking-wider border border-[#E2DED8]/60 focus:outline-none focus:border-[#4b6723] focus:ring-2 focus:ring-[#4b6723]/20 shadow-inner transition-all"
+            className="h-11 w-full min-w-0 pl-10 pr-20 rounded-xl bg-[#faf9f6] text-[#062402] placeholder:text-[#5A615D]/60 text-base font-semibold uppercase tracking-wider border border-[#E2DED8] focus:outline-none focus:border-[#1c3a13] focus:ring-2 focus:ring-[#1c3a13]/15 transition-all"
           />
           <button
             type="button"
             onClick={handlePaste}
-            className="absolute right-2 px-2.5 py-1 rounded-full bg-[#EAF7D8] text-[#1c3a13] hover:bg-[#ccee9b] text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-all"
+            className="absolute right-1.5 inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[#EAF7D8] px-2.5 text-xs font-semibold text-[#1c3a13] hover:bg-[#ccee9b] active:scale-95 transition-all"
           >
             <Clipboard className="w-3 h-3" />
             <span>Paste</span>
@@ -81,7 +81,7 @@ export function PromoInputBar({ onApply, disabled }: PromoInputBarProps) {
         <button
           type="submit"
           disabled={disabled || !code.trim()}
-          className="px-5 py-3 rounded-full bg-[#062402] text-[#faf9f6] hover:bg-[#28531c] disabled:opacity-50 text-xs font-bold active:scale-95 shadow-md hover:shadow-lg transition-all shrink-0 flex items-center gap-1.5 border border-[#acd19b]/30"
+          className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#1c3a13] px-4 text-sm font-semibold text-[#faf9f6] hover:bg-[#122A16] disabled:opacity-50 active:scale-95 shadow-sm transition-all"
         >
           <span>Apply</span>
           <ArrowRight className="w-3.5 h-3.5" />

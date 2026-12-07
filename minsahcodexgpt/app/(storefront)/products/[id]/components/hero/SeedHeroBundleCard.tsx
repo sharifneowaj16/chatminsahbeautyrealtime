@@ -503,7 +503,7 @@ export default function SeedHeroBundleCard({
                 onClick={handleAddBaseBundle}
                 disabled={!isBaseBundleInStock}
                 data-sticky-sentinel="bundle-cta"
-                className="w-full h-11 sm:h-12 flex items-center justify-center gap-2 rounded-full bg-[#122A16] hover:bg-[#0c1d0f] dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white font-bold text-xs sm:text-[13px] tracking-wide shadow-md active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full h-12 flex items-center justify-center gap-2 rounded-xl border border-[#1c3a13]/30 bg-white hover:bg-[#1c3a13] text-[#1c3a13] hover:text-white dark:bg-zinc-800 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500 dark:hover:text-white font-semibold text-sm tracking-tight whitespace-nowrap shrink-0 shadow-2xs active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ShoppingBag size={15} />
                 <span className="font-inter font-bold">
@@ -582,7 +582,7 @@ export default function SeedHeroBundleCard({
               type="button"
               onClick={() => setIsDrawerOpen(true)}
               data-sticky-sentinel="bundle-cta"
-              className="w-full h-12 sm:h-13 flex items-center justify-center gap-2 rounded-full bg-[#122A16] hover:bg-[#0c1d0f] dark:bg-emerald-500 dark:hover:bg-emerald-400 text-white font-bold text-xs sm:text-[13px] tracking-wide shadow-md active:scale-[0.99] transition-all cursor-pointer"
+              className="w-full h-12 flex items-center justify-center gap-2 rounded-xl border border-[#1c3a13]/30 bg-white hover:bg-[#1c3a13] text-[#1c3a13] hover:text-white dark:bg-zinc-800 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500 dark:hover:text-white font-semibold text-sm tracking-tight whitespace-nowrap shrink-0 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
             >
               <Sparkles size={15} />
               <span className="font-inter font-bold">

@@ -311,7 +311,7 @@ export function SeedMemberReviewsSection({
             <button
               type="button"
               onClick={() => setIsWriteModalOpen(true)}
-              className="inline-flex items-center justify-center rounded-full bg-[#1C3A13] hover:bg-[#28521c] text-white px-6 py-2.5 text-xs sm:text-sm font-semibold shadow-xs transition"
+              className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-[#1c3a13]/30 bg-white hover:bg-[#1c3a13] text-[#1c3a13] hover:text-white px-5 text-sm font-semibold shadow-2xs transition-all"
             >
               Write the First Review
             </button>

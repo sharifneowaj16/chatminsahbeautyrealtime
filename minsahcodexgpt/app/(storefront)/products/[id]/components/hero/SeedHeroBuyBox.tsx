@@ -286,7 +286,7 @@ export default function SeedHeroBuyBox({
           <button
             type="button"
             onClick={() => setIsBuyNowOpen(true)}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full border-2 border-[#1c3a13] bg-[#EAF7D8] px-5 text-sm font-bold tracking-tight text-[#062402] shadow-sm transition-all hover:bg-[#1c3a13] hover:text-white active:scale-[0.99] lg:h-[52px] lg:text-[15px]"
+            className="flex h-12 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-5 text-[15px] font-semibold tracking-tight text-white shadow-[0_6px_18px_rgba(28,58,19,0.18)] transition-all hover:bg-[#122A16] active:scale-[0.99] lg:h-[52px]"
           >
             <Zap size={17} className="shrink-0" aria-hidden="true" />
             <span>এখনই অর্ডার করুন (ক্যাশ অন ডেলিভারি)</span>
@@ -307,7 +307,7 @@ export default function SeedHeroBuyBox({
                 label: cleanProductName(name),
               })
             }
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#25D366]/45 bg-[#25D366]/10 px-4 text-xs sm:text-sm font-bold text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99]"
+            className="flex h-11 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-[#25D366]/35 bg-[#25D366]/8 px-4 text-sm font-semibold text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99]"
           >
             <MessageCircle size={16} className="shrink-0" aria-hidden="true" />
             <span>WhatsApp-এ সরাসরি অর্ডার / প্রশ্ন করুন</span>

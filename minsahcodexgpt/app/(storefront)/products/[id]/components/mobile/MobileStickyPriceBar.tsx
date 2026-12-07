@@ -87,9 +87,9 @@ export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPr
         type="button"
         onClick={handleAddToCart}
         disabled={!needsVariant && !offer.canPurchase}
-        className={`flex-1 max-w-[200px] h-11 rounded-full text-sm font-semibold tracking-tight transition-all flex items-center justify-center gap-1.5 shadow-md ${
+        className={`flex-1 max-w-[200px] h-11 rounded-xl px-4 text-sm font-semibold tracking-tight whitespace-nowrap shrink-0 transition-all flex items-center justify-center gap-1.5 shadow-sm ${
           needsVariant || offer.canPurchase
-            ? 'bg-[#1c3a13] text-white active:scale-95 dark:bg-emerald-600'
+            ? 'bg-[#1c3a13] hover:bg-[#122A16] text-white active:scale-95 dark:bg-emerald-600'
             : 'bg-stone-200 text-stone-500 cursor-not-allowed dark:bg-zinc-700 dark:text-stone-400'
         }`}
       >

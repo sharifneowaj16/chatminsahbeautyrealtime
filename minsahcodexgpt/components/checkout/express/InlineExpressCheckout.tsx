@@ -26,7 +26,7 @@ export default function InlineExpressCheckout(props: InlineExpressCheckoutProps)
   return (
     <div
       id="minsah-inline-express-checkout"
-      className="mt-4 rounded-3xl border border-[#1c3a13]/20 bg-[#fcfcf7] p-4 shadow-[0_8px_28px_rgba(6,36,2,0.06)] sm:p-5"
+      className="mt-4 rounded-2xl border border-[#1c3a13]/15 bg-[#fcfcf7] p-4 shadow-[0_8px_28px_rgba(6,36,2,0.05)] sm:p-5"
     >
       <ExpressCheckoutEngine
         mode="inline"

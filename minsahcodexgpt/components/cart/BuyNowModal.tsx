@@ -92,7 +92,7 @@ export default function BuyNowModal({
             type="button"
             onClick={onClose}
             aria-label="Close buy now modal"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#efeeeb] cursor-pointer text-[#5A615D] transition hover:bg-[#E2DED8] hover:text-[#062402]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#efeeeb] cursor-pointer text-[#5A615D] transition hover:bg-[#E2DED8] hover:text-[#1c3a13]"
           >
             <X className="h-5 w-5" />
           </button>
