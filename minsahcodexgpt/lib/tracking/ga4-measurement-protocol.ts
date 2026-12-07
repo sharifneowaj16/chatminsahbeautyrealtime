@@ -662,9 +662,15 @@ function buildRefundItems(order: NonNullable<OrderForGa4Refund>) {
 
   return order.items.map((item, index) => {
     const catalogContent = catalogContents[index];
+    const canonicalFullRefundSku =
+      item.variant?.sku?.trim() ||
+      item.sku?.trim() ||
+      item.product?.sku?.trim() ||
+      undefined;
 
     return {
-      item_id: capGa4Param(getItemId(item)) ?? item.id.slice(0, 100),
+      item_id: capGa4Param(canonicalFullRefundSku ?? getItemId(item)) ?? item.id.slice(0, 100),
+      ...(capGa4Param(item.productId) && { product_id: capGa4Param(item.productId) }),
       item_name: capGa4Param(item.name) ?? "Product",
       price: decimalToNumber(item.price),
       quantity: item.quantity,

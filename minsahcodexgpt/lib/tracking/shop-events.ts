@@ -124,7 +124,7 @@ const ECOMMERCE_CURRENCY_EVENTS = new Set<ShopEventName>([
 function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<string, unknown>) {
   switch (eventName) {
     case 'search':
-      capturePostHogEvent('Products Searched', {
+      capturePostHogEvent('products_searched', {
         query: payload.search_term,
         source: payload.source,
         suggestion_type: payload.suggestion_type,

@@ -142,7 +142,7 @@ export function trackDeliveryMessageViewed({
   productSlug?: string | null;
 }) {
   try {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && canRunClientTracking()) {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({
         event: 'delivery_message_viewed',
@@ -180,7 +180,7 @@ export function trackDeliveryMessageClicked({
   productSlug?: string | null;
 }) {
   try {
-    if (typeof window !== 'undefined') {
+    if (typeof window !== 'undefined' && canRunClientTracking()) {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({
         event: 'delivery_message_clicked',
