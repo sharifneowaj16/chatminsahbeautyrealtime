@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { MessageCircle, Zap } from 'lucide-react';
 import { buildProductWhatsAppUrl } from '@/lib/whatsapp';
@@ -17,7 +17,7 @@ import DesktopPriceBlock from '../desktop/DesktopPriceBlock';
 import MobilePriceBlock from '../mobile/MobilePriceBlock';
 import { cleanProductName } from './cleanProductName';
 import { OfferSlot } from '@/components/offer/OfferSlot';
-import { useCheckoutFunnelMode } from '@/components/checkout/express/useCheckoutFunnelMode';
+import { useCheckoutFunnelState } from '@/components/checkout/express/useCheckoutFunnelMode';
 import type { BuyNowVariantOption } from '@/components/cart/BuyNowModal';
 
 const BuyNowModal = dynamic(() => import('@/components/cart/BuyNowModal'), {
@@ -57,6 +57,9 @@ export default function SeedHeroBuyBox({
   name,
   shortDescription,
   defaultImage = '/images/categories/Skincare.png',
+  onVariantChange,
+  onImageChange,
+  onQuantityChange,
   className = '',
 }: SeedHeroBuyBoxProps) {
   const { addItem } = useCart();
@@ -70,15 +73,38 @@ export default function SeedHeroBuyBox({
     setSelectedVariantId,
   } = useProductOfferContext();
   const { selectedVariant, variants } = useSelectedVariant();
-  const funnelMode = useCheckoutFunnelMode();
+  const {
+    mode: funnelMode,
+    source: funnelSource,
+    isReady: isFunnelReady,
+    exposureFired: funnelExposureFired,
+  } = useCheckoutFunnelState();
   const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
   const [variantError, setVariantError] = useState<string | null>(null);
 
+  const onVariantChangeRef = useRef(onVariantChange);
+  const onImageChangeRef = useRef(onImageChange);
+  const onQuantityChangeRef = useRef(onQuantityChange);
+  onVariantChangeRef.current = onVariantChange;
+  onImageChangeRef.current = onImageChange;
+  onQuantityChangeRef.current = onQuantityChange;
+  const prevVarRef = useRef<string | null>(selectedVariant?.id ?? null);
+  const prevQtyRef = useRef<number>(pdpQuantity);
+
   useEffect(() => {
-    if (selectedVariant) {
-      setVariantError(null);
-    }
-  }, [selectedVariant]);
+    if (selectedVariant) setVariantError(null);
+    const nextId = selectedVariant?.id ?? null;
+    if (prevVarRef.current === nextId) return;
+    prevVarRef.current = nextId;
+    onVariantChangeRef.current?.(nextId, offer.effectivePrice, offer.availableQuantity);
+    onImageChangeRef.current?.(selectedVariant?.image || null);
+  }, [offer.availableQuantity, offer.effectivePrice, selectedVariant]);
+
+  useEffect(() => {
+    if (prevQtyRef.current === pdpQuantity) return;
+    prevQtyRef.current = pdpQuantity;
+    onQuantityChangeRef.current?.(pdpQuantity);
+  }, [pdpQuantity]);
 
   const directWhatsAppUrl = useMemo(
     () =>
@@ -106,8 +132,9 @@ export default function SeedHeroBuyBox({
             : {},
         weight: typeof v.weight === 'number' ? v.weight : null,
         sku: typeof v.sku === 'string' ? v.sku : null,
+        allowBackorder: Boolean(v.offer?.allowBackorder ?? v.allowBackorder ?? offerProduct?.allowBackorder ?? false),
       })),
-    [defaultImage, fallbackProductPrice, variants],
+    [defaultImage, fallbackProductPrice, offerProduct?.allowBackorder, variants],
   );
 
   const expressDeliveryOffer = useMemo(() => {
@@ -134,7 +161,7 @@ export default function SeedHeroBuyBox({
   }, [offerProduct?.activeDeliveryOffer]);
 
   useEffect(() => {
-    if (!isAnyCommerceDebugEnabled()) return;
+    if (!isFunnelReady || !isAnyCommerceDebugEnabled()) return;
     const ph = getPostHogBrowserIdentity();
     updateCommerceDebugSnapshot('pdp', {
       productId,
@@ -148,16 +175,16 @@ export default function SeedHeroBuyBox({
       canPurchase: offer.canPurchase,
       hasFreeDelivery: expressDeliveryOffer?.type === 'FREE',
       funnelMode,
-      experimentSource: 'experiment',
+      experimentSource: funnelSource,
       updatedAt: new Date().toISOString(),
     });
     updateCommerceDebugSnapshot('funnel', {
       flagKey: 'checkout-funnel-mode',
       activeFlow: funnelMode,
-      source: 'experiment',
+      source: funnelSource,
       distinctId: ph.distinctId ?? null,
       sessionId: ph.sessionId ?? null,
-      exposureFired: true,
+      exposureFired: funnelExposureFired,
       updatedAt: new Date().toISOString(),
     });
     recordCommerceDebugEntry({
@@ -167,11 +194,14 @@ export default function SeedHeroBuyBox({
       checkoutFlow: funnelMode,
       distinctId: ph.distinctId ?? null,
       sessionId: ph.sessionId ?? null,
-      detail: `src=experiment sku=${selectedVariant?.sku || sku || productId} qty=${pdpQuantity}`,
+      detail: `src=${funnelSource} exp=${funnelExposureFired ? '1' : '0'} sku=${selectedVariant?.sku || sku || productId} qty=${pdpQuantity}`,
     });
   }, [
     expressDeliveryOffer?.type,
+    funnelExposureFired,
     funnelMode,
+    funnelSource,
+    isFunnelReady,
     offer.canPurchase,
     offer.effectivePrice,
     offer.regularPrice,
@@ -183,8 +213,30 @@ export default function SeedHeroBuyBox({
     sku,
   ]);
 
+  const productTrackInventory = offerProduct?.trackInventory ?? true;
+  const productAllowBackorder = Boolean(offer.allowBackorder || offerProduct?.allowBackorder);
   const canExpressOrder =
-    offer.canPurchase || expressVariants.some((variant) => variant.stock > 0);
+    offer.canPurchase ||
+    expressVariants.some(
+      (variant) =>
+        variant.stock > 0 || !productTrackInventory || Boolean(variant.allowBackorder)
+    );
+
+  const handleOpenBuyNow = () => {
+    if (variants.length > 0 && !selectedVariant) {
+      setVariantError('\u0985\u09B0\u09CD\u09A1\u09BE\u09B0 \u0995\u09B0\u09BE\u09B0 \u0986\u0997\u09C7 \u0985\u09A8\u09C1\u0997\u09CD\u09B0\u09B9 \u0995\u09B0\u09C7 \u098F\u0995\u099F\u09BF \u0985\u09AA\u09B6\u09A8/\u09B6\u09C7\u09A1 \u09B8\u09BF\u09B2\u09C7\u0995\u09CD\u099F \u0995\u09B0\u09C1\u09A8\u0964');
+      if (typeof document !== 'undefined') {
+        const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
+        const visibleEl = candidates.find((el) => (el as HTMLElement).offsetParent !== null) ?? candidates[0];
+        visibleEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+
+    if (!canExpressOrder) return;
+    setVariantError(null);
+    setIsBuyNowOpen(true);
+  };
 
   const handleAddToCart = (quantity: number = 1) => {
     if (variants.length > 0 && !selectedVariant) {
@@ -285,8 +337,8 @@ export default function SeedHeroBuyBox({
         <div className="mb-3">
           <button
             type="button"
-            onClick={() => setIsBuyNowOpen(true)}
-            className="flex h-12 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-5 text-[15px] font-semibold tracking-tight text-white shadow-[0_6px_18px_rgba(28,58,19,0.18)] transition-all hover:bg-[#122A16] active:scale-[0.99] lg:h-[52px]"
+            onClick={handleOpenBuyNow}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-3 sm:px-5 py-2.5 text-[13.5px] sm:text-[15px] font-semibold leading-tight tracking-tight text-center text-white shadow-[0_6px_18px_rgba(28,58,19,0.18)] transition-all hover:bg-[#122A16] active:scale-[0.99] touch-manipulation lg:min-h-[52px]"
           >
             <Zap size={17} className="shrink-0" aria-hidden="true" />
             <span>এখনই অর্ডার করুন (ক্যাশ অন ডেলিভারি)</span>
@@ -307,7 +359,7 @@ export default function SeedHeroBuyBox({
                 label: cleanProductName(name),
               })
             }
-            className="flex h-11 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl border border-[#25D366]/35 bg-[#25D366]/8 px-4 text-sm font-semibold text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99]"
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/35 bg-[#25D366]/8 px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-semibold leading-tight text-center text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99] touch-manipulation"
           >
             <MessageCircle size={16} className="shrink-0" aria-hidden="true" />
             <span>WhatsApp-এ সরাসরি অর্ডার / প্রশ্ন করুন</span>
@@ -327,6 +379,8 @@ export default function SeedHeroBuyBox({
             typeof offerProduct?.weight === 'number' ? offerProduct.weight : null
           }
           baseStock={offer.availableQuantity}
+          allowBackorder={productAllowBackorder}
+          trackInventory={productTrackInventory}
           variants={expressVariants}
           initialVariantId={selectedVariant?.id ?? null}
           initialQuantity={pdpQuantity}
@@ -348,6 +402,8 @@ export default function SeedHeroBuyBox({
             typeof offerProduct?.weight === 'number' ? offerProduct.weight : null
           }
           baseStock={offer.availableQuantity}
+          allowBackorder={productAllowBackorder}
+          trackInventory={productTrackInventory}
           variants={expressVariants}
           variantsFullyLoaded
           initialVariantId={selectedVariant?.id ?? null}

@@ -14,6 +14,8 @@ export interface InlineExpressCheckoutProps {
   sku?: string | null;
   baseWeightKg?: number | null;
   baseStock?: number | null;
+  allowBackorder?: boolean;
+  trackInventory?: boolean;
   variants?: ExpressVariantOption[];
   initialVariantId?: string | null;
   initialQuantity?: number;
@@ -38,6 +40,8 @@ export default function InlineExpressCheckout(props: InlineExpressCheckoutProps)
         sku={props.sku}
         baseWeightKg={props.baseWeightKg}
         baseStock={props.baseStock}
+        allowBackorder={props.allowBackorder}
+        trackInventory={props.trackInventory}
         variants={props.variants}
         variantsFullyLoaded
         initialVariantId={props.initialVariantId}

@@ -43,6 +43,7 @@ export interface ExpressVariantOption {
   attributes: Record<string, string>;
   weight?: number | null;
   sku?: string | null;
+  allowBackorder?: boolean;
 }
 
 export interface ExpressProductDeliveryOffer {
@@ -63,6 +64,8 @@ export interface ExpressCheckoutEngineProps {
   sku?: string | null;
   baseWeightKg?: number | null;
   baseStock?: number | null;
+  allowBackorder?: boolean;
+  trackInventory?: boolean;
   variants?: ExpressVariantOption[];
   variantCount?: number;
   variantsFullyLoaded?: boolean;
@@ -81,6 +84,7 @@ type ExpressPaymentMethod = 'cod' | 'bkash' | 'nagad';
 
 const COPY = {
   bn: {
+    backorderAvailable: '\u09AA\u09CD\u09B0\u09BF-\u0985\u09B0\u09CD\u09A1\u09BE\u09B0 / \u09AC\u09CD\u09AF\u09BE\u0995\u0985\u09B0\u09CD\u09A1\u09BE\u09B0',
     badge: 'এক্সপ্রেস অর্ডার • ২০ সেকেন্ডে কনফার্ম',
     inlineTitle: 'সরাসরি অর্ডার করুন',
     inlineSubtitle: 'লগইন বা OTP ছাড়াই দ্রুত ক্যাশ অন ডেলিভারি অর্ডার',
@@ -130,6 +134,7 @@ const COPY = {
     subsidizedBadge: (fee: string) => `ছাড়ে ঢাকার বাইরে ডেলিভারি (${fee})`,
   },
   en: {
+    backorderAvailable: 'Available for order',
     badge: 'Express Order • 20-Second Checkout',
     inlineTitle: 'Quick Express Order',
     inlineSubtitle: 'Instant guest checkout — no login or OTP required',
@@ -218,7 +223,10 @@ function toVariantLabel(variant: ExpressVariantOption) {
   return [size, color].filter(Boolean).join(' / ') || variant.name;
 }
 
-function clampQty(nextQty: number, stock?: number | null) {
+function clampQty(nextQty: number, stock?: number | null, unlimited = false) {
+  if (unlimited) {
+    return Math.max(0, Math.min(99, nextQty));
+  }
   const maxStock =
     typeof stock === 'number' && Number.isFinite(stock) ? Math.max(0, stock) : 99;
   return Math.max(0, Math.min(maxStock, nextQty));
@@ -243,6 +251,8 @@ export default function ExpressCheckoutEngine({
   sku,
   baseWeightKg = null,
   baseStock = null,
+  allowBackorder = false,
+  trackInventory = true,
   variants,
   variantCount,
   variantsFullyLoaded = true,
@@ -270,6 +280,8 @@ export default function ExpressCheckoutEngine({
   const [resolvedBasePrice, setResolvedBasePrice] = useState(basePrice);
   const [resolvedBaseWeightKg, setResolvedBaseWeightKg] = useState(baseWeightKg);
   const [resolvedBaseStock, setResolvedBaseStock] = useState<number | null>(baseStock);
+  const [resolvedAllowBackorder, setResolvedAllowBackorder] = useState<boolean>(Boolean(allowBackorder));
+  const [resolvedTrackInventory, setResolvedTrackInventory] = useState<boolean>(trackInventory !== false);
   const [resolvedBaseSku, setResolvedBaseSku] = useState<string | null>(sku ?? null);
   const [resolvedVariants, setResolvedVariants] = useState<ExpressVariantOption[]>(variants ?? []);
   const [selectedQuantities, setSelectedQuantities] = useState<Record<string, number>>({});
@@ -329,6 +341,8 @@ export default function ExpressCheckoutEngine({
     setResolvedBasePrice(basePrice);
     setResolvedBaseWeightKg(baseWeightKg);
     setResolvedBaseStock(baseStock);
+    setResolvedAllowBackorder(Boolean(allowBackorder));
+    setResolvedTrackInventory(trackInventory !== false);
     setResolvedBaseSku(sku ?? null);
     userEditedQtyRef.current = false;
     initiateTrackedRef.current = false;
@@ -340,22 +354,35 @@ export default function ExpressCheckoutEngine({
       variantsFullyLoaded === false ||
       (typeof variantCount === 'number' && variantCount > prefetchedCount);
 
-    const pickDefaultQuantities = (list: ExpressVariantOption[], stockFallback: number | null) => {
+    const pickDefaultQuantities = (
+      list: ExpressVariantOption[],
+      stockFallback: number | null,
+      allowBo: boolean,
+      trackInv: boolean
+    ) => {
       if (list.length > 0) {
+        const canOrderVar = (v: ExpressVariantOption) =>
+          v.stock > 0 || !trackInv || Boolean(v.allowBackorder ?? allowBo);
         const preferred =
-          (initialVariantId && list.find((v) => v.id === initialVariantId && v.stock > 0)) ||
-          list.find((v) => v.stock > 0) ||
+          (initialVariantId && list.find((v) => v.id === initialVariantId && canOrderVar(v))) ||
+          list.find((v) => canOrderVar(v)) ||
           list[0];
-        if (!preferred || preferred.stock <= 0) return {};
-        return { [preferred.id]: clampQty(Math.max(1, initialQuantity), preferred.stock) };
+        if (!preferred || !canOrderVar(preferred)) return {};
+        const varUnlimited = !trackInv || Boolean(preferred.allowBackorder ?? allowBo);
+        return {
+          [preferred.id]: clampQty(Math.max(1, initialQuantity), preferred.stock, varUnlimited),
+        };
       }
-      return { simple: clampQty(Math.max(1, initialQuantity), stockFallback) };
+      const simpleUnl = !trackInv || allowBo;
+      return { simple: clampQty(Math.max(1, initialQuantity), stockFallback, simpleUnl) };
     };
 
     if (!needsFullVariants) {
       const list = variants ?? [];
       setResolvedVariants(list);
-      setSelectedQuantities(pickDefaultQuantities(list, baseStock));
+      setSelectedQuantities(
+        pickDefaultQuantities(list, baseStock, Boolean(allowBackorder), trackInventory !== false)
+      );
       setLoading(false);
       return;
     }
@@ -376,6 +403,10 @@ export default function ExpressCheckoutEngine({
           ? Math.max(0, Number(detail.stock))
           : baseStock;
         setResolvedBaseStock(resolvedStock);
+        const fetchedTrackInv = detail.trackInventory !== false;
+        const fetchedAllowBo = Boolean(detail.allowBackorder ?? allowBackorder);
+        setResolvedTrackInventory(fetchedTrackInv);
+        setResolvedAllowBackorder(fetchedAllowBo);
         setResolvedBaseSku(detail.sku ?? sku ?? null);
 
         const fetched: ExpressVariantOption[] = detail.variants.map((v) => ({
@@ -387,9 +418,12 @@ export default function ExpressCheckoutEngine({
           weight: v.weight ?? detail.weight ?? null,
           attributes: v.attributes,
           sku: v.sku ?? null,
+          allowBackorder: v.allowBackorder,
         }));
         setResolvedVariants(fetched);
-        setSelectedQuantities(pickDefaultQuantities(fetched, resolvedStock));
+        setSelectedQuantities(
+          pickDefaultQuantities(fetched, resolvedStock, fetchedAllowBo, fetchedTrackInv)
+        );
       } catch (err) {
         if (active) {
           setError(err instanceof Error ? err.message : 'Failed to load product details');
@@ -413,11 +447,13 @@ export default function ExpressCheckoutEngine({
     setResolvedBasePrice(basePrice);
     setResolvedBaseWeightKg(baseWeightKg);
     setResolvedBaseStock(baseStock);
+    setResolvedAllowBackorder(Boolean(allowBackorder));
+    setResolvedTrackInventory(trackInventory !== false);
     setResolvedBaseSku(sku ?? null);
     if (variantsFullyLoaded && Array.isArray(variants) && variants.length > 0) {
       setResolvedVariants(variants);
     }
-  }, [basePrice, baseStock, baseWeightKg, productImage, productName, sku, variants, variantsFullyLoaded]);
+  }, [allowBackorder, basePrice, baseStock, baseWeightKg, productImage, productName, sku, trackInventory, variants, variantsFullyLoaded]);
 
   // Sync PDP top quantity & variant changes smoothly into Inline mode without wiping multi-variant selections
   useEffect(() => {
@@ -430,32 +466,39 @@ export default function ExpressCheckoutEngine({
     lastSyncedExternalVariantRef.current = initialVariantId;
 
     if (resolvedVariants.length > 0) {
+      const canOrderVar = (v: ExpressVariantOption) =>
+        v.stock > 0 || !resolvedTrackInventory || Boolean(v.allowBackorder ?? resolvedAllowBackorder);
       const targetVar =
-        (initialVariantId && resolvedVariants.find((v) => v.id === initialVariantId && v.stock > 0)) ||
-        resolvedVariants.find((v) => v.stock > 0) ||
+        (initialVariantId && resolvedVariants.find((v) => v.id === initialVariantId && canOrderVar(v))) ||
+        resolvedVariants.find((v) => canOrderVar(v)) ||
         null;
       if (!targetVar) return;
+      const varUnlimited = !resolvedTrackInventory || Boolean(targetVar.allowBackorder ?? resolvedAllowBackorder);
       setSelectedQuantities((curr) => {
         const activeKeys = Object.keys(curr).filter((k) => (curr[k] ?? 0) > 0);
         if (variantChanged && activeKeys.length <= 1) {
-          return { [targetVar.id]: clampQty(Math.max(1, initialQuantity), targetVar.stock) };
+          return { [targetVar.id]: clampQty(Math.max(1, initialQuantity), targetVar.stock, varUnlimited) };
         }
         return {
           ...curr,
-          [targetVar.id]: clampQty(Math.max(1, initialQuantity), targetVar.stock),
+          [targetVar.id]: clampQty(Math.max(1, initialQuantity), targetVar.stock, varUnlimited),
         };
       });
     } else if (qtyChanged) {
       const maxS = typeof resolvedBaseStock === 'number' && Number.isFinite(resolvedBaseStock) ? resolvedBaseStock : 99;
-      setSelectedQuantities({ simple: clampQty(Math.max(1, initialQuantity), maxS) });
+      const simpleUnl = !resolvedTrackInventory || resolvedAllowBackorder;
+      setSelectedQuantities({ simple: clampQty(Math.max(1, initialQuantity), maxS, simpleUnl) });
     }
-  }, [initialQuantity, initialVariantId, mode, resolvedBaseStock, resolvedVariants]);
+  }, [initialQuantity, initialVariantId, mode, resolvedAllowBackorder, resolvedBaseStock, resolvedTrackInventory, resolvedVariants]);
 
   const hasVariants = resolvedVariants.length > 0;
   const simpleStock =
     typeof resolvedBaseStock === 'number' && Number.isFinite(resolvedBaseStock)
       ? Math.max(0, resolvedBaseStock)
       : 99;
+  const isSimpleUnlimited = !resolvedTrackInventory || resolvedAllowBackorder;
+  const isVariantUnlimited = (v: ExpressVariantOption) =>
+    !resolvedTrackInventory || Boolean(v.allowBackorder ?? resolvedAllowBackorder);
 
   const selectedItems = useMemo(() => {
     if (hasVariants) {
@@ -719,10 +762,15 @@ export default function ExpressCheckoutEngine({
   const addressInvalid = streetAddress.trim().length < 4;
   const itemsInvalid = selectedItems.length === 0 || subtotal <= 0;
 
-  const updateVariantQty = (key: string, nextQty: number, stock: number | null) => {
+  const updateVariantQty = (
+    key: string,
+    nextQty: number,
+    stock: number | null,
+    unlimited = false
+  ) => {
     userEditedQtyRef.current = true;
     fireInitiateCheckoutOnce();
-    const clamped = clampQty(nextQty, stock);
+    const clamped = clampQty(nextQty, stock, unlimited);
     setSelectedQuantities((curr) => ({
       ...curr,
       [key]: clamped,
@@ -984,7 +1032,8 @@ export default function ExpressCheckoutEngine({
             {resolvedVariants.map((variant) => {
               const qty = selectedQuantities[variant.id] ?? 0;
               const isSelected = qty > 0;
-              const outOfStock = variant.stock <= 0;
+              const varUnlimited = isVariantUnlimited(variant);
+              const outOfStock = !varUnlimited && variant.stock <= 0;
               const label = toVariantLabel(variant);
 
               return (
@@ -1012,7 +1061,11 @@ export default function ExpressCheckoutEngine({
                     <p className="mt-0.5 text-[11px] font-medium text-[#5A615D] font-price">
                       {formatPrice(variant.price)} ·{' '}
                       <span className={outOfStock ? 'text-[#8B261D]' : 'text-[#4b6723]'}>
-                        {outOfStock ? t.outOfStock : `${variant.stock} ${t.inStock}`}
+                        {outOfStock
+                          ? t.outOfStock
+                          : variant.stock > 0
+                            ? `${variant.stock} ${t.inStock}`
+                            : t.backorderAvailable}
                       </span>
                     </p>
                   </div>
@@ -1021,7 +1074,7 @@ export default function ExpressCheckoutEngine({
                     <button
                       type="button"
                       disabled={qty <= 0 || submitting}
-                      onClick={() => updateVariantQty(variant.id, qty - 1, variant.stock)}
+                      onClick={() => updateVariantQty(variant.id, qty - 1, variant.stock, varUnlimited)}
                       aria-label={`Decrease ${label}`}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35 transition"
                     >
@@ -1032,8 +1085,13 @@ export default function ExpressCheckoutEngine({
                     </span>
                     <button
                       type="button"
-                      disabled={outOfStock || qty >= variant.stock || submitting}
-                      onClick={() => updateVariantQty(variant.id, qty + 1, variant.stock)}
+                      disabled={
+                        outOfStock ||
+                        (!varUnlimited && qty >= variant.stock) ||
+                        (varUnlimited && qty >= 99) ||
+                        submitting
+                      }
+                      onClick={() => updateVariantQty(variant.id, qty + 1, variant.stock, varUnlimited)}
                       aria-label={`Increase ${label}`}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1c3a13] text-white hover:bg-[#122A16] disabled:bg-stone-200 disabled:text-stone-400 transition"
                     >
@@ -1067,7 +1125,12 @@ export default function ExpressCheckoutEngine({
                 type="button"
                 disabled={(selectedQuantities.simple ?? 0) <= 1 || submitting}
                 onClick={() =>
-                  updateVariantQty('simple', (selectedQuantities.simple ?? 1) - 1, simpleStock)
+                  updateVariantQty(
+                    'simple',
+                    (selectedQuantities.simple ?? 1) - 1,
+                    simpleStock,
+                    isSimpleUnlimited
+                  )
                 }
                 aria-label="Decrease quantity"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#1c3a13] hover:bg-[#F2F6F0] disabled:opacity-35 transition"
@@ -1080,10 +1143,18 @@ export default function ExpressCheckoutEngine({
               <button
                 type="button"
                 disabled={
-                  submitting || simpleStock <= 0 || (selectedQuantities.simple ?? 0) >= simpleStock
+                  submitting ||
+                  (!isSimpleUnlimited &&
+                    (simpleStock <= 0 || (selectedQuantities.simple ?? 0) >= simpleStock)) ||
+                  (isSimpleUnlimited && (selectedQuantities.simple ?? 0) >= 99)
                 }
                 onClick={() =>
-                  updateVariantQty('simple', (selectedQuantities.simple ?? 0) + 1, simpleStock)
+                  updateVariantQty(
+                    'simple',
+                    (selectedQuantities.simple ?? 0) + 1,
+                    simpleStock,
+                    isSimpleUnlimited
+                  )
                 }
                 aria-label="Increase quantity"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1c3a13] text-white hover:bg-[#122A16] disabled:bg-stone-200 disabled:text-stone-400 transition"
@@ -1210,7 +1281,7 @@ export default function ExpressCheckoutEngine({
                 fireInitiateCheckoutOnce();
                 setZone('inside_dhaka');
               }}
-              className={`flex items-center justify-between rounded-xl border p-2.5 text-left transition-all ${
+              className={`flex items-center justify-between gap-1.5 rounded-xl border p-2.5 text-left transition-all touch-manipulation ${
                 isInsideDhaka
                   ? 'border-[#1c3a13] bg-[#F2F6F0] ring-1 ring-[#1c3a13]/20'
                   : 'border-[#E2DED8] bg-[#fcfcf7] hover:border-[#1c3a13]/40'
@@ -1233,7 +1304,7 @@ export default function ExpressCheckoutEngine({
                 fireInitiateCheckoutOnce();
                 setZone('outside_dhaka');
               }}
-              className={`flex items-center justify-between rounded-xl border p-2.5 text-left transition-all ${
+              className={`flex items-center justify-between gap-1.5 rounded-xl border p-2.5 text-left transition-all touch-manipulation ${
                 !isInsideDhaka
                   ? 'border-[#1c3a13] bg-[#F2F6F0] ring-1 ring-[#1c3a13]/20'
                   : 'border-[#E2DED8] bg-[#fcfcf7] hover:border-[#1c3a13]/40'
@@ -1450,7 +1521,7 @@ export default function ExpressCheckoutEngine({
         type="button"
         disabled={submitting || itemsInvalid}
         onClick={() => void submitExpressOrder()}
-        className="flex h-12 w-full shrink-0 whitespace-nowrap items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-5 text-[15px] font-semibold text-white shadow-[0_6px_20px_rgba(28,58,19,0.20)] transition-all hover:bg-[#122A16] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-3.5 sm:px-5 py-2.5 text-[14px] sm:text-[15px] font-semibold leading-tight text-center text-white shadow-[0_6px_20px_rgba(28,58,19,0.20)] transition-all hover:bg-[#122A16] active:scale-[0.99] touch-manipulation disabled:cursor-not-allowed disabled:opacity-50"
       >
         {submitting ? (
           <>

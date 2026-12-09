@@ -18,6 +18,8 @@ export interface BuyNowModalProps {
   sku?: string | null;
   baseWeightKg?: number | null;
   baseStock?: number | null;
+  allowBackorder?: boolean;
+  trackInventory?: boolean;
   variants?: BuyNowVariantOption[];
   variantCount?: number;
   variantsFullyLoaded?: boolean;
@@ -36,6 +38,8 @@ export default function BuyNowModal({
   sku,
   baseWeightKg = null,
   baseStock = null,
+  allowBackorder = false,
+  trackInventory = true,
   variants,
   variantCount,
   variantsFullyLoaded = true,
@@ -64,7 +68,7 @@ export default function BuyNowModal({
 
   return (
     <div
-      className="fixed inset-0 z-[170] flex items-end justify-center sm:items-center sm:p-4"
+      className="fixed inset-0 z-[180] flex items-end justify-center sm:items-center sm:p-6 md:p-8"
       role="dialog"
       aria-modal="true"
       aria-label={`Express Buy Now - ${productName}`}
@@ -77,7 +81,7 @@ export default function BuyNowModal({
       />
 
       {/* Bottom Sheet (Mobile) / Modal Card (Desktop) */}
-      <div className="relative z-[171] flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-[#E2DED8] bg-[#fcfcf7] shadow-2xl sm:max-h-[88dvh] sm:max-w-[540px] sm:rounded-[28px]">
+      <div className="relative z-[181] flex max-h-[88dvh] w-full flex-col overflow-hidden overflow-x-hidden rounded-t-[24px] border border-[#E2DED8] bg-[#fcfcf7] shadow-2xl sm:max-h-[85dvh] sm:max-w-[520px] sm:rounded-[24px]">
         {/* Mobile Handle */}
         <div className="flex w-full justify-center pt-2.5 pb-1 sm:hidden">
           <div className="h-1.5 w-12 rounded-full bg-[#B5C4BB]" />
@@ -86,7 +90,7 @@ export default function BuyNowModal({
         {/* Modal Header */}
         <div className="flex items-center justify-between gap-3 border-b border-[#E2DED8]/80 bg-[#fcfcf7] px-5 py-3">
           <div className="min-w-0">
-            <h2 className="truncate text-base font-bold text-[#062402]">{productName}</h2>
+            <h2 className="truncate text-[18px] font-bold leading-snug text-[#062402]">{productName}</h2>
           </div>
           <button
             type="button"
@@ -99,7 +103,7 @@ export default function BuyNowModal({
         </div>
 
         {/* Scrollable Express Checkout Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:px-5">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:px-6">
           <ExpressCheckoutEngine
             mode="modal"
             checkoutFlow="buy_now_modal"
@@ -110,6 +114,8 @@ export default function BuyNowModal({
             sku={sku}
             baseWeightKg={baseWeightKg}
             baseStock={baseStock}
+            allowBackorder={allowBackorder}
+            trackInventory={trackInventory}
             variants={variants}
             variantCount={variantCount}
             variantsFullyLoaded={variantsFullyLoaded}

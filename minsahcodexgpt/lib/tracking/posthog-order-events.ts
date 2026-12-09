@@ -53,6 +53,39 @@ function resolvePostHogCheckoutFlow(abVariant?: string | null, source?: string |
   return 'universal_checkout';
 }
 
+function resolvePostHogFunnelVariant(
+  abVariant?: string | null,
+  resolvedCheckoutFlow?: string | null
+): 'add_to_cart' | 'buy_now_modal' | 'inline_checkout' | undefined {
+  const tokens = (abVariant ?? '')
+    .split('|')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+
+  for (const token of tokens) {
+    if (token.startsWith('ph_funnel:')) {
+      const variant = token.slice('ph_funnel:'.length);
+      if (
+        variant === 'add_to_cart' ||
+        variant === 'buy_now_modal' ||
+        variant === 'inline_checkout'
+      ) {
+        return variant;
+      }
+    }
+  }
+
+  if (
+    resolvedCheckoutFlow === 'add_to_cart' ||
+    resolvedCheckoutFlow === 'buy_now_modal' ||
+    resolvedCheckoutFlow === 'inline_checkout'
+  ) {
+    return resolvedCheckoutFlow;
+  }
+
+  return undefined;
+}
+
 export async function captureOrderLifecycleToPostHog(params: {
   orderId: string;
   event: PostHogOrderLifecycleEvent;
@@ -204,6 +237,7 @@ export async function captureOrderLifecycleToPostHog(params: {
     const dedupSeed = `minsah:${params.event}:${order.id}${params.dedupSuffix ? `:${params.dedupSuffix}` : ''}`;
 
     const resolvedCheckoutFlow = resolvePostHogCheckoutFlow(order.abVariant, params.source);
+    const resolvedFunnelVariant = resolvePostHogFunnelVariant(order.abVariant, resolvedCheckoutFlow);
     const withinSessionWindow =
       Math.abs(eventTimestamp.getTime() - order.createdAt.getTime()) <= 30 * 60 * 1000;
     const attachSessionId =
@@ -226,10 +260,8 @@ export async function captureOrderLifecycleToPostHog(params: {
         order_id: order.id,
         order_number: order.orderNumber,
         checkout_flow: resolvedCheckoutFlow,
-        ...(resolvedCheckoutFlow === 'add_to_cart' ||
-        resolvedCheckoutFlow === 'buy_now_modal' ||
-        resolvedCheckoutFlow === 'inline_checkout'
-          ? { '$feature/checkout-funnel-mode': resolvedCheckoutFlow }
+        ...(resolvedFunnelVariant
+          ? { '$feature/checkout-funnel-mode': resolvedFunnelVariant }
           : {}),
         lifecycle_source: params.source,
         product_ids: order.items.map((i) => i.productId).filter(Boolean).slice(0, 20),

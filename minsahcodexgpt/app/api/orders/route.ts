@@ -219,6 +219,7 @@ export async function POST(request: NextRequest) {
       couponCode,
       customerNote,
       priceQuoteToken,
+      funnelVariant,
     } = parsedOrder;
     const addressId = isAuthenticatedCheckout ? parsedOrder.addressId : undefined;
 
@@ -425,6 +426,7 @@ export async function POST(request: NextRequest) {
               offerEndDate: true,
               quantity: true,
               reservedQuantity: true,
+              allowBackorder: true,
               sku: true,
               name: true,
               attributes: true,
@@ -492,7 +494,10 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (product.trackInventory && !product.allowBackorder) {
+      const itemAllowsBackorder = Boolean(
+        variant?.allowBackorder ?? product.allowBackorder,
+      );
+      if (product.trackInventory && !itemAllowsBackorder) {
         const availableStock = variant
           ? availableVariantStock(variant)
           : availableProductStock(product);
@@ -1115,13 +1120,20 @@ export async function POST(request: NextRequest) {
               .filter(Boolean)
               .join(" | ") || null,
           ...orderAttribution,
-          ...(sanitizedCheckoutFlow
-            ? {
-                abVariant: orderAttribution.abVariant
-                  ? `${orderAttribution.abVariant}|${sanitizedCheckoutFlow}`.slice(0, 100)
-                  : sanitizedCheckoutFlow,
-              }
-            : {}),
+          ...(() => {
+            const abParts: string[] = [];
+            if (sanitizedCheckoutFlow) abParts.push(sanitizedCheckoutFlow);
+            if (funnelVariant && funnelVariant !== sanitizedCheckoutFlow) {
+              abParts.push(`ph_funnel:${funnelVariant}`);
+            }
+            const suffix = abParts.join("|");
+            if (!suffix) return {};
+            const base = orderAttribution.abVariant?.trim();
+            if (!base) return { abVariant: suffix.slice(0, 100) };
+            const maxBaseLen = Math.max(0, 100 - suffix.length - 1);
+            const trimmedBase = maxBaseLen > 0 ? base.slice(0, maxBaseLen) : "";
+            return { abVariant: trimmedBase ? `${trimmedBase}|${suffix}` : suffix.slice(0, 100) };
+          })(),
           ...orderTrackingExclusion,
           items: {
             create: orderItems.map((i) => ({
@@ -1173,7 +1185,7 @@ export async function POST(request: NextRequest) {
           variantMap,
         );
       } else {
-        await decrementCodOrderStockInTransaction(tx, orderItems, productMap);
+        await decrementCodOrderStockInTransaction(tx, orderItems, productMap, variantMap);
       }
 
       // 6f. Atomic campaign usage reservation / confirmation (uses server-resolved orderItems)

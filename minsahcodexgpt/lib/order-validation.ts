@@ -50,6 +50,7 @@ export type NormalizedOrderRequest = {
   customerNote?: string;
   priceQuoteToken?: string;
   checkoutFlow?: string;
+  funnelVariant?: 'add_to_cart' | 'buy_now_modal' | 'inline_checkout';
 };
 
 export class OrderValidationError extends Error {
@@ -273,6 +274,17 @@ export function validateAndNormalizeOrderRequest(body: unknown): NormalizedOrder
         raw === 'buy_now_modal' ||
         raw === 'inline_checkout' ||
         raw === 'universal_checkout'
+      ) {
+        return raw;
+      }
+      return undefined;
+    })(),
+    funnelVariant: (() => {
+      const raw = cleanOptionalString(record.funnelVariant)?.toLowerCase();
+      if (
+        raw === 'add_to_cart' ||
+        raw === 'buy_now_modal' ||
+        raw === 'inline_checkout'
       ) {
         return raw;
       }

@@ -36,6 +36,7 @@ import {
   trackInitiateCheckout,
 } from "@/lib/tracking/ecommerce";
 import { getPostHogBrowserIdentity } from "@/lib/tracking/posthog-client";
+import { readPersistedCheckoutFunnel } from "@/components/checkout/express/useCheckoutFunnelMode";
 import { isAnyCommerceDebugEnabled, updateCommerceDebugSnapshot } from "@/lib/tracking/commerce-debug-store";
 import type { DeliveryQuoteResponse } from "@/types/delivery-quote";
 import {
@@ -1059,6 +1060,7 @@ function CheckoutContent() {
     checkoutIdempotencyKeyRef.current = idempotencyKey;
 
     const phIdentity = getPostHogBrowserIdentity();
+    const persistedFunnel = readPersistedCheckoutFunnel();
 
     try {
       const res = await fetch("/api/orders", {
@@ -1072,6 +1074,7 @@ function CheckoutContent() {
         credentials: "include",
         body: JSON.stringify({
           checkoutFlow: "universal_checkout",
+          ...(persistedFunnel?.mode ? { funnelVariant: persistedFunnel.mode } : {}),
           priceQuoteToken: quoteTokenOverride || priceQuoteToken || undefined,
           items: items.map((item) => ({
             productId: item.productId ?? item.id,
@@ -1870,7 +1873,7 @@ function CheckoutContent() {
                           streetAddress: event.target.value,
                         }))
                       }
-                      placeholder={focusedField === "streetAddress" ? "House, road, block, landmark (optional)" : ""}
+                      placeholder={focusedField === "streetAddress" ? "House, road, block, landmark" : ""}
                       className="w-full rounded-2xl border-0 border-none bg-transparent px-4 py-3.5 text-sm text-[#2D1F18] outline-none shadow-none focus:outline-none focus:ring-0 focus-visible:outline-none placeholder:text-transparent focus:placeholder:text-[#B5AAA0]"
                     />
                     <label
@@ -1886,7 +1889,7 @@ function CheckoutContent() {
                           : "left-4 top-1/2 -translate-y-1/2 text-sm text-[#8C7E74]"
                       }`}
                     >
-                      Street address (Optional)
+                      Street address *
                     </label>
                   </div>
                   {visibleFieldErrors.streetAddress && (
@@ -2237,7 +2240,7 @@ function CheckoutContent() {
             variant="primary"
             onClick={handlePlaceOrder}
             disabled={placeOrderDisabled}
-            className="flex-1 rounded-2xl bg-[#984B29] py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#7E3D20] disabled:opacity-50"
+            className="flex-1 min-w-0 rounded-2xl bg-[#984B29] px-3 py-3.5 text-xs sm:text-sm font-bold leading-tight text-white shadow-md hover:bg-[#7E3D20] touch-manipulation disabled:opacity-50"
           >
             {isPlacingOrder ? (
               <span className="flex items-center justify-center gap-2">

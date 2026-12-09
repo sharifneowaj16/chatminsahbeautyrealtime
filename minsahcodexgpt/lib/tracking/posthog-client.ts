@@ -5,6 +5,7 @@ import { canRunClientTracking, hasInternalTrafficMarker } from '@/lib/tracking/c
 import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry } from '@/lib/tracking/commerce-debug-store';
 
 let initialized = false;
+let featureFlagsLoaded = false;
 let initializedKey = '';
 let lastIdentifiedUserId: string | null = null;
 let pendingIdentifyUserId: string | null = null;
@@ -57,6 +58,10 @@ export function isPostHogClientReady() {
   return initialized;
 }
 
+export function arePostHogFeatureFlagsLoaded() {
+  return featureFlagsLoaded;
+}
+
 export function initPostHogClient(config: PostHogClientInitConfig) {
   if (typeof window === 'undefined') return false;
   if (!canRunClientTracking()) return false;
@@ -97,6 +102,7 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
   initializedKey = key;
   try {
     posthog.onFeatureFlags(() => {
+      featureFlagsLoaded = true;
       notifyFlagListeners();
     });
   } catch {}
@@ -250,10 +256,16 @@ export function capturePostHogException(
   posthog.captureException(error, additionalProperties);
 }
 
-export function getPostHogFeatureFlag(key: string): string | boolean | undefined {
+export function getPostHogFeatureFlag(
+  key: string,
+  options?: { sendEvent?: boolean }
+): string | boolean | undefined {
   if (!initialized || typeof window === 'undefined') return undefined;
   if (!canRunClientTracking() || isAdminPath()) return undefined;
   try {
+    if (options && typeof options.sendEvent === 'boolean') {
+      return posthog.getFeatureFlag(key, { send_event: options.sendEvent });
+    }
     return posthog.getFeatureFlag(key);
   } catch {
     return undefined;

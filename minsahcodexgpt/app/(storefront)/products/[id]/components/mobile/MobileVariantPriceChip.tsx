@@ -13,7 +13,7 @@ export function MobileVariantPriceChip({ className = '' }: MobileVariantPriceChi
   if (!hasVariants) return null;
 
   return (
-    <div data-variant-selector="true" className={`space-y-1.5 mb-3 ${className}`}>
+    <div data-variant-selector="true" className={`w-full space-y-1.5 mb-3 ${className}`}>
       <span className="text-[11px] font-semibold text-[#1c3a13]/80 dark:text-stone-300 block uppercase tracking-wider">
         Select Variant
       </span>
@@ -30,7 +30,7 @@ export function MobileVariantPriceChip({ className = '' }: MobileVariantPriceChi
               type="button"
               onClick={() => setSelectedVariantId(variant.id)}
               disabled={isOutOfStock}
-              className={`px-3 py-1.5 rounded-full border text-xs font-medium shrink-0 flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-full border text-xs font-medium shrink-0 flex items-center gap-1.5 transition-all touch-manipulation ${
                 isSelected
                   ? 'border-[#1c3a13] bg-[#1c3a13] text-white shadow-xs dark:bg-emerald-600 dark:border-emerald-500'
                   : isOutOfStock

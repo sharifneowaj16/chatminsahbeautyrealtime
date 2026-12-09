@@ -52,7 +52,15 @@ type VariantStockSnapshot = {
   productId: string;
   quantity: number;
   reservedQuantity?: number | null;
+  allowBackorder?: boolean | null;
 };
+
+function isItemBackorderAllowed(
+  product: Pick<ProductStockSnapshot, 'allowBackorder'>,
+  variant?: Pick<VariantStockSnapshot, 'allowBackorder'> | null,
+) {
+  return Boolean(variant?.allowBackorder ?? product.allowBackorder);
+}
 
 export function getOnlinePaymentExpiresAt(now = new Date()) {
   return new Date(now.getTime() + ONLINE_PAYMENT_RESERVATION_MINUTES * 60 * 1000);
@@ -79,7 +87,7 @@ export async function reserveOnlineOrderStockInTransaction(
   for (const item of items) {
     if (!item.productId) continue;
     const product = productsById.get(item.productId);
-    if (!product || !product.trackInventory || product.allowBackorder) continue;
+    if (!product || !product.trackInventory) continue;
 
     const quantity = normalizedQuantity(item.quantity);
 
@@ -88,6 +96,7 @@ export async function reserveOnlineOrderStockInTransaction(
       if (!variant || variant.productId !== item.productId) {
         throw new OnlinePaymentStockError('ONLINE_STOCK_RESERVATION_FAILED');
       }
+      if (isItemBackorderAllowed(product, variant)) continue;
 
       if (typeof tx.$executeRaw === 'function') {
         const affected = await tx.$executeRaw`
@@ -118,6 +127,8 @@ export async function reserveOnlineOrderStockInTransaction(
       }
       continue;
     }
+
+    if (isItemBackorderAllowed(product)) continue;
 
     if (typeof tx.$executeRaw === 'function') {
       const affected = await tx.$executeRaw`
@@ -156,6 +167,7 @@ export async function decrementCodOrderStockInTransaction(
   tx: PrismaTransaction,
   items: OrderStockItem[],
   productsById: Map<string, ProductStockSnapshot>,
+  variantsById?: Map<string, VariantStockSnapshot>,
 ) {
   for (const item of items) {
     if (!item.productId) continue;
@@ -165,7 +177,8 @@ export async function decrementCodOrderStockInTransaction(
     const quantity = normalizedQuantity(item.quantity);
 
     if (item.variantId) {
-      if (product.allowBackorder) {
+      const variant = variantsById?.get(item.variantId);
+      if (isItemBackorderAllowed(product, variant)) {
         await tx.productVariant.update({
           where: { id: item.variantId },
           data: { quantity: { decrement: quantity } },
@@ -259,6 +272,11 @@ export async function finalizeOnlineOrderStockInTransaction(
               allowBackorder: true,
             },
           },
+          variant: {
+            select: {
+              allowBackorder: true,
+            },
+          },
         },
       },
     },
@@ -281,7 +299,7 @@ export async function finalizeOnlineOrderStockInTransaction(
 
     // Backorder products are intentionally not reserved. Finalize them with the
     // same unrestricted decrement behavior used by immediate COD checkout.
-    if (item.product.allowBackorder) {
+    if (isItemBackorderAllowed(item.product, item.variant)) {
       if (item.variantId) {
         await tx.productVariant.update({
           where: { id: item.variantId },
@@ -373,6 +391,11 @@ export async function releaseOnlineOrderReservationInTransaction(
               allowBackorder: true,
             },
           },
+          variant: {
+            select: {
+              allowBackorder: true,
+            },
+          },
         },
       },
     },
@@ -389,7 +412,7 @@ export async function releaseOnlineOrderReservationInTransaction(
     if (
       !item.productId ||
       !item.product?.trackInventory ||
-      item.product.allowBackorder
+      isItemBackorderAllowed(item.product, item.variant)
     ) {
       continue;
     }

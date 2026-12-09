@@ -2,6 +2,7 @@ import type { VariantOption } from './VariantModal';
 
 export interface ProductDetailVariant extends VariantOption {
   weight?: number | null;
+  allowBackorder?: boolean;
 }
 
 export interface ProductDetail {
@@ -12,6 +13,8 @@ export interface ProductDetail {
   stock: number;
   sku?: string | null;
   weight?: number | null;
+  trackInventory?: boolean;
+  allowBackorder?: boolean;
   variants: ProductDetailVariant[];
 }
 
@@ -24,7 +27,9 @@ interface ProductDetailResponse {
     stock?: number;
     sku?: string | null;
     weight?: number | null;
-    offer?: { effectivePrice?: number; availableQuantity?: number } | null;
+    trackInventory?: boolean | null;
+    allowBackorder?: boolean | null;
+    offer?: { effectivePrice?: number; availableQuantity?: number; allowBackorder?: boolean } | null;
     variants?: Array<{
       id: string;
       name?: string;
@@ -33,7 +38,8 @@ interface ProductDetailResponse {
       sku?: string | null;
       image?: string | null;
       weight?: number | null;
-      offer?: { effectivePrice?: number; availableQuantity?: number } | null;
+      allowBackorder?: boolean | null;
+      offer?: { effectivePrice?: number; availableQuantity?: number; allowBackorder?: boolean } | null;
       attributes?: Record<string, unknown> | null;
     }>;
   };
@@ -55,6 +61,10 @@ function normalizeProductDetail(data: ProductDetailResponse, productId: string):
   const product = data.product ?? {};
   const basePrice = Number(product.offer?.effectivePrice ?? product.price ?? 0);
   const baseStock = Number(product.offer?.availableQuantity ?? product.stock ?? 0);
+  const trackInventory = product.trackInventory !== false;
+  const productAllowBackorder = Boolean(
+    product.offer?.allowBackorder ?? product.allowBackorder ?? false
+  );
 
   return {
     id: product.id || productId,
@@ -64,9 +74,14 @@ function normalizeProductDetail(data: ProductDetailResponse, productId: string):
     stock: Number.isFinite(baseStock) ? baseStock : 0,
     sku: product.sku ?? null,
     weight: product.weight ?? null,
+    trackInventory,
+    allowBackorder: productAllowBackorder,
     variants: (product.variants ?? []).map((variant) => {
       const variantPrice = Number(variant.offer?.effectivePrice ?? variant.price ?? basePrice);
       const variantStock = Number(variant.offer?.availableQuantity ?? variant.stock ?? 0);
+      const variantAllowBackorder = Boolean(
+        variant.offer?.allowBackorder ?? variant.allowBackorder ?? productAllowBackorder
+      );
       return {
         id: variant.id,
         name: variant.name || '',
@@ -75,6 +90,7 @@ function normalizeProductDetail(data: ProductDetailResponse, productId: string):
         sku: variant.sku ?? undefined,
         image: variant.image ?? null,
         weight: variant.weight ?? product.weight ?? null,
+        allowBackorder: variantAllowBackorder,
         attributes: normalizeAttributes(variant.attributes),
       };
     }),

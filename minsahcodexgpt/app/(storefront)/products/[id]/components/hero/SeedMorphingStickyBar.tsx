@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { Check } from 'lucide-react';
 import { useCart } from '@/contexts/CartContext';
@@ -9,6 +10,13 @@ import { safeImageUrl } from '@/lib/safe-image';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
 import { cleanProductName } from './cleanProductName';
 import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
+import { useCheckoutFunnelMode } from '@/components/checkout/express/useCheckoutFunnelMode';
+import type { BuyNowVariantOption } from '@/components/cart/BuyNowModal';
+
+const BuyNowModal = dynamic(() => import('@/components/cart/BuyNowModal'), {
+  ssr: false,
+  loading: () => null,
+});
 
 export interface SeedMorphingStickyBarProps {
   productId: string;
@@ -60,7 +68,14 @@ export default function SeedMorphingStickyBar({
   quantity = 1,
   className = '',
 }: SeedMorphingStickyBarProps) {
-  const { offer, selectedVariant, variants, quantity: contextQuantity } = useProductOfferContext();
+  const {
+    product: offerProduct,
+    offer,
+    selectedVariant,
+    variants,
+    quantity: contextQuantity,
+  } = useProductOfferContext();
+  const funnelMode = useCheckoutFunnelMode();
   const resolvedVariantId = selectedVariant?.id ?? variantId ?? null;
   const resolvedVariantName = selectedVariant?.name ?? variantName ?? null;
   const resolvedImage = selectedVariant?.image || productImage;
@@ -69,8 +84,61 @@ export default function SeedMorphingStickyBar({
   const needsVariantSelection = variants.length > 0 && !resolvedVariantId;
   const [isVisible, setIsVisible] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  const [isBuyNowOpen, setIsBuyNowOpen] = useState(false);
   const { addItem } = useCart();
   const { openDrawer } = useCartDrawer();
+
+  const fallbackProductPrice = Number(offerProduct?.offer?.effectivePrice ?? offerProduct?.price ?? offer.effectivePrice ?? 0);
+  const expressVariants = useMemo<BuyNowVariantOption[]>(
+    () =>
+      (variants || []).map((v: any) => ({
+        id: String(v.id),
+        name: String(v.name || ''),
+        price: Number(v.offer?.effectivePrice ?? v.price ?? fallbackProductPrice),
+        stock: Number(v.offer?.availableQuantity ?? v.stock ?? 0),
+        image: v.image || productImage,
+        attributes:
+          v.attributes && typeof v.attributes === 'object' && !Array.isArray(v.attributes)
+            ? (v.attributes as Record<string, string>)
+            : {},
+        weight: typeof v.weight === 'number' ? v.weight : null,
+        sku: typeof v.sku === 'string' ? v.sku : null,
+        allowBackorder: Boolean(v.offer?.allowBackorder ?? v.allowBackorder ?? offerProduct?.allowBackorder ?? false),
+      })),
+    [fallbackProductPrice, offerProduct?.allowBackorder, productImage, variants]
+  );
+
+  const expressDeliveryOffer = useMemo(() => {
+    const activeOffer = offerProduct?.activeDeliveryOffer as
+      | {
+          type?: string | null;
+          amount?: number | null;
+          insideDhakaAmount?: number | null;
+          outsideDhakaAmount?: number | null;
+          badgeText?: string | null;
+        }
+      | null
+      | undefined;
+    if (!activeOffer) return null;
+    return {
+      type: activeOffer.type ?? null,
+      amount: activeOffer.amount != null ? Number(activeOffer.amount) : null,
+      insideDhakaAmount:
+        activeOffer.insideDhakaAmount != null ? Number(activeOffer.insideDhakaAmount) : null,
+      outsideDhakaAmount:
+        activeOffer.outsideDhakaAmount != null ? Number(activeOffer.outsideDhakaAmount) : null,
+      badgeText: activeOffer.badgeText ?? null,
+    };
+  }, [offerProduct?.activeDeliveryOffer]);
+
+  const productTrackInventory = offerProduct?.trackInventory ?? true;
+  const productAllowBackorder = Boolean(offer.allowBackorder || offerProduct?.allowBackorder);
+  const canExpressOrder =
+    offer.canPurchase ||
+    expressVariants.some(
+      (variant) =>
+        variant.stock > 0 || !productTrackInventory || Boolean(variant.allowBackorder)
+    );
 
   // Detect bidirectional scroll boundaries:
   // 1. Top Boundary: Appears ONLY after scrolling past "ADD 2-STEP BUNDLE TO BAG" button
@@ -208,18 +276,44 @@ export default function SeedMorphingStickyBar({
     return clean.split(' ').slice(0, 3); // Top 3 keywords
   }, [productName]);
 
-  // Handle 1-Click CTA click
+  const scrollToVariantSelector = () => {
+    const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
+    const target =
+      candidates.find((el) => (el as HTMLElement).offsetParent !== null) ||
+      candidates[0] ||
+      document.querySelector('h1');
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  // Handle 1-Click CTA click (Funnel-aware: add_to_cart | buy_now_modal | inline_checkout)
   const handleCtaClick = (e: React.MouseEvent) => {
     e.preventDefault();
     if (isAdding) return;
 
-    if (needsVariantSelection) {
-      const candidates = Array.from(document.querySelectorAll('[data-variant-selector="true"]'));
-      const target =
-        candidates.find((el) => (el as HTMLElement).offsetParent !== null) ||
-        candidates[0] ||
+    if (funnelMode === 'inline_checkout') {
+      if (!canExpressOrder) return;
+      const inlineEl =
+        document.getElementById('minsah-inline-express-checkout') ||
+        document.querySelector('[aria-label="Product Hero Section"]') ||
         document.querySelector('h1');
-      target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      inlineEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(30);
+      }
+      return;
+    }
+
+    if (needsVariantSelection) {
+      scrollToVariantSelector();
+      return;
+    }
+
+    if (funnelMode === 'buy_now_modal') {
+      if (!canExpressOrder) return;
+      setIsBuyNowOpen(true);
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(30);
+      }
       return;
     }
 
@@ -234,8 +328,13 @@ export default function SeedMorphingStickyBar({
           name: productName,
           price: offer.effectivePrice,
           image: productImage,
-          sku: sku || undefined,
+          sku: offerProduct?.sku || sku || undefined,
           stock: offer.availableQuantity,
+          trackInventory: offerProduct?.trackInventory ?? true,
+          allowBackorder: offerProduct?.allowBackorder ?? false,
+          weight: offerProduct?.weight ?? null,
+          shippingWeight: offerProduct?.shippingWeight ?? null,
+          hasFreeDelivery: expressDeliveryOffer?.type === 'FREE',
         },
         variant: selectedVariant
           ? {
@@ -262,7 +361,7 @@ export default function SeedMorphingStickyBar({
 
       addItem(cartItem);
 
-      // Directly open Cart Drawer as requested by user
+      // Directly open Cart Drawer for add_to_cart funnel
       openDrawer();
 
       // Micro haptic feedback if supported
@@ -369,7 +468,26 @@ export default function SeedMorphingStickyBar({
     };
   }, [animStage, isDesktop]);
 
+  const isCtaDisabled =
+    funnelMode === 'inline_checkout'
+      ? !canExpressOrder || isAdding
+      : funnelMode === 'buy_now_modal'
+        ? (!needsVariantSelection && !canExpressOrder) || isAdding
+        : (!needsVariantSelection && !offer.canPurchase) || isAdding;
+
+  const ctaAriaLabel =
+    funnelMode === 'inline_checkout'
+      ? 'Scroll to express checkout'
+      : needsVariantSelection
+        ? 'Select option'
+        : funnelMode === 'buy_now_modal'
+          ? 'Open Buy Now modal'
+          : 'Add to Cart and Open Drawer';
+
+  const formattedCtaTotal = Math.round(offer.effectivePrice * resolvedQuantity).toLocaleString('en-US');
+
   return (
+    <>
     <div
       aria-hidden={animStage === 0}
       style={containerStyle}
@@ -426,26 +544,42 @@ export default function SeedMorphingStickyBar({
             <button
               type="button"
               onClick={handleCtaClick}
-              disabled={(!needsVariantSelection && !offer.canPurchase) || isAdding}
+              disabled={isCtaDisabled}
               style={{
                 fontFamily: 'var(--font-seed-sans), "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontWeight: 650,
               }}
               className="group flex items-center justify-center gap-1.5 px-3.5 md:px-5 min-w-[96px] md:min-w-[120px] h-[40px] md:h-[48px] rounded-full bg-white hover:bg-stone-100 text-[#1c3a13] font-bold text-xs md:text-sm tracking-tight shadow-[0_2px_10px_rgba(0,0,0,0.25)] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
-              aria-label={needsVariantSelection ? 'Select option' : 'Add to Cart and Open Drawer'}
+              aria-label={ctaAriaLabel}
             >
               {isAdding ? (
                 <span className="flex items-center gap-1">
                   <Check size={16} className="text-emerald-700 transition-transform duration-300" />
                   <span>Added!</span>
                 </span>
+              ) : funnelMode === 'inline_checkout' ? (
+                !canExpressOrder ? (
+                  <span>Out of Stock</span>
+                ) : (
+                  <span>
+                    <span className="sm:hidden">Order</span><span className="hidden sm:inline">Order Now</span>{resolvedQuantity > 1 ? ` (${resolvedQuantity})` : ''} • ৳{formattedCtaTotal}
+                  </span>
+                )
               ) : needsVariantSelection ? (
                 <span>Select Option</span>
+              ) : funnelMode === 'buy_now_modal' ? (
+                !canExpressOrder ? (
+                  <span>Out of Stock</span>
+                ) : (
+                  <span>
+                    <span className="sm:hidden">Order</span><span className="hidden sm:inline">Order Now</span>{resolvedQuantity > 1 ? ` (${resolvedQuantity})` : ''} • ৳{formattedCtaTotal}
+                  </span>
+                )
               ) : !offer.canPurchase ? (
                 <span>Out of Stock</span>
               ) : (
                 <span>
-                  Add{resolvedQuantity > 1 ? ` (${resolvedQuantity})` : ''} • ৳{Math.round(offer.effectivePrice * resolvedQuantity).toLocaleString('en-US')}
+                  Add{resolvedQuantity > 1 ? ` (${resolvedQuantity})` : ''} • ৳{formattedCtaTotal}
                 </span>
               )}
             </button>
@@ -453,5 +587,26 @@ export default function SeedMorphingStickyBar({
         </div>
       </div>
     </div>
+    {isBuyNowOpen && (
+      <BuyNowModal
+        isOpen={isBuyNowOpen}
+        productId={productId}
+        productName={cleanProductName(productName)}
+        productImage={resolvedImage}
+        basePrice={offer.effectivePrice}
+        sku={offerProduct?.sku || sku || undefined}
+        baseWeightKg={typeof offerProduct?.weight === 'number' ? offerProduct.weight : null}
+        baseStock={offer.availableQuantity}
+        allowBackorder={productAllowBackorder}
+        trackInventory={productTrackInventory}
+        variants={expressVariants}
+        variantsFullyLoaded
+        initialVariantId={resolvedVariantId}
+        initialQuantity={resolvedQuantity}
+        deliveryOffer={expressDeliveryOffer}
+        onClose={() => setIsBuyNowOpen(false)}
+      />
+    )}
+    </>
   );
 }
