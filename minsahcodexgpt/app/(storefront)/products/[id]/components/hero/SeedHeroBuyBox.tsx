@@ -85,14 +85,16 @@ export default function SeedHeroBuyBox({
   const onVariantChangeRef = useRef(onVariantChange);
   const onImageChangeRef = useRef(onImageChange);
   const onQuantityChangeRef = useRef(onQuantityChange);
-  onVariantChangeRef.current = onVariantChange;
-  onImageChangeRef.current = onImageChange;
-  onQuantityChangeRef.current = onQuantityChange;
   const prevVarRef = useRef<string | null>(selectedVariant?.id ?? null);
   const prevQtyRef = useRef<number>(pdpQuantity);
 
   useEffect(() => {
-    if (selectedVariant) setVariantError(null);
+    onVariantChangeRef.current = onVariantChange;
+    onImageChangeRef.current = onImageChange;
+    onQuantityChangeRef.current = onQuantityChange;
+  }, [onVariantChange, onImageChange, onQuantityChange]);
+
+  useEffect(() => {
     const nextId = selectedVariant?.id ?? null;
     if (prevVarRef.current === nextId) return;
     prevVarRef.current = nextId;
@@ -313,7 +315,7 @@ export default function SeedHeroBuyBox({
       {/* 3.5 PRODUCT OFFER BANNER */}
       <OfferSlot placement="product_page" className="mb-4" />
 
-      {variantError && (
+      {!selectedVariant && variantError && (
         <div
           role="alert"
           className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900"

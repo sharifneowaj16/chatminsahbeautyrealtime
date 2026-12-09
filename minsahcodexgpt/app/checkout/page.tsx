@@ -88,6 +88,22 @@ function getDeliveryOfferMessage(quote: DeliveryQuoteResponse | null) {
   return null;
 }
 
+function persistLastOrderDebug(meta: {
+  orderId: string | null;
+  orderNumber: string | null;
+  paymentMethod: string;
+  total: number;
+}) {
+  try {
+    const orderMeta = JSON.stringify({
+      ...meta,
+      ts: Date.now(),
+    });
+    sessionStorage.setItem("mb_last_order_debug", orderMeta);
+    localStorage.setItem("mb_last_order_debug", orderMeta);
+  } catch {}
+}
+
 function createCheckoutIdempotencyKey() {
   if (
     typeof crypto !== "undefined" &&
@@ -1152,17 +1168,12 @@ function CheckoutContent() {
         data.redirectURL ||
         "/checkout/order-confirmed";
       checkoutIdempotencyKeyRef.current = null;
-      try {
-        const orderMeta = JSON.stringify({
-          orderId: data.order?.id || data.orderId || null,
-          orderNumber: data.order?.orderNumber || data.orderNumber || null,
-          paymentMethod: selectedPaymentMethod.type,
-          total: finalTotal,
-          ts: Date.now(),
-        });
-        sessionStorage.setItem("mb_last_order_debug", orderMeta);
-        localStorage.setItem("mb_last_order_debug", orderMeta);
-      } catch {}
+      persistLastOrderDebug({
+        orderId: data.order?.id || data.orderId || null,
+        orderNumber: data.order?.orderNumber || data.orderNumber || null,
+        paymentMethod: selectedPaymentMethod.type,
+        total: finalTotal,
+      });
       setIsRedirectingAfterOrder(true);
       if (selectedPaymentMethod.type === "cod") {
         await clearCart();
