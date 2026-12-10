@@ -101,8 +101,7 @@ export async function reserveOnlineOrderStockInTransaction(
       if (typeof tx.$executeRaw === 'function') {
         const affected = await tx.$executeRaw`
           UPDATE "ProductVariant"
-          SET "reservedQuantity" = "reservedQuantity" + ${quantity},
-              "updatedAt" = NOW()
+          SET "reservedQuantity" = "reservedQuantity" + ${quantity}
           WHERE "id" = ${item.variantId}
             AND "productId" = ${item.productId}
             AND ("quantity" - "reservedQuantity") >= ${quantity}
@@ -189,8 +188,7 @@ export async function decrementCodOrderStockInTransaction(
       if (typeof tx.$executeRaw === 'function') {
         const affected = await tx.$executeRaw`
           UPDATE "ProductVariant"
-          SET "quantity" = "quantity" - ${quantity},
-              "updatedAt" = NOW()
+          SET "quantity" = "quantity" - ${quantity}
           WHERE "id" = ${item.variantId}
             AND "productId" = ${item.productId}
             AND ("quantity" - "reservedQuantity") >= ${quantity}
