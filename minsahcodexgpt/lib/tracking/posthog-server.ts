@@ -19,18 +19,24 @@ const globalForPostHog = globalThis as unknown as {
 };
 
 export function getServerPostHogConfig() {
-  const key = (
-    process.env.POSTHOG_KEY ||
-    process.env.NEXT_PUBLIC_POSTHOG_KEY ||
-    ''
-  ).trim();
-  const rawHost = (
-    process.env.POSTHOG_HOST ||
-    process.env.NEXT_PUBLIC_POSTHOG_HOST ||
-    'https://us.i.posthog.com'
-  )
-    .trim()
-    .replace(/\/$/, '');
+  const rawServerKey = (process.env.POSTHOG_KEY || '').trim();
+  const rawPublicKey = (process.env.NEXT_PUBLIC_POSTHOG_KEY || '').trim();
+  // Only public project tokens (phc_) are valid for PostHog capture; reject personal phx_/phs_ keys consistently with browser config
+  const key = rawServerKey.startsWith('phc_')
+    ? rawServerKey
+    : rawPublicKey.startsWith('phc_')
+      ? rawPublicKey
+      : '';
+  const hostCandidates = [
+    process.env.POSTHOG_HOST,
+    process.env.NEXT_PUBLIC_POSTHOG_HOST,
+  ]
+    .map((v) => (v || '').trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  const rawHost =
+    hostCandidates.find((h) => /^https?:\/\//i.test(h)) ||
+    hostCandidates[0] ||
+    'https://us.i.posthog.com';
   // Server-side posthog-node must always hit an absolute https:// PostHog ingestion host (never a relative browser proxy path)
   const host = /^https?:\/\//i.test(rawHost) ? rawHost : 'https://us.i.posthog.com';
   const enabled = process.env.NEXT_PUBLIC_POSTHOG_ENABLED !== 'false' && Boolean(key);

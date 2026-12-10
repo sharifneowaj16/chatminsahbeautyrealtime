@@ -6,7 +6,9 @@ import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry } from '@/lib/track
 
 let initialized = false;
 let featureFlagsLoaded = false;
+let clientDisabled = false;
 let initializedKey = '';
+let replayAllowedByConfig = true;
 let lastIdentifiedUserId: string | null = null;
 let pendingIdentifyUserId: string | null = null;
 const MAX_PENDING_EVENTS = 50;
@@ -62,6 +64,17 @@ export function arePostHogFeatureFlagsLoaded() {
   return featureFlagsLoaded;
 }
 
+export function isPostHogClientDisabled() {
+  return clientDisabled;
+}
+
+export function markPostHogClientDisabled() {
+  if (initialized) return;
+  if (clientDisabled) return;
+  clientDisabled = true;
+  notifyFlagListeners();
+}
+
 export function initPostHogClient(config: PostHogClientInitConfig) {
   if (typeof window === 'undefined') return false;
   if (!canRunClientTracking()) return false;
@@ -74,6 +87,7 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
   if (!key || !key.startsWith('phc_')) return false;
 
   if (initialized) {
+    replayAllowedByConfig = config.replayEnabled !== false;
     if (initializedKey === key && posthog.has_opted_out_capturing()) {
       posthog.opt_in_capturing();
     }
@@ -99,7 +113,9 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
   });
 
   initialized = true;
+  clientDisabled = false;
   initializedKey = key;
+  replayAllowedByConfig = config.replayEnabled !== false;
   try {
     posthog.onFeatureFlags(() => {
       featureFlagsLoaded = true;
@@ -165,6 +181,14 @@ export function syncPostHogRouteState(pathname: string) {
   }
   if (pathname.startsWith('/account')) {
     posthog.stopSessionRecording();
+    return;
+  }
+  if (replayAllowedByConfig) {
+    try {
+      if (!posthog.sessionRecordingStarted()) {
+        posthog.startSessionRecording();
+      }
+    } catch {}
   }
 }
 
@@ -184,6 +208,14 @@ export function syncPostHogConsentState(allowed: boolean) {
   if (!initialized) return;
   if (posthog.has_opted_out_capturing()) {
     posthog.opt_in_capturing();
+  }
+  const currentPath = window.location.pathname;
+  if (replayAllowedByConfig && !currentPath.startsWith('/account')) {
+    try {
+      if (!posthog.sessionRecordingStarted()) {
+        posthog.startSessionRecording();
+      }
+    } catch {}
   }
 }
 

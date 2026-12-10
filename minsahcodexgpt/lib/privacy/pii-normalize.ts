@@ -17,3 +17,26 @@ export function normalizePiiText(value?: string | null) {
   const normalized = value?.trim().toLowerCase().replace(/\s+/g, ' ');
   return normalized || undefined;
 }
+
+export function normalizePiiCity(value?: string | null) {
+  const cleaned = value?.trim().toLowerCase();
+  if (!cleaned) return undefined;
+  const compact = cleaned.replace(/[^a-z0-9]/g, '');
+  if (compact) return compact;
+  const fallback = cleaned.replace(/[\s\p{P}\p{S}]+/gu, '');
+  return fallback || undefined;
+}
+
+export function normalizePiiState(value?: string | null) {
+  const cleaned = value?.trim().toLowerCase();
+  if (!cleaned) return undefined;
+  const letters = cleaned.replace(/[^a-z]/g, '');
+  if (letters) return letters;
+  const fallback = cleaned.replace(/[\s\p{P}\p{S}\d]+/gu, '');
+  return fallback || undefined;
+}
+
+export function normalizePiiZip(value?: string | null) {
+  const cleaned = value?.trim().toLowerCase().replace(/[\s-]+/g, '');
+  return cleaned || undefined;
+}

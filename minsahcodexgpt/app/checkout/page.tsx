@@ -35,8 +35,15 @@ import {
   trackAddShippingInfo,
   trackInitiateCheckout,
 } from "@/lib/tracking/ecommerce";
-import { getPostHogBrowserIdentity } from "@/lib/tracking/posthog-client";
-import { readPersistedCheckoutFunnel } from "@/components/checkout/express/useCheckoutFunnelMode";
+import {
+  getPostHogBrowserIdentity,
+  getPostHogFeatureFlag,
+  normalizeCheckoutFunnelMode,
+} from "@/lib/tracking/posthog-client";
+import {
+  CHECKOUT_FUNNEL_FLAG_KEY,
+  readPersistedCheckoutFunnel,
+} from "@/components/checkout/express/useCheckoutFunnelMode";
 import { isAnyCommerceDebugEnabled, updateCommerceDebugSnapshot } from "@/lib/tracking/commerce-debug-store";
 import type { DeliveryQuoteResponse } from "@/types/delivery-quote";
 import {
@@ -1077,6 +1084,11 @@ function CheckoutContent() {
 
     const phIdentity = getPostHogBrowserIdentity();
     const persistedFunnel = readPersistedCheckoutFunnel();
+    const resolvedFunnelVariant =
+      persistedFunnel?.mode ??
+      normalizeCheckoutFunnelMode(
+        getPostHogFeatureFlag(CHECKOUT_FUNNEL_FLAG_KEY, { sendEvent: false })
+      );
 
     try {
       const res = await fetch("/api/orders", {
@@ -1090,7 +1102,7 @@ function CheckoutContent() {
         credentials: "include",
         body: JSON.stringify({
           checkoutFlow: "universal_checkout",
-          ...(persistedFunnel?.mode ? { funnelVariant: persistedFunnel.mode } : {}),
+          ...(resolvedFunnelVariant ? { funnelVariant: resolvedFunnelVariant } : {}),
           priceQuoteToken: quoteTokenOverride || priceQuoteToken || undefined,
           items: items.map((item) => ({
             productId: item.productId ?? item.id,

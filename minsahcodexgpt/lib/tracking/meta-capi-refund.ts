@@ -35,7 +35,10 @@ function decimalToNumber(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-const META_TEST_EVENT_CODE = getMetaTestEventCode();
+function getMetaTestEventCodeField(): { test_event_code?: string } {
+  const code = getMetaTestEventCode();
+  return code ? { test_event_code: code } : {};
+}
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ??
   process.env.NEXT_PUBLIC_APP_URL ??
@@ -90,10 +93,37 @@ function normalizePiiTextValue(value?: string | null) {
 function normalizePiiLocationValue(value?: string | null) {
   const normalized = normalizePiiTextValue(value);
   if (!normalized) return null;
-  if (normalized === 'other district' || normalized === 'outside metro' || normalized === 'n/a' || normalized === 'unknown') {
+  if (
+    normalized === 'other district' ||
+    normalized === 'outside metro' ||
+    normalized === 'inside dhaka' ||
+    normalized === 'outside dhaka' ||
+    normalized === 'n/a' ||
+    normalized === 'unknown'
+  ) {
     return null;
   }
   return normalized;
+}
+
+function normalizeMetaCityHashValue(value?: string | null) {
+  const clean = normalizePiiLocationValue(value);
+  if (!clean) return null;
+  const compact = clean.replace(/[^a-z0-9]/g, '');
+  return compact || clean.replace(/[\s\p{P}\p{S}]+/gu, '') || null;
+}
+
+function normalizeMetaStateHashValue(value?: string | null) {
+  const clean = normalizePiiLocationValue(value);
+  if (!clean) return null;
+  const letters = clean.replace(/[^a-z]/g, '');
+  return letters || clean.replace(/[\s\p{P}\p{S}\d]+/gu, '') || null;
+}
+
+function normalizeMetaZipHashValue(value?: string | null) {
+  const clean = normalizePiiTextValue(value);
+  if (!clean) return null;
+  return clean.replace(/[\s-]+/g, '') || null;
 }
 
 function buildHashedPurchaseAddressData(
@@ -122,9 +152,9 @@ function buildHashedPurchaseAddressData(
 
   const fn = normalizePiiTextValue(rawFn);
   const ln = normalizePiiTextValue(rawLn);
-  const ct = normalizePiiLocationValue(shippingAddress?.city);
-  const st = normalizePiiLocationValue(shippingAddress?.state);
-  const zp = normalizePiiTextValue(shippingAddress?.postalCode);
+  const ct = normalizeMetaCityHashValue(shippingAddress?.city);
+  const st = normalizeMetaStateHashValue(shippingAddress?.state);
+  const zp = normalizeMetaZipHashValue(shippingAddress?.postalCode);
 
   return {
     ...(fn && { fn: sha256(fn) }),
@@ -156,7 +186,19 @@ export function buildMetaCancellationEventId(orderId: string): string {
   return `META-Cancel-${orderId}`;
 }
 
-export async function hasMetaRefundBeenSent(orderId: string): Promise<boolean> {
+export async function hasMetaRefundBeenSent(orderId: string, eventId?: string): Promise<boolean> {
+  if (eventId && eventId !== buildMetaRefundEventId(orderId)) {
+    const count = await prisma.metaEventOutbox.count({
+      where: {
+        provider: 'META',
+        eventName: { in: ['Refund', 'CancelOrder'] },
+        orderId,
+        status: 'SENT',
+        eventId: { in: [eventId, buildMetaRefundEventId(orderId)] },
+      },
+    });
+    return count > 0;
+  }
   const count = await prisma.metaEventOutbox.count({
     where: {
       provider: 'META',
@@ -368,10 +410,7 @@ export function buildMetaRefundPayload(params: {
         ...lduOptions,
       },
     ],
-    ...lduOptions,
-    ...(META_TEST_EVENT_CODE
-      ? { test_event_code: META_TEST_EVENT_CODE }
-      : {}),
+    ...getMetaTestEventCodeField(),
   };
 }
 
@@ -379,11 +418,12 @@ export async function sendMetaCapiRefund(params: {
   orderId: string;
   source: MetaRefundSource;
   customRefundAmount?: number;
+  dedupSuffix?: string;
   retryCount?: number;
   finalAttempt?: boolean;
 }): Promise<{ ok: boolean; skipped?: boolean; reason?: string; eventId?: string }> {
-  const { orderId, source, customRefundAmount, retryCount = 0, finalAttempt = false } = params;
-  const eventId = buildMetaRefundEventId(orderId);
+  const { orderId, source, customRefundAmount, dedupSuffix, retryCount = 0, finalAttempt = false } = params;
+  const eventId = buildMetaRefundEventId(orderId, dedupSuffix);
 
   const pixelId = getMetaPixelId();
   const accessToken = getMetaCapiAccessToken();
@@ -411,8 +451,8 @@ export async function sendMetaCapiRefund(params: {
     return { ok: true, skipped: true, reason: traffic.reason };
   }
 
-  // Idempotency: skip if Meta Refund has already been sent
-  const alreadySent = await hasMetaRefundBeenSent(orderId);
+  // Idempotency: skip if this Meta Refund (or a full order refund) has already been sent
+  const alreadySent = await hasMetaRefundBeenSent(orderId, eventId);
   if (alreadySent) {
     return { ok: true, skipped: true, reason: 'META_REFUND_ALREADY_SENT' };
   }
@@ -515,8 +555,14 @@ export async function sendMetaCapiRefund(params: {
         payload: { kind: 'core_event', request: payload } as any,
         safePayload: safePayload as any,
         policyVersion: TRACKING_SCHEMA_VERSION,
-        policyReason: 'CONSENT_GRANTED',
-        consentState: 'GRANTED',
+        policyReason: order.trackingPolicyReason || 'CONSENT_GRANTED',
+        consentState: ((): 'GRANTED' | 'DENIED' | 'WITHDRAWN' | 'UNKNOWN' => {
+          const normalized = String(order.trackingConsent || 'GRANTED').trim().toUpperCase();
+          if (normalized === 'DENIED') return 'DENIED';
+          if (normalized === 'WITHDRAWN') return 'WITHDRAWN';
+          if (normalized === 'UNKNOWN') return 'UNKNOWN';
+          return 'GRANTED';
+        })(),
         retentionUntil: new Date(Date.now() + 90 * 86400 * 1000),
         status: 'PROCESSING',
         attempts: 1,
@@ -616,12 +662,14 @@ export async function dispatchMetaCapiRefundWithFallback(params: {
   orderId: string;
   source: MetaRefundSource;
   customRefundAmount?: number;
+  dedupSuffix?: string;
 }) {
   try {
     const inlineResult = await sendMetaCapiRefund({
       orderId: params.orderId,
       source: params.source,
       customRefundAmount: params.customRefundAmount,
+      dedupSuffix: params.dedupSuffix,
       retryCount: 0,
       finalAttempt: false,
     });

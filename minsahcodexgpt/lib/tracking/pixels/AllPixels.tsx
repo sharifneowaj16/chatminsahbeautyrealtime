@@ -197,11 +197,16 @@ export default function AllPixels() {
     fetch('/api/tracking/posthog-config', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!active || !data) return;
+        if (!active) return;
         const enabled =
+          Boolean(data) &&
           data.enabled === true &&
           typeof data.key === 'string' &&
           Boolean(data.key.trim());
+        if (!enabled) {
+          void import('@/lib/tracking/posthog-client').then((m) => m.markPostHogClientDisabled());
+        }
+        if (!data) return;
         setRuntimePostHog({
           enabled,
           key: enabled ? data.key.trim() : '',
@@ -216,7 +221,11 @@ export default function AllPixels() {
           replayEnabled: data.replayEnabled !== false,
         });
       })
-      .catch(() => null);
+      .catch(() => {
+        if (active) {
+          void import('@/lib/tracking/posthog-client').then((m) => m.markPostHogClientDisabled());
+        }
+      });
     return () => {
       active = false;
     };

@@ -137,7 +137,18 @@ export default function ShopSearchBar() {
     const trimmed = q.trim();
     if (!trimmed) return;
     saveRecentSearch(trimmed);
-    trackShopSearch(trimmed, source);
+    const activePage = Number(searchParams.get('page') || '1');
+    trackShopSearch(trimmed, source, {
+      page: Number.isFinite(activePage) && activePage > 0 ? activePage : 1,
+      filters: {
+        category: searchParams.get('category') || undefined,
+        brand: searchParams.get('brand') || undefined,
+        sort: searchParams.get('sort') || undefined,
+        minPrice: searchParams.get('minPrice') || undefined,
+        maxPrice: searchParams.get('maxPrice') || undefined,
+        inStock: searchParams.get('inStock') === 'true' ? true : undefined,
+      },
+    });
     setShowSuggestions(false);
     router.push(buildCatalogSearchPath(trimmed, searchParams));
   }, [saveRecentSearch, searchParams, router]);

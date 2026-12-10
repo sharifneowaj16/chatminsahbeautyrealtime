@@ -73,7 +73,7 @@ expect('Meta CAPI excludes test_event_code in production unless explicitly enabl
 
 const posthogOrderEvents = read('lib/tracking/posthog-order-events.ts');
 expect('PostHog order lifecycle sender loads contacts and skips test/internal/denied orders',
-  posthogOrderEvents.includes('user: { select: { email: true, phone: true } }') &&
+  /user:\s*\{\s*select:\s*\{[\s\S]*?\bemail:\s*true[\s\S]*?\bphone:\s*true[\s\S]*?\}\s*\}/.test(posthogOrderEvents) &&
   posthogOrderEvents.includes('shippingAddress: { select: { phone: true, city: true } }') &&
   posthogOrderEvents.includes('classifyStoredOrderTraffic(order)') &&
   posthogOrderEvents.includes('if (!traffic.allowed)') &&

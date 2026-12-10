@@ -21,6 +21,7 @@ import { cleanProductName } from "./hero/cleanProductName";
 import SeedBenefitsSection from "./benefits/SeedBenefitsSection";
 import SeedMemberReviewsSection from "./reviews/SeedMemberReviewsSection";
 import { trackProductView } from "@/lib/tracking/ecommerce";
+import { getSyncCheckoutFunnelMode } from "@/components/checkout/express/useCheckoutFunnelMode";
 import { productPath } from "@/lib/product-url";
 
 /**
@@ -363,6 +364,7 @@ function ProductClientInner({
       brand: product.brand,
       variants: product.variants,
       selectedVariantId: selectedVariantObj?.id ?? null,
+      checkoutFlow: getSyncCheckoutFunnelMode() ?? undefined,
     });
   }, [
     product.id,

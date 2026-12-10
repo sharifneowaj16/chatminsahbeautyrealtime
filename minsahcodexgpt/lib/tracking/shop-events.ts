@@ -4,6 +4,9 @@ import type { Product } from '@/types/product';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
 import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
 import { recordSearchDebugEntry } from '@/lib/search/debug-store';
+import { buildMetaBrowserEvent } from '@/lib/meta/browser/payload';
+import { buildMetaCommerceBrowserEvent } from '@/lib/meta/browser/commerce';
+import { dispatchMetaBrowserEvent } from '@/lib/meta/browser/client';
 
 
 type ShopEventName =
@@ -121,6 +124,50 @@ const ECOMMERCE_CURRENCY_EVENTS = new Set<ShopEventName>([
   'wishlist_add',
 ]);
 
+function dispatchMetaShopSearch(searchTerm: string, category?: string) {
+  if (typeof window === 'undefined' || !canRunClientTracking() || !searchTerm) return;
+  try {
+    const metaEvent = buildMetaBrowserEvent({
+      eventName: 'Search',
+      payload: {
+        search_string: searchTerm,
+        ...(category ? { content_category: category } : {}),
+      },
+    });
+    void dispatchMetaBrowserEvent(metaEvent);
+  } catch {
+    // Analytics must never block shopping UX.
+  }
+}
+
+function dispatchMetaShopWishlist(product: Product) {
+  if (typeof window === 'undefined' || !canRunClientTracking() || !product.id) return;
+  try {
+    const price = toNumber(product.price);
+    const metaEvent = buildMetaCommerceBrowserEvent({
+      eventName: 'AddToWishlist',
+      items: [
+        {
+          productId: product.id,
+          productSku: product.sku,
+          sku: product.sku,
+          quantity: 1,
+          price,
+        },
+      ],
+      value: price > 0 ? price : undefined,
+      currency: 'BDT',
+      extra: {
+        content_name: product.name,
+        content_category: product.category || undefined,
+      },
+    });
+    void dispatchMetaBrowserEvent(metaEvent);
+  } catch {
+    // Analytics must never block shopping UX.
+  }
+}
+
 function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<string, unknown>) {
   switch (eventName) {
     case 'search':
@@ -129,21 +176,37 @@ function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<stri
         source: payload.source,
         suggestion_type: payload.suggestion_type,
         position: payload.position,
+        ...(typeof payload.result_count === 'number' ? { result_count: payload.result_count } : {}),
+        ...(payload.page !== undefined ? { page: payload.page } : {}),
+        ...(payload.filters ? { filters: payload.filters } : {}),
       });
       break;
-    case 'view_item_list':
-      capturePostHogEvent('Product List Viewed', {
+    case 'view_item_list': {
+      const filtersObj =
+        payload.filters && typeof payload.filters === 'object'
+          ? (payload.filters as ShopAnalyticsFilters)
+          : undefined;
+      const productCount = Array.isArray(payload.items) ? payload.items.length : 0;
+      const resultCount =
+        typeof payload.total_products === 'number' && Number.isFinite(payload.total_products)
+          ? payload.total_products
+          : productCount;
+      capturePostHogEvent('product_list_viewed', {
         list_id: payload.item_list_id || toListId(String(payload.item_list_name || 'shop_product_grid')),
         list_name: payload.item_list_name,
         page: payload.page,
-        product_count: Array.isArray(payload.items) ? payload.items.length : 0,
+        product_count: productCount,
+        result_count: resultCount,
+        ...(filtersObj?.q ? { query: filtersObj.q } : {}),
         filters: payload.filters,
       });
       break;
+    }
     case 'select_item': {
       const first = Array.isArray(payload.items) ? (payload.items[0] as ShopItemPayload | undefined) : undefined;
-      capturePostHogEvent('Product Clicked', {
+      capturePostHogEvent('product_clicked', {
         product_id: first?.item_id,
+        product_name: first?.item_name,
         name: first?.item_name,
         brand: first?.item_brand,
         category: first?.item_category,
@@ -154,19 +217,49 @@ function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<stri
       break;
     }
     case 'filter_apply':
-      capturePostHogEvent('Product List Filtered', {
+      capturePostHogEvent('product_list_filtered', {
         filter_name: payload.filter_name,
         filter_value: payload.filter_value,
         total_products: payload.total_products,
       });
       break;
     case 'empty_result':
-      capturePostHogEvent('Search No Results', {
+      capturePostHogEvent('search_no_results', {
         query: payload.search_term,
+        result_count: typeof payload.total_products === 'number' ? payload.total_products : 0,
         total_products: payload.total_products,
         filters: payload.filters,
       });
       break;
+    case 'buy_now_click': {
+      const first = Array.isArray(payload.items) ? (payload.items[0] as ShopItemPayload | undefined) : undefined;
+      const value = toNumber(payload.value ?? first?.price, 0);
+      capturePostHogEvent('buy_now_clicked', {
+        product_id: first?.item_id,
+        product_name: first?.item_name,
+        brand: first?.item_brand,
+        category: first?.item_category,
+        ...(value > 0 ? { value, currency: String(payload.currency || 'BDT') } : {}),
+        position: first?.position,
+        list_name: payload.item_list_name,
+        intent_only: true,
+      });
+      break;
+    }
+    case 'wishlist_add': {
+      const first = Array.isArray(payload.items) ? (payload.items[0] as ShopItemPayload | undefined) : undefined;
+      const value = toNumber(payload.value ?? first?.price, 0);
+      capturePostHogEvent('product_added_to_wishlist', {
+        product_id: first?.item_id,
+        product_name: first?.item_name,
+        brand: first?.item_brand,
+        category: first?.item_category,
+        ...(value > 0 ? { value, currency: String(payload.currency || 'BDT') } : {}),
+        position: first?.position,
+        list_name: payload.item_list_name,
+      });
+      break;
+    }
     default:
       break;
   }
@@ -266,7 +359,8 @@ function pushShopEvent(eventName: ShopEventName, payload: Record<string, unknown
 export function trackShopViewItemList(
   products: Product[],
   listName = 'Shop Product Grid',
-  filters?: ShopAnalyticsFilters
+  filters?: ShopAnalyticsFilters,
+  totalProducts?: number
 ) {
   if (!products.length) return;
 
@@ -277,6 +371,7 @@ export function trackShopViewItemList(
     list_name: listName,
     filters: cleanFilters(filters),
     page: filters?.page,
+    ...(typeof totalProducts === 'number' && Number.isFinite(totalProducts) ? { total_products: totalProducts } : {}),
     items,
     value: items.reduce((sum, item) => sum + toNumber(item.price), 0),
   });
@@ -297,15 +392,26 @@ export function trackShopSelectItem(
   });
 }
 
-export function trackShopSearch(searchTerm: string, source = 'shop_search_bar') {
+export function trackShopSearch(
+  searchTerm: string,
+  source = 'shop_search_bar',
+  meta?: { resultCount?: number; filters?: ShopAnalyticsFilters; page?: number }
+) {
   const trimmed = searchTerm.trim();
   if (!trimmed) return;
 
+  const cleanedFilters = cleanFilters(meta?.filters);
   pushShopEvent('search', {
     search_term: trimmed,
     search_string: trimmed,
     source,
+    ...(typeof meta?.resultCount === 'number' && Number.isFinite(meta.resultCount)
+      ? { result_count: meta.resultCount }
+      : {}),
+    ...(typeof meta?.page === 'number' && Number.isFinite(meta.page) ? { page: meta.page } : {}),
+    ...(cleanedFilters && Object.keys(cleanedFilters).length > 0 ? { filters: cleanedFilters } : {}),
   });
+  dispatchMetaShopSearch(trimmed, cleanedFilters?.category);
 }
 
 export function trackShopSuggestionClick(searchTerm: string, suggestionType: string, position: number) {
@@ -319,6 +425,7 @@ export function trackShopSuggestionClick(searchTerm: string, suggestionType: str
     suggestion_type: suggestionType,
     position,
   });
+  dispatchMetaShopSearch(trimmed);
 }
 
 export function trackShopFilterOpen(source = 'mobile_sticky_bar') {
@@ -402,6 +509,7 @@ export function trackShopWishlistAdd(product: Product, index?: number, listName 
     list_name: listName,
     items: [buildShopItem(product, index, listName)],
   });
+  dispatchMetaShopWishlist(product);
 }
 
 export function trackShopEmptyResult(query: string, totalProducts: number, filters?: ShopAnalyticsFilters) {

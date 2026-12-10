@@ -179,7 +179,7 @@ const posthogOrderEvents = read('lib/tracking/posthog-order-events.ts');
 expect(
   'PostHog order lifecycle attaches UTM/campaign attribution, $session_id, and person profile promotion',
   includesAll(posthogOrderEvents, [
-    '$process_person_profile: true',
+    '$process_person_profile: hasVerifiedPostHogIdentity',
     '$session_id: order.posthogSessionId',
     'utm_source: utmSource',
     'utm_medium: utmMedium',

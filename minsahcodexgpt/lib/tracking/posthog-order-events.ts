@@ -45,12 +45,13 @@ function resolvePostHogCheckoutFlow(abVariant?: string | null, source?: string |
       token === 'inline_checkout' ||
       token === 'buy_now_modal' ||
       token === 'add_to_cart' ||
-      token === 'universal_checkout'
+      token === 'universal_checkout' ||
+      token === 'buy_now_checkout'
     ) {
       return token;
     }
   }
-  return 'universal_checkout';
+  return 'unknown';
 }
 
 function resolvePostHogFunnelVariant(
@@ -114,6 +115,7 @@ export async function captureOrderLifecycleToPostHog(params: {
         total: true,
         couponCode: true,
         createdAt: true,
+        paidAt: true,
         phoneConfirmedAt: true,
         paymentPaidAt: true,
         deliveredAt: true,
@@ -144,7 +146,24 @@ export async function captureOrderLifecycleToPostHog(params: {
         offerVersion: true,
         abVariant: true,
         firstLandingPath: true,
-        user: { select: { email: true, phone: true } },
+        user: {
+          select: {
+            email: true,
+            phone: true,
+            lastLoginAt: true,
+            passwordHash: true,
+            emailVerified: true,
+            phoneVerified: true,
+          },
+        },
+        paymentRefunds: {
+          where: { status: 'COMPLETED' },
+          select: { id: true, amount: true, returnId: true },
+        },
+        returns: {
+          where: { status: 'COMPLETED' },
+          select: { id: true, refundAmount: true },
+        },
         shippingAddress: { select: { phone: true, city: true } },
         items: {
           select: {
@@ -172,10 +191,61 @@ export async function captureOrderLifecycleToPostHog(params: {
       return { ok: true, skipped: true, reason: traffic.reason };
     }
 
+    const isAuthenticatedUser = Boolean(
+      order.user?.lastLoginAt ||
+      order.user?.passwordHash ||
+      order.user?.emailVerified ||
+      order.user?.phoneVerified
+    );
+    const browserDistinctId = order.posthogDistinctId?.trim();
+    const authUserDistinctId = isAuthenticatedUser ? order.userId?.trim() : undefined;
+    const hasVerifiedPostHogIdentity = Boolean(browserDistinctId || authUserDistinctId);
     const distinctId =
-      order.posthogDistinctId?.trim() ||
+      browserDistinctId ||
+      authUserDistinctId ||
       order.externalId?.trim() ||
       (order.anonymousVisitorId?.trim() ? `visitor:${order.anonymousVisitorId.trim()}` : `order:${order.id}`);
+
+    const completedPaymentRefunds = order.paymentRefunds ?? [];
+    const completedReturns = order.returns ?? [];
+    const refundedReturnIds = new Set(
+      completedPaymentRefunds
+        .map((r) => r.returnId)
+        .filter((id): id is string => Boolean(id))
+    );
+    const completedPaymentRefundTotal = roundMoney(
+      completedPaymentRefunds.reduce((sum, r) => sum + toNumber(r.amount), 0)
+    );
+    const unlinkedCompletedReturnTotal = roundMoney(
+      completedReturns
+        .filter((r) => !refundedReturnIds.has(r.id))
+        .reduce((sum, r) => sum + toNumber(r.refundAmount), 0)
+    );
+    const alreadyAccountedRefundTotal = roundMoney(
+      completedPaymentRefundTotal + unlinkedCompletedReturnTotal
+    );
+
+    if (params.event === 'order_refunded') {
+      if (!params.dedupSuffix && (completedPaymentRefunds.length > 0 || completedReturns.length > 0)) {
+        return { ok: true, skipped: true, reason: 'ALREADY_REFUNDED_VIA_RECORD' };
+      }
+      if (params.dedupSuffix?.startsWith('return-')) {
+        const returnId = params.dedupSuffix.slice('return-'.length);
+        if (refundedReturnIds.has(returnId)) {
+          return { ok: true, skipped: true, reason: 'ALREADY_REFUNDED_VIA_PAYMENT_REFUND' };
+        }
+      }
+      if (params.dedupSuffix?.startsWith('refund-')) {
+        const refundId = params.dedupSuffix.slice('refund-'.length);
+        const matchingRefund = completedPaymentRefunds.find((r) => r.id === refundId);
+        if (
+          matchingRefund?.returnId &&
+          completedReturns.some((ret) => ret.id === matchingRefund.returnId)
+        ) {
+          return { ok: true, skipped: true, reason: 'ALREADY_REFUNDED_VIA_RETURN' };
+        }
+      }
+    }
 
     const grossRevenue = roundMoney(toNumber(order.total));
     const subtotal = roundMoney(toNumber(order.subtotal));
@@ -244,14 +314,34 @@ export async function captureOrderLifecycleToPostHog(params: {
       Boolean(order.posthogSessionId) &&
       (params.event === 'order_created' || (params.event === 'order_confirmed' && withinSessionWindow));
 
+    const hadRealizedRevenue = Boolean(
+      order.phoneConfirmedAt || order.paymentPaidAt || order.paidAt
+    );
+    let revenueDelta: number | undefined;
+    if (params.event === 'order_confirmed') {
+      revenueDelta = eventValue;
+    } else if (params.event === 'order_refunded') {
+      if (hadRealizedRevenue && !order.cancelledAt && eventValue > 0) {
+        revenueDelta = -eventValue;
+      }
+    } else if (params.event === 'order_cancelled') {
+      const remainingReversible = roundMoney(
+        Math.max(0, grossRevenue - alreadyAccountedRefundTotal)
+      );
+      if (hadRealizedRevenue && !order.refundedAt && remainingReversible > 0) {
+        revenueDelta = -remainingReversible;
+      }
+    }
+
     captureServerPostHogEvent({
       distinctId,
       event: params.event,
       uuid: buildDeterministicPostHogUuid(dedupSeed),
       timestamp: eventTimestamp,
       properties: {
-        // Promote real buyers to Person Profile (saves quota on anonymous browsers)
-        $process_person_profile: true,
+        // Only promote verified PostHog/authenticated buyer identities to Person Profiles
+        $process_person_profile: hasVerifiedPostHogIdentity,
+        ...(!hasVerifiedPostHogIdentity ? { posthog_identity_fallback: true } : {}),
         ...(attachSessionId && order.posthogSessionId
           ? { $session_id: order.posthogSessionId }
           : {}),
@@ -261,7 +351,10 @@ export async function captureOrderLifecycleToPostHog(params: {
         order_number: order.orderNumber,
         checkout_flow: resolvedCheckoutFlow,
         ...(resolvedFunnelVariant
-          ? { '$feature/checkout-funnel-mode': resolvedFunnelVariant }
+          ? {
+              funnel_variant: resolvedFunnelVariant,
+              '$feature/checkout-funnel-mode': resolvedFunnelVariant,
+            }
           : {}),
         lifecycle_source: params.source,
         product_ids: order.items.map((i) => i.productId).filter(Boolean).slice(0, 20),
@@ -269,7 +362,7 @@ export async function captureOrderLifecycleToPostHog(params: {
         is_cod: isCodPayment(order.paymentMethod),
         currency: 'BDT',
         value: eventValue,
-        revenue: params.event === 'order_refunded' || params.event === 'order_cancelled' ? -eventValue : eventValue,
+        ...(revenueDelta !== undefined ? { revenue: revenueDelta } : {}),
         gross_revenue: grossRevenue,
         subtotal,
         shipping_cost: shippingCost,

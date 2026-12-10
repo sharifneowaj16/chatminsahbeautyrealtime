@@ -3,7 +3,7 @@
 import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
-import { useCheckoutFunnelMode } from '@/components/checkout/express/useCheckoutFunnelMode';
+import { useCheckoutFunnelState } from '@/components/checkout/express/useCheckoutFunnelMode';
 
 export interface MobileBuyButtonProps {
   onAddToCart?: (quantity: number) => void;
@@ -12,7 +12,7 @@ export interface MobileBuyButtonProps {
 
 export function MobileBuyButton({ onAddToCart, className = '' }: MobileBuyButtonProps) {
   const { offer, quantity, setQuantity, variants, selectedVariant } = useProductOfferContext();
-  const funnelMode = useCheckoutFunnelMode();
+  const { mode: funnelMode, isReady: isFunnelReady } = useCheckoutFunnelState();
   const isPrimaryCta = funnelMode === 'add_to_cart';
   const needsVariant = variants.length > 0 && !selectedVariant;
 
@@ -31,7 +31,11 @@ export function MobileBuyButton({ onAddToCart, className = '' }: MobileBuyButton
   const totalPrice = Math.round(offer.effectivePrice * quantity);
 
   return (
-    <div className={`flex flex-col gap-2.5 mb-2.5 w-full ${className}`}>
+    <div
+      data-funnel-mode={funnelMode}
+      data-funnel-ready={isFunnelReady ? 'true' : 'false'}
+      className={`flex flex-col gap-2.5 mb-2.5 w-full ${className}`}
+    >
       {offer.canPurchase && (
         <div className="flex items-center justify-between rounded-xl border border-[#1c3a13]/15 dark:border-white/15 bg-white dark:bg-zinc-800/80 px-3 py-1.5">
           <span className="text-xs font-semibold text-[#1c3a13]/80 dark:text-stone-300">Quantity</span>

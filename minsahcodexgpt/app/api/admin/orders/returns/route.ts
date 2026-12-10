@@ -252,7 +252,12 @@ export async function PATCH(request: NextRequest) {
         }
         if (!returnRequest.order.isTest && returnRequest.order.metaPurchaseSent) {
           try {
-            await dispatchMetaCapiRefundWithFallback({ orderId, source: 'return_received' });
+            await dispatchMetaCapiRefundWithFallback({
+            orderId,
+            source: 'return_received',
+            customRefundAmount: Number(returnRequest.refundAmount) || undefined,
+            dedupSuffix: `return-${returnRequest.id}`,
+          });
           } catch (error) {
             console.error('Return completed Meta Refund dispatch failed:', error);
           }

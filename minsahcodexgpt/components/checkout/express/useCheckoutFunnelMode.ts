@@ -5,6 +5,7 @@ import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
 import {
   arePostHogFeatureFlagsLoaded,
   getPostHogFeatureFlag,
+  isPostHogClientDisabled,
   normalizeCheckoutFunnelMode,
   onPostHogFeatureFlags,
   type CheckoutFunnelMode,
@@ -87,6 +88,16 @@ const INITIAL_FUNNEL_STATE: CheckoutFunnelState = {
   exposureFired: false,
 };
 
+export function getSyncCheckoutFunnelMode(): CheckoutFunnelMode | null {
+  const override = readUrlFunnelOverride();
+  if (override) return override;
+  const cached = readPersistedCheckoutFunnel();
+  if (cached?.mode) return cached.mode;
+  return normalizeCheckoutFunnelMode(
+    getPostHogFeatureFlag(CHECKOUT_FUNNEL_FLAG_KEY, { sendEvent: false })
+  );
+}
+
 export function useCheckoutFunnelState(): CheckoutFunnelState {
   const [state, setState] = useState<CheckoutFunnelState>(INITIAL_FUNNEL_STATE);
 
@@ -141,7 +152,7 @@ export function useCheckoutFunnelState(): CheckoutFunnelState {
         return;
       }
 
-      if (arePostHogFeatureFlagsLoaded()) {
+      if (arePostHogFeatureFlagsLoaded() || isPostHogClientDisabled()) {
         applyNext({
           mode: 'add_to_cart',
           source: 'default',

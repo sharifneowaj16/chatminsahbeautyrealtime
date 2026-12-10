@@ -29,7 +29,15 @@ import { normalizeMetaExternalId } from '@/lib/tracking/meta-external-id';
 import { prepareMetaCatalogPayloadForEvent } from '@/lib/tracking/meta-content-id';
 import { shouldSkipServerTrackingRequest } from '@/lib/tracking/traffic-filter';
 import { resolveTrackingDecision, policyMetadata } from '@/lib/privacy/consent-resolver';
-import { hashPiiEmail, hashPiiPhone, hashPiiText, hashNormalizedPii } from '@/lib/privacy/pii-hash';
+import {
+  hashPiiCity,
+  hashPiiEmail,
+  hashPiiPhone,
+  hashPiiState,
+  hashPiiText,
+  hashPiiZip,
+  hashNormalizedPii,
+} from '@/lib/privacy/pii-hash';
 import { redactPiiString } from '@/lib/privacy/pii-redaction';
 import {
   getServerTrackingConsentFromCookie,
@@ -38,6 +46,7 @@ import {
   TRACKING_CONSENT_VERSION_COOKIE,
 } from '@/lib/tracking/tracking-consent';
 import {
+  getMetaDataProcessingOptions,
   getMetaPixelId,
   getMetaTestEventCode,
   withMetaSafePayloadSchema,
@@ -143,7 +152,7 @@ function sanitizeRealLocation(value?: string | null): string | undefined {
   const clean = value?.trim();
   if (!clean) return undefined;
   const lowered = clean.toLowerCase();
-  if (lowered === 'other district' || lowered === 'outside metro' || lowered === 'n/a' || lowered === 'unknown') {
+  if (lowered === 'other district' || lowered === 'outside metro' || lowered === 'inside dhaka' || lowered === 'outside dhaka' || lowered === 'n/a' || lowered === 'unknown') {
     return undefined;
   }
   return clean;
@@ -418,9 +427,9 @@ export async function POST(request: NextRequest) {
       external_id: hashNormalizedPii(externalId),
       fn: hashPiiText(resolvedFirstName),
       ln: hashPiiText(resolvedLastName),
-      ct: hashPiiText(resolvedCity),
-      st: hashPiiText(resolvedState),
-      zp: hashPiiText(resolvedZip),
+      ct: hashPiiCity(resolvedCity),
+      st: hashPiiState(resolvedState),
+      zp: hashPiiZip(resolvedZip),
       country: hashPiiText(resolvedCountry),
       fbc,
       fbp,
@@ -500,10 +509,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const formattedValue = formatCurrency(payload.value);
     const customData = withMetaSchemaVersion(
       prepareMetaCatalogPayloadForEvent(payload.eventName, compactObject({
-        value: formatCurrency(payload.value),
-        currency: payload.currency || 'BDT',
+        value: formattedValue,
+        currency: formattedValue !== undefined ? (payload.currency || 'BDT') : undefined,
         content_ids: resolvedContentIds.length > 0 ? resolvedContentIds : payload.contentIds,
         content_type: payload.contentType,
         content_name: payload.contentName,
@@ -543,12 +553,16 @@ export async function POST(request: NextRequest) {
           action_source: 'website',
           user_data: hashedUserData,
           custom_data: customData,
-        },
+          ...getMetaDataProcessingOptions(),
+        } as FacebookConversionAPIRequest['data'][number],
       ],
     };
 
-    if (FACEBOOK_TEST_EVENT_CODE) {
-      capiRequest.test_event_code = FACEBOOK_TEST_EVENT_CODE;
+    const activeTestEventCode = getMetaTestEventCode();
+    if (process.env.NODE_ENV !== 'production' && FACEBOOK_TEST_EVENT_CODE) {
+      capiRequest.test_event_code = activeTestEventCode ?? FACEBOOK_TEST_EVENT_CODE;
+    } else if (activeTestEventCode) {
+      capiRequest.test_event_code = activeTestEventCode;
     }
 
     const safePayload = withMetaSafePayloadSchema({

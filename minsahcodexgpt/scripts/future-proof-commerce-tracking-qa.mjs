@@ -228,7 +228,7 @@ const phServerSrc = read('lib/tracking/posthog-server.ts');
 const metaRefundSrc = read('lib/tracking/meta-capi-refund.ts');
 
 check('POSTHOG_SPEC', 'PostHog server order events attach live $feature/checkout-funnel-mode flag property',
-  phOrders.includes("'$feature/checkout-funnel-mode': resolvedCheckoutFlow"));
+  phOrders.includes("'$feature/checkout-funnel-mode': resolvedFunnelVariant"));
 
 check('POSTHOG_SPEC', 'PostHog Next.js 16 proxy.ts reverse proxy strips cookies, forwards Bearer ph_ & GeoIP, sets ui_host, autocapture=true & server https guard',
   proxySrc.includes('function handlePostHogProxy(') &&

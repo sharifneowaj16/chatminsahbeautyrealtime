@@ -94,6 +94,7 @@ export async function PATCH(
           orderId: existing.orderId,
           source: 'return_received',
           customRefundAmount: Number(updated.refundAmount) || undefined,
+          dedupSuffix: `return-${updated.id}`,
         }).catch((err) => console.error('Return Meta CAPI refund dispatch failed:', err));
       }
 

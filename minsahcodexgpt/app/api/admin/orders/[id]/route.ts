@@ -638,7 +638,7 @@ export async function PATCH(
         source: "admin_order_cancelled",
       });
     }
-    if (shouldQueueGa4Refund || (existing.status !== "REFUNDED" && updated.status === "REFUNDED")) {
+    if ((shouldQueueGa4Refund && updated.status !== "CANCELLED") || (existing.status !== "REFUNDED" && updated.status === "REFUNDED")) {
       void captureOrderLifecycleToPostHog({
         orderId: existing.id,
         event: "order_refunded",

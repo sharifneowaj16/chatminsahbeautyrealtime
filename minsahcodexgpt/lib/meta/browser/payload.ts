@@ -196,7 +196,7 @@ export function buildMetaBrowserCapiRequest(
     ...(identity.zipCode ? { zipCode: identity.zipCode } : {}),
     ...(identity.country ? { country: identity.country } : {}),
     value: data.value,
-    currency: data.currency || 'BDT',
+    ...(data.value !== undefined || data.currency ? { currency: data.currency || 'BDT' } : {}),
     contentIds: data.content_ids,
     contentType: data.content_type === 'product_group' ? 'product_group' : data.content_type === 'product' ? 'product' : undefined,
     contentName: data.content_name,

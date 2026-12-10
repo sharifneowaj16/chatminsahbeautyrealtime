@@ -24,7 +24,16 @@ import {
   trackAddShippingInfo,
   trackInitiateCheckout,
 } from '@/lib/tracking/ecommerce';
-import { capturePostHogException, getPostHogBrowserIdentity } from '@/lib/tracking/posthog-client';
+import {
+  capturePostHogException,
+  getPostHogBrowserIdentity,
+  getPostHogFeatureFlag,
+  normalizeCheckoutFunnelMode,
+} from '@/lib/tracking/posthog-client';
+import {
+  CHECKOUT_FUNNEL_FLAG_KEY,
+  readPersistedCheckoutFunnel,
+} from '@/components/checkout/express/useCheckoutFunnelMode';
 import { isAnyCommerceDebugEnabled, updateCommerceDebugSnapshot } from '@/lib/tracking/commerce-debug-store';
 import { getCachedProductDetail } from '@/components/cart/productDetailCache';
 import CatalogProductImage from '@/components/catalog/CatalogProductImage';
@@ -845,6 +854,11 @@ export default function ExpressCheckoutEngine({
     const zoneLabel = isInsideDhaka ? 'Inside Dhaka' : 'Outside Metro';
 
     const phIdentity = getPostHogBrowserIdentity();
+    const resolvedFunnelVariant =
+      readPersistedCheckoutFunnel()?.mode ??
+      normalizeCheckoutFunnelMode(
+        getPostHogFeatureFlag(CHECKOUT_FUNNEL_FLAG_KEY, { sendEvent: false })
+      );
 
     try {
       const response = await fetch('/api/orders', {
@@ -861,6 +875,7 @@ export default function ExpressCheckoutEngine({
           expressAddressMode: true,
           preserveCart: true,
           checkoutFlow,
+          ...(resolvedFunnelVariant ? { funnelVariant: resolvedFunnelVariant } : {}),
           items: selectedItems.map((item) => ({
             productId: item.productId,
             variantId: item.variantId ?? undefined,

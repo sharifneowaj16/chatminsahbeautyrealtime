@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
-import { normalizePiiEmail, normalizePiiPhone, normalizePiiText } from './pii-normalize';
+import {
+  normalizePiiCity,
+  normalizePiiEmail,
+  normalizePiiPhone,
+  normalizePiiState,
+  normalizePiiText,
+  normalizePiiZip,
+} from './pii-normalize';
 
 export const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/i;
 
@@ -24,4 +31,16 @@ export function hashPiiPhone(value?: string | null) {
 
 export function hashPiiText(value?: string | null) {
   return hashNormalizedPii(normalizePiiText(value));
+}
+
+export function hashPiiCity(value?: string | null) {
+  return hashNormalizedPii(normalizePiiCity(value));
+}
+
+export function hashPiiState(value?: string | null) {
+  return hashNormalizedPii(normalizePiiState(value));
+}
+
+export function hashPiiZip(value?: string | null) {
+  return hashNormalizedPii(normalizePiiZip(value));
 }

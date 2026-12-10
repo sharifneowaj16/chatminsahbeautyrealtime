@@ -271,6 +271,7 @@ export async function POST(request: NextRequest) {
           orderId: parentOrder.id,
           source: 'admin_order_status_refunded',
           customRefundAmount: Number(refundAmountNum),
+          dedupSuffix: `refund-${createdRefund.id}`,
         }).catch((err) => console.error('Admin manual refund Meta CAPI dispatch failed:', err));
       }
       if (parentOrder && !parentOrder.isTest) {
@@ -400,6 +401,7 @@ export async function PATCH(request: NextRequest) {
           orderId: parentOrder.id,
           source: 'admin_order_status_refunded',
           customRefundAmount: Number(existing.amount),
+          dedupSuffix: `refund-${existing.id}`,
         }).catch((err) => console.error('Admin manual refund PATCH Meta CAPI dispatch failed:', err));
       }
       if (parentOrder && !parentOrder.isTest) {

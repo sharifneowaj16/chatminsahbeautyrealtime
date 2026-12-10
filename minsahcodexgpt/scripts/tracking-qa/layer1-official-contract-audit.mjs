@@ -162,7 +162,7 @@ check('POSTHOG', 'CRITICAL', 'Checkout & Express Checkout forward X-POSTHOG-DIST
 
 check('POSTHOG', 'CRITICAL', 'Server order events attach $session_id & $feature/checkout-funnel-mode for Experiment attribution',
   phOrders.includes('$session_id: order.posthogSessionId') &&
-  phOrders.includes("'$feature/checkout-funnel-mode': resolvedCheckoutFlow"));
+  phOrders.includes("'$feature/checkout-funnel-mode': resolvedFunnelVariant"));
 
 check('POSTHOG', 'HIGH', 'Express checkout PII form inputs carry data-ph-mask="true" for Session Replay safety',
   expressEngine.includes('data-ph-mask="true"'));
@@ -172,12 +172,12 @@ check('POSTHOG', 'HIGH', 'PostHog client uses ui_host, tracing_headers & identif
   phClient.includes('tracing_headers:') &&
   phClient.includes("person_profiles: 'identified_only'"));
 
-// Catch real bug #3: PostHog Search event name inconsistency
+// Guard: PostHog Search & shop events must use canonical snake_case (no Title Case split)
 const hasSnakeSearch = manager.includes("Search: 'products_searched'");
-const hasTitleSearch = shopEvents.includes("capturePostHogEvent('Products Searched'");
-check('POSTHOG', 'MEDIUM', 'PostHog Search event naming is consistent (no snake_case vs Title Case split)',
-  !(hasSnakeSearch && hasTitleSearch),
-  'INCONSISTENCY: manager.ts fires "products_searched" while shop-events.ts fires "Products Searched"');
+const hasTitleCaseShopEvent = /capturePostHogEvent\(\s*['"][A-Z]/.test(shopEvents);
+check('POSTHOG', 'MEDIUM', 'PostHog Search & shop event naming is consistent (no snake_case vs Title Case split)',
+  hasSnakeSearch && !hasTitleCaseShopEvent,
+  'INCONSISTENCY: shop-events.ts contains Title Case PostHog event names instead of canonical snake_case');
 
 check('PRIVACY', 'CRITICAL', 'Consent revocation clears _fbp/_fbc/ph_* cookies and calls gtag consent update & fbq revoke',
   consentLib.includes("fbq('consent'") && consentLib.includes("gtag('consent', 'update'") && consentLib.includes('_fbp') && consentLib.includes('_fbc'));

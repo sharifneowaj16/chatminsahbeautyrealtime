@@ -101,9 +101,7 @@ function getSavedCustomerHints(): {
       if (typeof loc.city === 'string' && loc.city.trim()) {
         hints.city = loc.city.trim();
       }
-      if (typeof loc.zone === 'string' && loc.zone.trim()) {
-        hints.state = loc.zone.trim();
-      }
+      // Pathao delivery zone (e.g. Inside Dhaka / Mirpur 10) is not an ISO state/division
     }
   } catch {
     // Ignore storage restrictions (e.g. Safari Block All Cookies)

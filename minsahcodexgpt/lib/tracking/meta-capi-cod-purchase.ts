@@ -23,7 +23,10 @@ import { logOperationalError } from '@/lib/observability/logger';
 import { buildMetaPurchaseEventId } from '@/lib/meta/capi/event-id';
 import { computeMetaAdaptiveCooldownMs, parseMetaRateLimitHeaders } from '@/lib/jobs/rate-limit';
 
-const META_TEST_EVENT_CODE = getMetaTestEventCode();
+function getMetaTestEventCodeField(): { test_event_code?: string } {
+  const code = getMetaTestEventCode();
+  return code ? { test_event_code: code } : {};
+}
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ??
   process.env.NEXT_PUBLIC_APP_URL ??
@@ -67,10 +70,37 @@ function normalizePiiTextValue(value?: string | null) {
 function normalizePiiLocationValue(value?: string | null) {
   const normalized = normalizePiiTextValue(value);
   if (!normalized) return null;
-  if (normalized === 'other district' || normalized === 'outside metro' || normalized === 'n/a' || normalized === 'unknown') {
+  if (
+    normalized === 'other district' ||
+    normalized === 'outside metro' ||
+    normalized === 'inside dhaka' ||
+    normalized === 'outside dhaka' ||
+    normalized === 'n/a' ||
+    normalized === 'unknown'
+  ) {
     return null;
   }
   return normalized;
+}
+
+function normalizeMetaCityHashValue(value?: string | null) {
+  const clean = normalizePiiLocationValue(value);
+  if (!clean) return null;
+  const compact = clean.replace(/[^a-z0-9]/g, '');
+  return compact || clean.replace(/[\s\p{P}\p{S}]+/gu, '') || null;
+}
+
+function normalizeMetaStateHashValue(value?: string | null) {
+  const clean = normalizePiiLocationValue(value);
+  if (!clean) return null;
+  const letters = clean.replace(/[^a-z]/g, '');
+  return letters || clean.replace(/[\s\p{P}\p{S}\d]+/gu, '') || null;
+}
+
+function normalizeMetaZipHashValue(value?: string | null) {
+  const clean = normalizePiiTextValue(value);
+  if (!clean) return null;
+  return clean.replace(/[\s-]+/g, '') || null;
 }
 
 function normalizeBangladeshPhone(phone?: string | null) {
@@ -116,9 +146,9 @@ function buildHashedPurchaseAddressData(
 
   const fn = normalizePiiTextValue(rawFn);
   const ln = normalizePiiTextValue(rawLn);
-  const ct = normalizePiiLocationValue(shippingAddress?.city);
-  const st = normalizePiiLocationValue(shippingAddress?.state);
-  const zp = normalizePiiTextValue(shippingAddress?.postalCode);
+  const ct = normalizeMetaCityHashValue(shippingAddress?.city);
+  const st = normalizeMetaStateHashValue(shippingAddress?.state);
+  const zp = normalizeMetaZipHashValue(shippingAddress?.postalCode);
 
   return {
     ...(fn && { fn: sha256(fn) }),
@@ -677,10 +707,7 @@ export async function sendCodPurchaseToMeta(params: {
         ...getMetaDataProcessingOptions(),
       },
     ],
-    ...getMetaDataProcessingOptions(),
-    ...(META_TEST_EVENT_CODE
-      ? { test_event_code: META_TEST_EVENT_CODE }
-      : {}),
+    ...getMetaTestEventCodeField(),
   };
 
   const resolvedSkus = catalogItems
@@ -974,10 +1001,7 @@ export async function sendOnlinePaidPurchaseToMeta(params: {
         ...getMetaDataProcessingOptions(),
       },
     ],
-    ...getMetaDataProcessingOptions(),
-    ...(META_TEST_EVENT_CODE
-      ? { test_event_code: META_TEST_EVENT_CODE }
-      : {}),
+    ...getMetaTestEventCodeField(),
   };
 
   const resolvedSkus = catalogItems

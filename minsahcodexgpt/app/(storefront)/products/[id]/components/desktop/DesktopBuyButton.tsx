@@ -3,7 +3,7 @@
 import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
-import { useCheckoutFunnelMode } from '@/components/checkout/express/useCheckoutFunnelMode';
+import { useCheckoutFunnelState } from '@/components/checkout/express/useCheckoutFunnelMode';
 
 export interface DesktopBuyButtonProps {
   onAddToCart?: (quantity: number) => void;
@@ -12,7 +12,7 @@ export interface DesktopBuyButtonProps {
 
 export function DesktopBuyButton({ onAddToCart, className = '' }: DesktopBuyButtonProps) {
   const { offer, quantity, setQuantity, variants, selectedVariant } = useProductOfferContext();
-  const funnelMode = useCheckoutFunnelMode();
+  const { mode: funnelMode, isReady: isFunnelReady } = useCheckoutFunnelState();
   const isPrimaryCta = funnelMode === 'add_to_cart';
   const needsVariant = variants.length > 0 && !selectedVariant;
 
@@ -31,7 +31,11 @@ export function DesktopBuyButton({ onAddToCart, className = '' }: DesktopBuyButt
   const totalPrice = Math.round(offer.effectivePrice * quantity);
 
   return (
-    <div className={`flex items-center gap-2.5 mb-3 ${className}`}>
+    <div
+      data-funnel-mode={funnelMode}
+      data-funnel-ready={isFunnelReady ? 'true' : 'false'}
+      className={`flex items-center gap-2.5 mb-3 ${className}`}
+    >
       {offer.canPurchase && (
         <div className="flex h-[52px] shrink-0 items-center rounded-xl border border-[#1c3a13]/20 dark:border-white/20 bg-white dark:bg-zinc-800 px-1.5">
           <button

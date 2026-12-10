@@ -10,7 +10,7 @@ import { safeImageUrl } from '@/lib/safe-image';
 import { createStandardCartItem } from '@/utils/cartItemHelper';
 import { cleanProductName } from './cleanProductName';
 import { useProductOfferContext } from '@/components/offer/ProductOfferProvider';
-import { useCheckoutFunnelMode } from '@/components/checkout/express/useCheckoutFunnelMode';
+import { useCheckoutFunnelState } from '@/components/checkout/express/useCheckoutFunnelMode';
 import type { BuyNowVariantOption } from '@/components/cart/BuyNowModal';
 
 const BuyNowModal = dynamic(() => import('@/components/cart/BuyNowModal'), {
@@ -75,7 +75,7 @@ export default function SeedMorphingStickyBar({
     variants,
     quantity: contextQuantity,
   } = useProductOfferContext();
-  const funnelMode = useCheckoutFunnelMode();
+  const { mode: funnelMode, isReady: isFunnelReady } = useCheckoutFunnelState();
   const resolvedVariantId = selectedVariant?.id ?? variantId ?? null;
   const resolvedVariantName = selectedVariant?.name ?? variantName ?? null;
   const resolvedImage = selectedVariant?.image || productImage;
@@ -490,6 +490,8 @@ export default function SeedMorphingStickyBar({
     <>
     <div
       aria-hidden={animStage === 0}
+      data-funnel-mode={funnelMode}
+      data-funnel-ready={isFunnelReady ? 'true' : 'false'}
       style={containerStyle}
       className={`fixed z-50 ${className}`}
     >

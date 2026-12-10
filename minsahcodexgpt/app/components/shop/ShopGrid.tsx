@@ -1003,6 +1003,7 @@ export default function ShopGrid() {
         displayProducts,
         SHOP_LIST_NAME,
         shopAnalyticsFilters,
+        totalCount,
       );
     } else {
       trackShopEmptyResult(q, totalCount, shopAnalyticsFilters);
