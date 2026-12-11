@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, ShieldAlert, KeyRound, Copy, Check, Loader2 } from 'lucide-react';
+import { adminFetch } from '@/lib/adminFetch';
 
 interface TwoFactorStatus {
   enabled: boolean;
@@ -33,7 +34,7 @@ export default function AdminTwoFactorSettings() {
 
   const loadStatus = async () => {
     try {
-      const res = await fetch('/api/admin/auth/2fa', { credentials: 'include' });
+      const res = await adminFetch('/api/admin/auth/2fa', { redirectOnUnauthorized: false });
       if (!res.ok) return;
       const data = await res.json();
       setStatus({
@@ -59,11 +60,10 @@ export default function AdminTwoFactorSettings() {
     setBackupCodes(null);
     setBusy(true);
     try {
-      const res = await fetch('/api/admin/auth/2fa', {
+      const res = await adminFetch('/api/admin/auth/2fa', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ action: 'setup' }),
+        json: { action: 'setup' },
+        redirectOnUnauthorized: false,
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.qrDataUrl) {
@@ -89,11 +89,10 @@ export default function AdminTwoFactorSettings() {
     setError(null);
     setBusy(true);
     try {
-      const res = await fetch('/api/admin/auth/2fa', {
+      const res = await adminFetch('/api/admin/auth/2fa', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ action: 'confirm', totpCode: verifyCode.trim() }),
+        json: { action: 'confirm', totpCode: verifyCode.trim() },
+        redirectOnUnauthorized: false,
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.enabled) {
@@ -118,15 +117,14 @@ export default function AdminTwoFactorSettings() {
     setSuccessMessage(null);
     setBusy(true);
     try {
-      const res = await fetch('/api/admin/auth/2fa', {
+      const res = await adminFetch('/api/admin/auth/2fa', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({
+        json: {
           action: 'disable',
           password: disablePassword,
           totpCode: disableCode.trim(),
-        }),
+        },
+        redirectOnUnauthorized: false,
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
