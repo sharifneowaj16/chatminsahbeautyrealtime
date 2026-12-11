@@ -36,6 +36,7 @@ import { ProductVisualManagersWrapper } from '@/components/admin/products/media/
 // Loop 4: Variants & Pricing
 import { ProductVariantMatrixCard } from '@/components/admin/products/variants/ProductVariantMatrixCard';
 import { ProductVariantRowItem } from '@/components/admin/products/variants/ProductVariantRowItem';
+import { ProductCostPriceInput } from '@/components/admin/products/variants/ProductCostPriceInput';
 import { ProductStockThresholdInput } from '@/components/admin/products/variants/ProductStockThresholdInput';
 import { ProductBarcodeScannerInput } from '@/components/admin/products/variants/ProductBarcodeScannerInput';
 import { ProductDiscountOffersCard } from '@/components/admin/products/pricing/ProductDiscountOffersCard';
@@ -77,8 +78,9 @@ import { ProductAiFacebookAdAngle } from '@/components/admin/products/ai/Product
 const ADMIN_SITE_URL = (process.env.NEXT_PUBLIC_APP_URL || DEFAULT_SITE_URL).replace(/\/$/, '');
 const canonicalProductUrl = (slug: string) => slug.trim() ? `${ADMIN_SITE_URL}/products/${slug.trim()}` : undefined;
 
-const defaultForm: ProductFormData = {
+const defaultForm: ProductFormData & { costPrice: string } = {
   name: '',
+  costPrice: '',
   category: 'Make Up',
   subcategory: '',
   item: '',
@@ -177,7 +179,7 @@ export default function NewProductPage() {
   const router = useRouter();
   const { hasPermission } = useAdminAuth();
 
-  const [formData, setFormData] = useState<ProductFormData>(defaultForm);
+  const [formData, setFormData] = useState<ProductFormData & { costPrice: string }>(defaultForm);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -204,7 +206,10 @@ export default function NewProductPage() {
     );
   }
 
-  const updateField = <K extends keyof ProductFormData>(field: K, value: ProductFormData[K]) => {
+  const updateField = <K extends keyof (ProductFormData & { costPrice: string })>(
+    field: K,
+    value: (ProductFormData & { costPrice: string })[K],
+  ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors((prev) => {
@@ -492,6 +497,7 @@ export default function NewProductPage() {
           price: sellingPrice,
           originalPrice,
           salePrice: formData.salePrice ? parseFloat(formData.salePrice) : undefined,
+          costPrice: formData.costPrice ? parseFloat(formData.costPrice) : undefined,
           discountPercentage: formData.discountPercentage ? parseFloat(formData.discountPercentage) : undefined,
           weight: formData.weight || undefined,
           ingredients: formData.ingredients || undefined,
@@ -673,6 +679,12 @@ export default function NewProductPage() {
             onRemove={() => handleRemoveVariant(index)}
           />
         ))}
+
+        <ProductCostPriceInput
+          costPrice={formData.costPrice}
+          sellingPrice={formData.variants[0]?.price}
+          onChange={(val) => updateField('costPrice', val)}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#232636]">
           <ProductStockThresholdInput

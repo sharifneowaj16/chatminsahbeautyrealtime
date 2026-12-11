@@ -29,6 +29,7 @@ export function CouponApplyModal({
   const [internalApplied, setInternalApplied] = useState<AppliedCoupon | null>(null);
   const [activeTermsCoupon, setActiveTermsCoupon] = useState<CouponItem | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isValidatingCode, setIsValidatingCode] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -64,7 +65,7 @@ export function CouponApplyModal({
         }));
     }
     return [];
-  }, [config?.coupons, config?.couponsEnabled]);
+  }, [config]);
 
   const applied = externalAppliedCoupon !== undefined ? externalAppliedCoupon : internalApplied;
 
@@ -110,14 +111,78 @@ export function CouponApplyModal({
     }
   };
 
-  const handleManualCode = (code: string) => {
-    const found = activeCoupons.find((c) => c.code.toUpperCase() === code.toUpperCase());
+  const handleManualCode = async (code: string) => {
+    const normalized = code.trim().toUpperCase();
+    if (!normalized || isValidatingCode) return;
+
+    const found = activeCoupons.find((c) => c.code.toUpperCase() === normalized);
     if (found) {
       handleApplyCoupon(found);
       return;
     }
 
-    setErrorMessage(`Sorry, voucher code '${code}' is invalid or expired.`);
+    setIsValidatingCode(true);
+    setErrorMessage(null);
+    try {
+      const res = await fetch('/api/offer-engine/validate-coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          code: normalized,
+          subtotal,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.coupon) {
+        const c = data.coupon;
+        const discountType: CouponItem['discountType'] =
+          c.type === 'free_shipping' ? 'shipping' : c.type === 'flat' ? 'flat' : 'percentage';
+        const badgeText =
+          c.badgeText ||
+          (c.type === 'free_shipping'
+            ? 'FREE SHIPPING'
+            : c.type === 'percentage'
+              ? `${c.value}% OFF`
+              : `\u09F3${c.value} OFF`);
+        const validatedItem: CouponItem = {
+          id: String(c.code).toLowerCase(),
+          code: c.code,
+          title: c.bannerText || badgeText,
+          description: c.description || badgeText,
+          discountType,
+          discountValue: Number(c.value) || 0,
+          badgeText,
+          badgeVariant: 'primary',
+          expiryText: 'Active',
+          minSpend: Number(c.minSubtotal) || 0,
+          terms: [
+            c.minSubtotal ? `Minimum order spend \u09F3${c.minSubtotal}.` : 'No minimum order required.',
+            c.maxDiscount ? `Maximum savings capped at \u09F3${c.maxDiscount}.` : 'Full voucher savings apply.',
+            c.allowOnBundles ? 'Valid on all catalog items including bundles.' : 'Valid on non-bundle products only.',
+          ],
+        };
+        const savings = Number(data.discountAmount) || 0;
+        const appliedData: AppliedCoupon = {
+          code: validatedItem.code,
+          discountText: validatedItem.title,
+          savingsAmount: savings,
+          campaignTitle: `${validatedItem.badgeText} applied`,
+        };
+        setInternalApplied(appliedData);
+        setErrorMessage(null);
+        if (onApplyCoupon) {
+          onApplyCoupon(validatedItem);
+        }
+        return;
+      }
+
+      setErrorMessage(data?.error || `Sorry, voucher code '${normalized}' is invalid or expired.`);
+    } catch {
+      setErrorMessage('Unable to validate promo code right now. Please try again.');
+    } finally {
+      setIsValidatingCode(false);
+    }
   };
 
   const handleRemove = () => {
@@ -193,7 +258,7 @@ export function CouponApplyModal({
         {/* Scrollable Content Body */}
         <div className="flex-1 overflow-y-auto px-4 pb-4 pt-2 flex flex-col gap-3.5 overscroll-contain">
           {/* Promo Input Bar */}
-          <PromoInputBar onApply={handleManualCode} />
+          <PromoInputBar onApply={handleManualCode} disabled={isValidatingCode} />
 
           {/* Active Applied Coupon Banner */}
           {applied && (
@@ -203,29 +268,32 @@ export function CouponApplyModal({
             />
           )}
 
-          {/* Section Divider */}
-          <div className="flex items-center justify-between px-1 pt-1">
-            <h3 className="text-[16px] text-[#062402] font-bold flex items-center gap-1.5">
-              <Tag className="w-4 h-4 text-[#4b6723]" />
-              Available Coupons &amp; Offers
-            </h3>
-            <span className="text-[11px] font-semibold text-[#4b6723]">
-              {activeCoupons.length} Active Offers
-            </span>
-          </div>
+          {/* Available Coupons List (only rendered when public offers exist) */}
+          {activeCoupons.length > 0 && (
+            <>
+              <div className="flex items-center justify-between px-1 pt-1">
+                <h3 className="text-[16px] text-[#062402] font-bold flex items-center gap-1.5">
+                  <Tag className="w-4 h-4 text-[#4b6723]" />
+                  Available Coupons &amp; Offers
+                </h3>
+                <span className="text-[11px] font-semibold text-[#4b6723]">
+                  {activeCoupons.length} Active Offers
+                </span>
+              </div>
 
-          {/* Available Coupons List */}
-          <div className="flex flex-col gap-3">
-            {activeCoupons.map((coupon) => (
-              <CouponTicketCard
-                key={coupon.id}
-                coupon={coupon}
-                isApplied={applied?.code === coupon.code}
-                onApply={handleApplyCoupon}
-                onShowTerms={setActiveTermsCoupon}
-              />
-            ))}
-          </div>
+              <div className="flex flex-col gap-3">
+                {activeCoupons.map((coupon) => (
+                  <CouponTicketCard
+                    key={coupon.id}
+                    coupon={coupon}
+                    isApplied={applied?.code === coupon.code}
+                    onApply={handleApplyCoupon}
+                    onShowTerms={setActiveTermsCoupon}
+                  />
+                ))}
+              </div>
+            </>
+          )}
 
           {/* Trust strip */}
           <div className="mt-1 p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#E2DED8]/60 flex items-center gap-3">

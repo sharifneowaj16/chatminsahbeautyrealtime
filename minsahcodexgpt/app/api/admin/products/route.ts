@@ -22,6 +22,12 @@ import {
   buildAutoProductJsonLd,
   triggerEventDrivenCatalogSync,
 } from '@/lib/commerce/product-catalog-enricher';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
+import {
+  enforceAdminProductRateLimit,
+  invalidateStorefrontProductCaches,
+  recordAdminProductAudit,
+} from '@/lib/admin/product-admin-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -456,8 +462,8 @@ async function createProductFromPayload(body: PlainObject) {
     metaTitle: optionalString(body.metaTitle),
     metaDescription: optionalString(body.metaDescription),
     metaKeywords: optionalString(body.tags) || optionalString(body.metaKeywords),
-    bengaliName: optionalString(body.bengaliName),
-    bengaliDescription: optionalString(body.bengaliDescription),
+    bengaliName: optionalString(body.bengaliName) || optionalString(body.bengaliProductName),
+    bengaliDescription: optionalString(body.bengaliDescription) || optionalString(body.bengaliMetaDescription),
     focusKeyword: optionalString(body.focusKeyword),
     secondaryKeywords: stringArray(body.secondaryKeywords),
     bengaliFocusKeyword: optionalString(body.bengaliFocusKeyword),
@@ -552,11 +558,18 @@ async function createProductFromPayload(body: PlainObject) {
 
 export async function GET(request: NextRequest) {
   try {
-    const { response } = await requireAdminPermission(
+    const { admin, response } = await requireAdminPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_VIEW
     );
     if (response) return response;
+
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip: getTrustedClientIp(request),
+      action: 'list',
+    });
+    if (rateLimited) return rateLimited;
 
     const { searchParams } = new URL(request.url);
     const { page, limit, skip } = getPagination(searchParams);
@@ -615,9 +628,8 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('GET /api/admin/products error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to fetch products', details: message },
+      { error: 'Failed to fetch products' },
       { status: 500 }
     );
   }
@@ -625,11 +637,19 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { response } = await requireAdminMutationPermission(
+    const { admin, response } = await requireAdminMutationPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_CREATE
     );
     if (response) return response;
+
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip,
+      action: 'create',
+    });
+    if (rateLimited) return rateLimited;
 
     const body = await request.json();
     if (!isPlainObject(body)) {
@@ -639,6 +659,21 @@ export async function POST(request: NextRequest) {
     const product = await createProductFromPayload(body);
     const searchSyncQueued = await enqueueProductIndex(product.id, 'admin product create');
     triggerEventDrivenCatalogSync({ productIds: [product.id], reason: 'admin_product_create' }).catch(() => {});
+    void invalidateStorefrontProductCaches({ id: product.id, slug: product.slug });
+    void recordAdminProductAudit({
+      actorId: admin!.adminId,
+      actionKey: 'ADMIN_PRODUCT_CREATE',
+      risk: 'LOW',
+      resourceId: product.id,
+      afterData: {
+        name: product.name,
+        slug: product.slug,
+        price: body.price ?? null,
+        costPrice: body.costPrice ?? null,
+      },
+      ip,
+      userAgent: request.headers.get('user-agent'),
+    });
 
     return NextResponse.json(
       {
@@ -661,9 +696,8 @@ export async function POST(request: NextRequest) {
     }
 
     console.error('POST /api/admin/products error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to create product', details: message },
+      { error: 'Failed to create product' },
       { status: 500 }
     );
   }

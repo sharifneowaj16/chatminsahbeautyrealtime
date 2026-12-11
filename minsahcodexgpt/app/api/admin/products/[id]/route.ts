@@ -17,6 +17,12 @@ import {
   ensureCanonicalProductUrl,
   buildAutoProductJsonLd,
 } from '@/lib/commerce/product-catalog-enricher';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
+import {
+  enforceAdminProductRateLimit,
+  invalidateStorefrontProductCaches,
+  recordAdminProductAudit,
+} from '@/lib/admin/product-admin-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -963,6 +969,19 @@ async function updateProduct(idOrSlug: string, payload: PlainObject) {
           const vOfferEnd = hasOwn(variant, 'offerEndDate')
             ? dateNullable(variant.offerEndDate, 'Variant offer end date')
             : prev?.offerEndDate ?? null;
+          const hasVariantAttrInput =
+            hasOwn(variant, 'attributes') ||
+            hasOwn(variant, 'size') ||
+            hasOwn(variant, 'color') ||
+            hasOwn(variant, 'shade');
+          const resolvedAttributes: Prisma.InputJsonValue = hasVariantAttrInput
+            ? getVariantAttributes(variant)
+            : ((prev?.attributes && typeof prev.attributes === 'object'
+                ? prev.attributes
+                : {}) as Prisma.InputJsonValue);
+          const resolvedBarcode = hasOwn(variant, 'barcode')
+            ? nullableString(variant.barcode)
+            : prev?.barcode ?? null;
 
           return {
             id: resolvedVariantId,
@@ -973,7 +992,8 @@ async function updateProduct(idOrSlug: string, payload: PlainObject) {
             offerStartDate: vOfferStart,
             offerEndDate: vOfferEnd,
             quantity: forceOutOfStock ? 0 : getVariantStock(variant),
-            attributes: getVariantAttributes(variant),
+            barcode: resolvedBarcode,
+            attributes: resolvedAttributes,
             image: getString(variant.image) || prev?.image || null,
           };
         }),
@@ -1229,6 +1249,7 @@ async function updateProduct(idOrSlug: string, payload: PlainObject) {
         offerStartDate: variantItem.offerStartDate,
         offerEndDate: variantItem.offerEndDate,
         quantity: variantItem.quantity,
+        barcode: variantItem.barcode,
         attributes: variantItem.attributes,
         image: variantItem.image,
       };
@@ -1281,9 +1302,8 @@ export async function GET(
     return NextResponse.json({ product: formatProductDetail(product) });
   } catch (error) {
     console.error('GET /api/admin/products/[id] error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to fetch product', details: message },
+      { error: 'Failed to fetch product' },
       { status: 500 }
     );
   }
@@ -1294,11 +1314,19 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { response } = await requireAdminMutationPermission(
+    const { admin, response } = await requireAdminMutationPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_EDIT
     );
     if (response) return response;
+
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip,
+      action: 'update',
+    });
+    if (rateLimited) return rateLimited;
 
     const body = await request.json();
     if (!isPlainObject(body)) {
@@ -1306,6 +1334,11 @@ export async function PUT(
     }
 
     const { id } = await params;
+    const beforeSnapshot = await prisma.product.findFirst({
+      where: { AND: [{ OR: [{ id }, { slug: id }] }, { deletedAt: null }] },
+      select: { id: true, slug: true, name: true, price: true, costPrice: true, quantity: true, isActive: true },
+    });
+
     const product = await updateProduct(id, body);
     if (!product) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
@@ -1315,6 +1348,36 @@ export async function PUT(
     void triggerEventDrivenCatalogSync({
       productIds: [product.id],
       reason: 'admin_product_update',
+    });
+    void invalidateStorefrontProductCaches({
+      id: product.id,
+      slug: product.slug,
+      previousSlug: beforeSnapshot?.slug ?? null,
+    });
+    void recordAdminProductAudit({
+      actorId: admin!.adminId,
+      actionKey: 'ADMIN_PRODUCT_UPDATE',
+      risk: 'MEDIUM',
+      resourceId: product.id,
+      beforeData: beforeSnapshot
+        ? {
+            name: beforeSnapshot.name,
+            price: Number(beforeSnapshot.price),
+            costPrice: beforeSnapshot.costPrice ? Number(beforeSnapshot.costPrice) : null,
+            quantity: beforeSnapshot.quantity,
+            isActive: beforeSnapshot.isActive,
+          }
+        : null,
+      afterData: {
+        name: product.name,
+        slug: product.slug,
+        price: Number(product.price),
+        costPrice: product.costPrice ? Number(product.costPrice) : null,
+        quantity: product.quantity,
+        isActive: product.isActive,
+      },
+      ip,
+      userAgent: request.headers.get('user-agent'),
     });
 
     return NextResponse.json({
@@ -1339,9 +1402,8 @@ export async function PUT(
     }
 
     console.error('PUT /api/admin/products/[id] error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to update product', details: message },
+      { error: 'Failed to update product' },
       { status: 500 }
     );
   }
@@ -1352,19 +1414,29 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { response } = await requireAdminMutationPermission(
+    const { admin, response } = await requireAdminMutationPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_DELETE
     );
     if (response) return response;
+
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip,
+      action: 'delete',
+    });
+    if (rateLimited) return rateLimited;
 
     const { id } = await params;
     const existing = await prisma.product.findFirst({
       where: { AND: [{ OR: [{ id }, { slug: id }] }, { deletedAt: null }] },
       select: {
         id: true,
+        name: true,
         sku: true,
         slug: true,
+        price: true,
         variants: {
           select: { id: true, sku: true },
         },
@@ -1411,6 +1483,27 @@ export async function DELETE(
         productIds: [existing.id],
         reason: 'admin_product_soft_delete',
       });
+      void invalidateStorefrontProductCaches({
+        id: existing.id,
+        slug: archivedSlug,
+        previousSlug: existing.slug,
+      });
+      void recordAdminProductAudit({
+        actorId: admin!.adminId,
+        actionKey: 'ADMIN_PRODUCT_SOFT_DELETE',
+        risk: 'HIGH',
+        resourceId: existing.id,
+        beforeData: {
+          name: existing.name,
+          slug: existing.slug,
+          sku: existing.sku,
+          price: Number(existing.price),
+          orderItemCount,
+        },
+        afterData: { archived: true, archivedSlug },
+        ip,
+        userAgent: request.headers.get('user-agent'),
+      });
 
       return NextResponse.json({ success: true, archived: true, searchSyncQueued });
     }
@@ -1426,6 +1519,26 @@ export async function DELETE(
       productIds: [existing.id],
       reason: 'admin_product_hard_delete',
     });
+    void invalidateStorefrontProductCaches({
+      id: existing.id,
+      slug: existing.slug,
+    });
+    void recordAdminProductAudit({
+      actorId: admin!.adminId,
+      actionKey: 'ADMIN_PRODUCT_HARD_DELETE',
+      risk: 'HIGH',
+      resourceId: existing.id,
+      beforeData: {
+        name: existing.name,
+        slug: existing.slug,
+        sku: existing.sku,
+        price: Number(existing.price),
+        orderItemCount: 0,
+      },
+      afterData: { deleted: true },
+      ip,
+      userAgent: request.headers.get('user-agent'),
+    });
 
     return NextResponse.json({ success: true, archived: false, searchSyncQueued });
   } catch (error) {
@@ -1437,9 +1550,8 @@ export async function DELETE(
     }
 
     console.error('DELETE /api/admin/products/[id] error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to delete product', details: message },
+      { error: 'Failed to delete product' },
       { status: 500 }
     );
   }
@@ -1450,18 +1562,26 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { response } = await requireAdminMutationPermission(
+    const { admin, response } = await requireAdminMutationPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_EDIT
     );
     if (response) return response;
+
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip,
+      action: 'update',
+    });
+    if (rateLimited) return rateLimited;
 
     const { id } = await params;
     const existing = await prisma.product.findFirst({
       where: {
         OR: [{ id }, { slug: id }],
       },
-      select: { id: true, name: true, price: true, costPrice: true },
+      select: { id: true, slug: true, name: true, price: true, costPrice: true },
     });
 
     if (!existing) {
@@ -1504,6 +1624,24 @@ export async function PATCH(
       productIds: [existing.id],
       reason: 'admin_product_patch',
     });
+    void invalidateStorefrontProductCaches({
+      id: existing.id,
+      slug: existing.slug,
+    });
+    void recordAdminProductAudit({
+      actorId: admin!.adminId,
+      actionKey: 'ADMIN_PRODUCT_PATCH',
+      risk: 'MEDIUM',
+      resourceId: existing.id,
+      beforeData: {
+        costPrice: existing.costPrice ? Number(existing.costPrice) : null,
+      },
+      afterData: {
+        costPrice: updated.costPrice ? Number(updated.costPrice) : null,
+      },
+      ip,
+      userAgent: request.headers.get('user-agent'),
+    });
 
     return NextResponse.json({
       success: true,
@@ -1517,9 +1655,8 @@ export async function PATCH(
     });
   } catch (error) {
     console.error('PATCH /api/admin/products/[id] error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to update product', details: message },
+      { error: 'Failed to update product' },
       { status: 500 }
     );
   }

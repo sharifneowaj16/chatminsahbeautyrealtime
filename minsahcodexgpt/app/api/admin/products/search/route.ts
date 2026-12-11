@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { requireAdminPermission } from '@/app/api/admin/_utils';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { Prisma } from '@/generated/prisma/client';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
+import { enforceAdminProductRateLimit } from '@/lib/admin/product-admin-guard';
 type Decimal = Prisma.Decimal;
 const Decimal = Prisma.Decimal;
 
@@ -13,11 +15,18 @@ export const dynamic = 'force-dynamic';
 // Returns: id, name, sku, price, quantity, isActive
 export async function GET(request: NextRequest) {
   try {
-    const { response } = await requireAdminPermission(
+    const { admin, response } = await requireAdminPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_VIEW
     );
     if (response) return response;
+
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip: getTrustedClientIp(request),
+      action: 'search',
+    });
+    if (rateLimited) return rateLimited;
 
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q') || '';

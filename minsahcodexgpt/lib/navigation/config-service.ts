@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { sanitizeCustomSvgIcon } from '@/lib/navigation/svg-sanitizer';
 import {
   DEFAULT_MOBILE_NAV_CONFIG,
   DEFAULT_NAV_BUTTONS,
@@ -14,39 +15,11 @@ const CONFIG_KEY = 'mobile_navigation_config';
 let memoryConfigCache: MobileNavigationConfig = DEFAULT_MOBILE_NAV_CONFIG;
 
 /**
- * Sanitizes raw SVG string to eliminate any XSS vectors (scripts, on* handlers, foreignObjects, javascript URIs).
+ * Sanitizes raw SVG string via strict allowlist AST parsing + canonical re-serialization
+ * to eliminate all XSS vectors (scripts, event handlers, foreignObject, animate/set, href/data URIs).
  */
 export function sanitizeSvg(rawSvg: string): string {
-  if (!rawSvg || typeof rawSvg !== 'string') return '';
-
-  let sanitized = rawSvg
-    // Remove script tags and contents
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    // Remove foreignObject and contents
-    .replace(/<foreignObject\b[^<]*(?:(?!<\/foreignObject>)<[^<]*)*<\/foreignObject>/gi, '')
-    // Remove on* event handlers (onload, onerror, onclick, etc.)
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    // Remove javascript: pseudo-protocols
-    .replace(/href\s*=\s*["']?javascript:[^"'>]*/gi, 'href="#"')
-    // Remove xlink:href="javascript:..."
-    .replace(/xlink:href\s*=\s*["']?javascript:[^"'>]*/gi, '')
-    .trim();
-
-  // Validate that it begins with <svg and ends with </svg>
-  if (!sanitized.startsWith('<svg') || !sanitized.endsWith('</svg>')) {
-    if (sanitized.includes('<path') || sanitized.includes('<g') || sanitized.includes('<circle')) {
-      sanitized = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${sanitized}</svg>`;
-    } else {
-      return '';
-    }
-  }
-
-  // Cap size at 50KB to preserve bandwidth and prevent memory bloat
-  if (sanitized.length > 51200) {
-    return '';
-  }
-
-  return sanitized;
+  return sanitizeCustomSvgIcon(rawSvg);
 }
 
 /**

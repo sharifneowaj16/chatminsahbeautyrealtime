@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
+import { enforceAdminProductRateLimit } from '@/lib/admin/product-admin-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -130,8 +132,7 @@ FINAL OUTPUT — valid JSON only:
 }`;
 
 // ─── Agentic loop — handles tool use ─────────────────────────────────────────
-async function runAgenticGeneration(productName: string, model: string): Promise<string> {
-  const apiKey = process.env.ANTHROPIC_API_KEY!;
+async function runAgenticGeneration(productName: string, model: string, apiKey: string): Promise<string> {
   const headers = {
     'Content-Type': 'application/json',
     'x-api-key': apiKey,
@@ -176,7 +177,8 @@ Then generate the complete JSON product listing.`,
 
     if (!response.ok) {
       const err = await response.text();
-      throw new Error(`Anthropic API error: ${err}`);
+      console.error('[AI Product Generate] Anthropic API error:', response.status, err.slice(0, 500));
+      throw new Error(`Upstream AI service returned status ${response.status}`);
     }
 
     const data = await response.json();
@@ -218,11 +220,26 @@ Then generate the complete JSON product listing.`,
 // ─── Route handler ────────────────────────────────────────────────────────────
 export async function POST(request: NextRequest) {
   try {
-    const { response } = await requireAdminMutationPermission(
+    const { admin, response } = await requireAdminMutationPermission(
       request,
       ADMIN_PERMISSIONS.PRODUCTS_EDIT
     );
     if (response) return response;
+
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin!.adminId,
+      ip: getTrustedClientIp(request),
+      action: 'ai_generate',
+    });
+    if (rateLimited) return rateLimited;
+
+    const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'AI product generation is not configured (ANTHROPIC_API_KEY is missing).' },
+        { status: 503 }
+      );
+    }
 
     const { productName, model } = await request.json();
     if (!productName?.trim()) {
@@ -239,7 +256,7 @@ export async function POST(request: NextRequest) {
       ? model
       : 'claude-sonnet-4-20250514';
 
-    const rawText = await runAgenticGeneration(productName.trim(), selectedModel);
+    const rawText = await runAgenticGeneration(productName.trim(), selectedModel, apiKey);
 
     // Strip markdown fences if model accidentally added them
     const cleaned = rawText
@@ -268,7 +285,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, product: parsed });
   } catch (error) {
     console.error('AI generate error:', error);
-    const message = error instanceof Error ? error.message : 'Internal server error';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Failed to generate product content. Please try again.' },
+      { status: 500 }
+    );
   }
 }

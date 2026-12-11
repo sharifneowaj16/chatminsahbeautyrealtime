@@ -59,7 +59,7 @@ NO markdown, NO backticks, NO explanation outside the tags.
   "subcategory": "specific subcategory (e.g., Moisturizer, Serum, Foundation, Shampoo, Lip Color)",
   "item": "item type if applicable (e.g., Day Cream, Night Serum, Matte Lipstick)",
   "brand": "exact brand name",
-  "originCountry": "one of: Bangladesh (Local) | South Korea | Japan | France | USA | UK | Germany | Italy | Thailand | India | China | Taiwan | Australia | Canada",
+  "originCountry": "one of: Bangladesh (Local) | South Korea | Japan | France | USA | UK | Germany | Poland | Italy | Thailand | India | China | Taiwan | Australia | Canada",
   "status": "active",
   "featured": true,
   "description": "5-6 rich paragraphs. Para 1: Problem this solves (Bangladesh context — heat, humidity, pollution). Para 2: Key ingredients + how they work (scientific but simple). Para 3: Who is this for? Skin types, age range, concerns. Para 4: How to use — step by step. Para 5: Why buy from Minsah Beauty? (authentic, COD, fast delivery). Para 6: Climate angle — how this handles Bangladesh weather.",

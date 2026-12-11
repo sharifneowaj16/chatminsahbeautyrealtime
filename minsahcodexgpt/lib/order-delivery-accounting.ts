@@ -86,24 +86,6 @@ type PathaoPricePlanResponse = {
   };
 };
 
-function toMoney(value: MoneyLike): number {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? Math.max(0, value) : 0;
-  }
-
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value.trim());
-    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-  }
-
-  if (value && typeof value === 'object') {
-    const parsed = Number.parseFloat(value.toString());
-    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
-  }
-
-  return 0;
-}
-
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
@@ -230,7 +212,6 @@ async function fetchPathaoCourierCharge(params: {
 }
 
 function resolveFallbackDeliveryAccounting(params: {
-  client: ClientDeliveryAccountingInput;
   products: OrderDeliveryAccountingProductInput[];
   address?: OrderDeliveryAccountingAddressInput | null;
   fallbackDhakaFee?: number;
@@ -240,14 +221,11 @@ function resolveFallbackDeliveryAccounting(params: {
   const cityId = Number(params.address?.pathao_city_id ?? params.address?.pathaoCityId);
   const isInsideDhaka = cityName.includes('dhaka') || cityId === 1;
 
-  // Admin-configured fallback courier rates if live courier quote failed
+  // Admin-configured fallback courier rates if live courier quote is unavailable.
+  // Security: NEVER trust client-supplied courierDeliveryCharge / shippingCost in fallback mode.
   const dhakaRate = typeof params.fallbackDhakaFee === 'number' && params.fallbackDhakaFee >= 0 ? params.fallbackDhakaFee : 80;
   const outsideRate = typeof params.fallbackOutsideDhakaFee === 'number' && params.fallbackOutsideDhakaFee >= 0 ? params.fallbackOutsideDhakaFee : 130;
-  const standardCourierCharge = isInsideDhaka ? dhakaRate : outsideRate;
-  const clientCourierCharge = toMoney(params.client.courierDeliveryCharge);
-  const fallbackCourierCharge = clientCourierCharge > 0
-    ? roundMoney(clientCourierCharge)
-    : standardCourierCharge;
+  const fallbackCourierCharge = roundMoney(isInsideDhaka ? dhakaRate : outsideRate);
 
   // Server-side offer re-evaluation using actual database product records and current timestamp.
   // This ensures expired offers are strictly invalidated even if client claims an offer or Pathao is down.
@@ -409,7 +387,6 @@ export async function resolveOrderDeliveryAccounting(params: {
 
   if (!recipientCity || !recipientZone || !params.items.length) {
     const fallback = resolveFallbackDeliveryAccounting({
-      client: params.client,
       products: params.products,
       address: params.address,
       fallbackDhakaFee: serverOfferCfg.freeDelivery.fallbackDhakaFee,
@@ -469,7 +446,6 @@ export async function resolveOrderDeliveryAccounting(params: {
   } catch (error) {
     console.error('Order delivery accounting quote failed:', error);
     const fallback = resolveFallbackDeliveryAccounting({
-      client: params.client,
       products: params.products,
       address: params.address,
       fallbackDhakaFee: serverOfferCfg.freeDelivery.fallbackDhakaFee,

@@ -11,6 +11,12 @@ import crypto from 'node:crypto';
 import { normalizeShopSort } from '@/lib/search/sort';
 import { cacheDeletePattern, cacheGetOrSet } from '@/lib/cache/redis';
 import { resolveProductOffer } from '@/lib/commerce/product-offer';
+import { triggerEventDrivenCatalogSync } from '@/lib/meta-platform/domains/catalog/event-sync';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
+import {
+  enforceAdminProductRateLimit,
+  recordAdminProductAudit,
+} from '@/lib/admin/product-admin-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -232,6 +238,18 @@ function resolveProductSort(searchParams: URLSearchParams): { sortBy: string; so
   }
 }
 
+function formatPublicSalesBucket(rawCount: number): string | null {
+  const count = Number.isFinite(rawCount) ? Math.max(0, Math.floor(rawCount)) : 0;
+  if (count >= 1000) return '1,000+ sold';
+  if (count >= 500) return '500+ sold';
+  if (count >= 250) return '250+ sold';
+  if (count >= 100) return '100+ sold';
+  if (count >= 50) return '50+ sold';
+  if (count >= 20) return '20+ sold';
+  if (count >= 10) return '10+ sold';
+  return null;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const { searchParams: rawSearchParams } = new URL(request.url);
@@ -242,14 +260,20 @@ export async function GET(request: NextRequest) {
     const featured = searchParams.get('featured') || '';
     const isNew = searchParams.get('new') || '';
     const requestedInactive = searchParams.get('activeOnly') === 'false';
-    const verifiedAdmin = requestedInactive ? await getVerifiedAdmin(request).catch(() => null) : null;
+    const hasAdminCookie = Boolean(request.cookies.get('admin_access_token')?.value);
+    const verifiedAdmin =
+      requestedInactive || hasAdminCookie
+        ? await getVerifiedAdmin(request).catch(() => null)
+        : null;
     const isAdminRequest = Boolean(verifiedAdmin);
     const activeOnly = requestedInactive && isAdminRequest ? false : true;
     const listingView = searchParams.get('view') === 'listing';
     const page = Math.max(1, Number.parseInt(searchParams.get('page') || '1', 10));
     const requestedLimit = Number.parseInt(searchParams.get('limit') || '20', 10);
     const maxLimit = listingView ? 60 : 500;
-    const limit = Math.min(maxLimit, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 20));
+    // Security (#10): cap public unauthenticated product list requests at 60 even without view=listing
+    const effectiveMaxLimit = isAdminRequest ? maxLimit : 60;
+    const limit = Math.min(effectiveMaxLimit, Math.max(1, Number.isFinite(requestedLimit) ? requestedLimit : 20));
     const skip = (page - 1) * limit;
     const { sortBy, sortOrder } = resolveProductSort(searchParams);
     const slugParam = searchParams.get('slug')?.trim() || '';
@@ -564,10 +588,18 @@ export async function GET(request: NextRequest) {
           reviews: product.reviewCount || 0,
           reviewCount: product.reviewCount || 0,
           viewCount: product.viewCount || 0,
-          orderCount: product.orderCount || 0,
-          confirmedOrderCount: product.confirmedOrderCount || 0,
-          deliveredOrderCount: product.deliveredOrderCount || 0,
-          salesCount: product.deliveredOrderCount || product.confirmedOrderCount || product.orderCount || 0,
+          salesBucket: formatPublicSalesBucket(
+            product.deliveredOrderCount || product.confirmedOrderCount || product.orderCount || 0,
+          ),
+          ...(isAdminRequest
+            ? {
+                orderCount: product.orderCount || 0,
+                confirmedOrderCount: product.confirmedOrderCount || 0,
+                deliveredOrderCount: product.deliveredOrderCount || 0,
+                salesCount:
+                  product.deliveredOrderCount || product.confirmedOrderCount || product.orderCount || 0,
+              }
+            : {}),
           codAvailable: trustBadges.isCODAvailable,
           isCODAvailable: trustBadges.isCODAvailable,
           returnEligible: trustBadges.returnEligible,
@@ -655,11 +687,19 @@ export async function GET(request: NextRequest) {
         reviewCount: product.reviewCount || 0,
         averageRating: product.averageRating?.toNumber() || 0,
         viewCount: product.viewCount || 0,
-        uniqueViewCount: product.uniqueViewCount || 0,
-        orderCount: product.orderCount || 0,
-        confirmedOrderCount: product.confirmedOrderCount || 0,
-        deliveredOrderCount: product.deliveredOrderCount || 0,
-        salesCount: product.deliveredOrderCount || product.confirmedOrderCount || product.orderCount || 0,
+        salesBucket: formatPublicSalesBucket(
+          product.deliveredOrderCount || product.confirmedOrderCount || product.orderCount || 0,
+        ),
+        ...(isAdminRequest
+          ? {
+              uniqueViewCount: product.uniqueViewCount || 0,
+              orderCount: product.orderCount || 0,
+              confirmedOrderCount: product.confirmedOrderCount || 0,
+              deliveredOrderCount: product.deliveredOrderCount || 0,
+              salesCount:
+                product.deliveredOrderCount || product.confirmedOrderCount || product.orderCount || 0,
+            }
+          : {}),
         codAvailable: trustBadges.isCODAvailable,
         isCODAvailable: trustBadges.isCODAvailable,
         returnEligible: trustBadges.returnEligible,
@@ -766,13 +806,14 @@ export async function GET(request: NextRequest) {
       .update(JSON.stringify({ entries: sortedEntries, activeOnly, listingView }))
       .digest('hex')
       .slice(0, 24);
-    const responsePayload = activeOnly
-      ? await cacheGetOrSet(`shop:v1:products:list:${queryHash}`, computeProductsPayload, 60)
-      : await computeProductsPayload();
+    const responsePayload =
+      activeOnly && !isAdminRequest
+        ? await cacheGetOrSet(`shop:v1:products:list:${queryHash}`, computeProductsPayload, 60)
+        : await computeProductsPayload();
 
     return NextResponse.json(responsePayload, {
       headers: getShopPayloadHeaders(responsePayload, {
-        'Cache-Control': listingView ? SHOP_LISTING_CACHE_CONTROL : 'no-store',
+        'Cache-Control': listingView && !isAdminRequest ? SHOP_LISTING_CACHE_CONTROL : 'no-store',
         'X-Shop-Listing-View': listingView ? 'true' : 'false',
       }),
     });
@@ -796,7 +837,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
     }
 
-    const product = await createAdminProduct(await request.json());
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin.adminId,
+      ip,
+      action: 'create',
+    });
+    if (rateLimited) return rateLimited;
+
+    const payload = await request.json();
+    const product = await createAdminProduct(payload);
+    void triggerEventDrivenCatalogSync({ productIds: [product.id], reason: 'legacy_product_create' });
+    void recordAdminProductAudit({
+      actorId: admin.adminId,
+      actionKey: 'ADMIN_PRODUCT_CREATE',
+      risk: 'LOW',
+      resourceId: product.id,
+      afterData: { name: product.name, slug: product.slug },
+      ip,
+      userAgent: request.headers.get('user-agent'),
+    });
     void Promise.allSettled([
       cacheDeletePattern('shop:v1:products:*'),
       cacheDeletePattern('cache:search:p1:*'),

@@ -14,8 +14,15 @@ export async function GET(
 
     if (!tokenResult.valid || !tokenResult.orderId) {
       return NextResponse.json(
-        { error: tokenResult.error || 'Invalid or expired QR verification token' },
-        { status: 400 }
+        {
+          error: tokenResult.error || 'Invalid or expired QR verification token',
+          code: tokenResult.revoked
+            ? 'WARRANTY_TOKEN_REVOKED'
+            : tokenResult.expired
+              ? 'WARRANTY_TOKEN_EXPIRED'
+              : 'WARRANTY_TOKEN_INVALID',
+        },
+        { status: tokenResult.expired || tokenResult.revoked ? 410 : 400 }
       );
     }
 

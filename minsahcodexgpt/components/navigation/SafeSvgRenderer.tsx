@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Home,
   ShoppingBag,
@@ -13,6 +13,11 @@ import {
   User,
 } from 'lucide-react';
 import { NavButtonKey } from '@/types/navigation-config';
+import {
+  parseSafeSvgIcon,
+  toReactSvgProps,
+  type SafeSvgNode,
+} from '@/lib/navigation/svg-sanitizer';
 
 interface SafeSvgRendererProps {
   buttonKey: NavButtonKey;
@@ -34,6 +39,19 @@ const SYSTEM_ICONS: Record<NavButtonKey, React.ComponentType<{ className?: strin
   account: User,
 };
 
+function renderSafeSvgNodes(nodes: SafeSvgNode[], keyPrefix = 'n'): React.ReactNode[] {
+  return nodes.map((node, index) => {
+    const key = `${keyPrefix}-${index}`;
+    const props = {
+      ...toReactSvgProps(node.attrs),
+      key,
+    };
+    const children =
+      node.children.length > 0 ? renderSafeSvgNodes(node.children, key) : undefined;
+    return React.createElement(node.tag, props, children);
+  });
+}
+
 export const SafeSvgRenderer: React.FC<SafeSvgRendererProps> = ({
   buttonKey,
   iconType = 'system',
@@ -41,19 +59,30 @@ export const SafeSvgRenderer: React.FC<SafeSvgRendererProps> = ({
   className = 'w-5 h-5',
   active = false,
 }) => {
-  // If custom SVG is supplied and valid
-  if (iconType === 'custom_svg' && customSvg && customSvg.includes('<svg')) {
-    // Inject className and currentColor styles
-    const enhancedSvg = customSvg
-      .replace(/<svg\b([^>]*)>/i, `<svg $1 class="${className}" style="fill: currentColor; stroke: currentColor;">`)
-      .replace(/width="[^"]*"/gi, '')
-      .replace(/height="[^"]*"/gi, '');
+  const parsedSvg = useMemo(() => {
+    if (iconType !== 'custom_svg' || !customSvg) return null;
+    return parseSafeSvgIcon(customSvg);
+  }, [iconType, customSvg]);
 
+  // Render strictly allowlisted SVG AST via pure React.createElement (no raw HTML injection)
+  if (parsedSvg) {
+    const rootReactProps = toReactSvgProps(parsedSvg.attrs);
     return (
-      <span
-        className="inline-flex items-center justify-center shrink-0 [&>svg]:w-full [&>svg]:h-full"
-        dangerouslySetInnerHTML={{ __html: enhancedSvg }}
-      />
+      <span className="inline-flex items-center justify-center shrink-0 [&>svg]:w-full [&>svg]:h-full">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox={parsedSvg.viewBox}
+          fill={rootReactProps.fill || 'none'}
+          stroke={rootReactProps.stroke || 'currentColor'}
+          strokeWidth={rootReactProps.strokeWidth}
+          strokeLinecap={rootReactProps.strokeLinecap as 'butt' | 'round' | 'square' | undefined}
+          strokeLinejoin={rootReactProps.strokeLinejoin as 'miter' | 'round' | 'bevel' | undefined}
+          className={className}
+          aria-hidden="true"
+        >
+          {renderSafeSvgNodes(parsedSvg.children)}
+        </svg>
+      </span>
     );
   }
 
@@ -69,4 +98,3 @@ export const SafeSvgRenderer: React.FC<SafeSvgRendererProps> = ({
 };
 
 export default SafeSvgRenderer;
-

@@ -4,9 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
-import { Eye, EyeOff, Lock, Mail, ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { Eye, EyeOff, Lock, Mail, ArrowLeft, ShieldCheck } from 'lucide-react';
 
 interface AdminLoginClientProps {
   redirectTo: string;
@@ -16,6 +14,8 @@ export function AdminLoginClient({ redirectTo }: AdminLoginClientProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -25,9 +25,10 @@ export function AdminLoginClient({ redirectTo }: AdminLoginClientProps) {
   useEffect(() => {
     if (!authLoading && user) {
       setIsLoggedIn(true);
-      setTimeout(() => {
+      const timer = setTimeout(() => {
         router.push(redirectTo);
       }, 500);
+      return () => clearTimeout(timer);
     }
   }, [user, authLoading, router, redirectTo]);
 
@@ -37,17 +38,28 @@ export function AdminLoginClient({ redirectTo }: AdminLoginClientProps) {
     setIsLoading(true);
 
     try {
-      const result = await login(email, password);
+      const result = challengeToken
+        ? await login(email, password, { challengeToken, totpCode: totpCode.trim() })
+        : await login(email, password);
+
       if (result.success) {
         setIsLoggedIn(true);
         setTimeout(() => {
           router.push(redirectTo);
         }, 500);
-      } else {
-        setError(result.error || 'Invalid email or password');
-        setIsLoading(false);
+        return;
       }
-    } catch (err) {
+
+      if (result.requiresTwoFactor && result.challengeToken) {
+        setChallengeToken(result.challengeToken);
+        setTotpCode('');
+        setIsLoading(false);
+        return;
+      }
+
+      setError(result.error || (challengeToken ? 'Invalid authenticator code' : 'Invalid email or password'));
+      setIsLoading(false);
+    } catch {
       setError('Login failed. Please try again.');
       setIsLoading(false);
     }
@@ -98,60 +110,104 @@ export function AdminLoginClient({ redirectTo }: AdminLoginClientProps) {
           {/* Brand Mark */}
           <div className="flex flex-col items-center text-center mb-6">
             <div className="w-10 h-10 rounded-lg bg-[#10121b] border border-[#232636] flex items-center justify-center mb-3 text-[#5e6ad2]">
-              <span className="font-bold text-sm tracking-widest font-mono">MB</span>
+              {challengeToken ? (
+                <ShieldCheck className="w-5 h-5" />
+              ) : (
+                <span className="font-bold text-sm tracking-widest font-mono">MB</span>
+              )}
             </div>
-            <h1 className="text-base sm:text-lg font-semibold text-[#f7f8f8] tracking-tight">Admin Sign In</h1>
-            <p className="text-xs text-[#8a8f98] mt-1">Authenticate to access the workspace</p>
+            <h1 className="text-base sm:text-lg font-semibold text-[#f7f8f8] tracking-tight">
+              {challengeToken ? 'Two-Factor Verification' : 'Admin Sign In'}
+            </h1>
+            <p className="text-xs text-[#8a8f98] mt-1">
+              {challengeToken
+                ? 'Enter the 6-digit code from Google Authenticator or a backup code'
+                : 'Authenticate to access the workspace'}
+            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-[11px] font-medium text-[#8a8f98] mb-1.5 uppercase tracking-wider">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#62666d] pointer-events-none" />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@minsahbeauty.com"
-                  required
-                  autoComplete="email"
-                  className="w-full pl-9 pr-3 py-2 border border-[#232636] bg-[#10121b] text-xs text-[#f7f8f8] placeholder-[#62666d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#5e6ad2] focus:border-[#5e6ad2] transition-all"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-[#8a8f98] mb-1.5 uppercase tracking-wider">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#62666d] pointer-events-none" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  required
-                  autoComplete="current-password"
-                  className="w-full pl-9 pr-9 py-2 border border-[#232636] bg-[#10121b] text-xs text-[#f7f8f8] placeholder-[#62666d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#5e6ad2] focus:border-[#5e6ad2] transition-all"
-                />
+            {challengeToken ? (
+              <div>
+                <label className="block text-[11px] font-medium text-[#8a8f98] mb-1.5 uppercase tracking-wider">
+                  Authenticator / Backup Code
+                </label>
+                <div className="relative">
+                  <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#62666d] pointer-events-none" />
+                  <input
+                    type="text"
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.toUpperCase())}
+                    placeholder="123456 or XXXX-XXXX"
+                    required
+                    autoFocus
+                    autoComplete="one-time-code"
+                    className="w-full pl-9 pr-3 py-2 border border-[#232636] bg-[#10121b] text-base sm:text-xs font-mono tracking-widest text-[#f7f8f8] placeholder-[#62666d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#5e6ad2] focus:border-[#5e6ad2] transition-all"
+                  />
+                </div>
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#62666d] hover:text-[#8a8f98] transition-colors"
+                  onClick={() => {
+                    setChallengeToken(null);
+                    setTotpCode('');
+                    setError('');
+                  }}
+                  className="mt-2 text-[11px] text-[#8a8f98] hover:text-[#f7f8f8] transition-colors cursor-pointer"
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  &larr; Back to email &amp; password
                 </button>
               </div>
-            </div>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-[11px] font-medium text-[#8a8f98] mb-1.5 uppercase tracking-wider">
+                    Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#62666d] pointer-events-none" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="admin@minsahbeauty.com"
+                      required
+                      autoComplete="email"
+                      className="w-full pl-9 pr-3 py-2 border border-[#232636] bg-[#10121b] text-base sm:text-xs text-[#f7f8f8] placeholder-[#62666d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#5e6ad2] focus:border-[#5e6ad2] transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-[#8a8f98] mb-1.5 uppercase tracking-wider">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#62666d] pointer-events-none" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      autoComplete="current-password"
+                      className="w-full pl-9 pr-9 py-2 border border-[#232636] bg-[#10121b] text-base sm:text-xs text-[#f7f8f8] placeholder-[#62666d] rounded-md focus:outline-none focus:ring-1 focus:ring-[#5e6ad2] focus:border-[#5e6ad2] transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#62666d] hover:text-[#8a8f98] transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
 
             {error && (
               <div className="bg-[#ef4444]/10 border border-[#ef4444]/20 text-[#f87171] px-3 py-2 rounded-md text-xs font-medium">
@@ -161,10 +217,16 @@ export function AdminLoginClient({ redirectTo }: AdminLoginClientProps) {
 
             <button
               type="submit"
-              disabled={isLoading}
+              disabled={isLoading || (Boolean(challengeToken) && !totpCode.trim())}
               className="h-9 w-full bg-[#5e6ad2] text-white font-medium text-xs rounded-md shadow-[0_1px_2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.15)] hover:bg-[#6d78d5] active:scale-[0.99] transition-all flex items-center justify-center cursor-pointer disabled:opacity-50"
             >
-              {isLoading ? 'Signing in...' : 'Continue'}
+              {isLoading
+                ? challengeToken
+                  ? 'Verifying...'
+                  : 'Signing in...'
+                : challengeToken
+                  ? 'Verify & Sign In'
+                  : 'Continue'}
             </button>
           </form>
 

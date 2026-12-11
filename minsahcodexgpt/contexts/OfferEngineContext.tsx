@@ -18,7 +18,7 @@ import type {
 } from '@/lib/commerce/offer-engine/types';
 import {
   DELIVERY_CONFIG,
-  DEFAULT_BUNDLE_CONFIG,
+  DEFAULT_PUBLIC_BUNDLE_CONFIG,
 } from '@/lib/commerce/offer-engine/config';
 import { calculateCartOffers } from '@/lib/commerce/offer-engine/calculator';
 
@@ -42,7 +42,7 @@ const initialContextValue: OfferEngineContextValue = {
   isLoading: false,
   couponsEnabled: true,
   coupons: [],
-  bundles: DEFAULT_BUNDLE_CONFIG,
+  bundles: DEFAULT_PUBLIC_BUNDLE_CONFIG,
   freeDelivery: {
     nationwideThreshold: DELIVERY_CONFIG.NATIONWIDE_THRESHOLD,
     dhakaThreshold: DELIVERY_CONFIG.DHAKA_METRO_THRESHOLD,
@@ -70,6 +70,7 @@ const OfferEngineContext = createContext<OfferEngineContextValue>(initialContext
 
 export function OfferEngineProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<UniversalOfferConfig | null>(null);
+  const [fetchedAtMs, setFetchedAtMs] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const fetchOffers = useCallback(async () => {
@@ -92,10 +93,11 @@ export function OfferEngineProvider({ children }: { children: React.ReactNode })
     fallbackOutsideDhakaFee: DELIVERY_CONFIG.FALLBACK_OUTSIDE_DHAKA_FEE,
           },
           coupons: Array.isArray(data.coupons) ? data.coupons : [],
-          bundles: data.bundles || DEFAULT_BUNDLE_CONFIG,
+          bundles: data.bundles || DEFAULT_PUBLIC_BUNDLE_CONFIG,
           antiConflict: data.antiConflict || { strictAntiStacking: true },
           topBar: data.topBar,
         });
+        setFetchedAtMs(Date.now());
       }
     } catch {
       // Non-fatal, fallback to default config
@@ -111,28 +113,27 @@ export function OfferEngineProvider({ children }: { children: React.ReactNode })
   const couponsEnabled = config?.couponsEnabled !== false;
 
   const coupons = useMemo(() => {
-    if (config?.couponsEnabled === false) return [];
-    if (config?.coupons && Array.isArray(config.coupons)) {
-      const nowMs = Date.now();
+    if (!config || config.couponsEnabled === false) return [];
+    if (Array.isArray(config.coupons)) {
       return config.coupons.filter((c) => {
         if (!c || c.isActive === false) return false;
-        if (c.startDate) {
+        if (fetchedAtMs !== null && c.startDate) {
           const s = new Date(c.startDate).getTime();
-          if (!Number.isNaN(s) && nowMs < s) return false;
+          if (!Number.isNaN(s) && fetchedAtMs < s) return false;
         }
-        if (c.endDate) {
+        if (fetchedAtMs !== null && c.endDate) {
           const e = new Date(c.endDate).getTime();
-          if (!Number.isNaN(e) && nowMs > e) return false;
+          if (!Number.isNaN(e) && fetchedAtMs > e) return false;
         }
         return true;
       });
     }
     return [];
-  }, [config?.coupons, config?.couponsEnabled]);
+  }, [config, fetchedAtMs]);
 
   const bundles = useMemo(() => {
-    return config?.bundles || DEFAULT_BUNDLE_CONFIG;
-  }, [config?.bundles]);
+    return config?.bundles || DEFAULT_PUBLIC_BUNDLE_CONFIG;
+  }, [config]);
 
   const freeDelivery = useMemo(() => {
     return (

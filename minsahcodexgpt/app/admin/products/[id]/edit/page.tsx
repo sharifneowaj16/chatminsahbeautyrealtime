@@ -517,6 +517,7 @@ export default function EditProductPage() {
           expiryDate: formData.expiryDate || undefined,
           images: uploadedImages,
           variants: formData.variants.map((v) => ({
+            id: v.id && v.id.length > 6 && !v.id.startsWith('var-') ? v.id : undefined,
             size: v.size || undefined,
             color: v.color || undefined,
             price: parseFloat(v.price),

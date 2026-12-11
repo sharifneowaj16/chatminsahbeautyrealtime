@@ -1,6 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import type { NextRequest, NextResponse } from 'next/server';
+import { tryGetDomainSecretKey } from '@/lib/security/domain-secrets';
 
 export const GUEST_PAYMENT_SESSION_COOKIE = 'mb_guest_pay_session';
 export const GUEST_PAYMENT_SESSION_TTL_SECONDS = 30 * 60; // 30 min (covers 15-min payment window + retries)
@@ -13,20 +14,11 @@ type GuestPaymentSessionPayload = {
   exp: number;
 };
 
-function getGuestPaymentSecret(): string | null {
-  const secret =
-    process.env.PAYMENT_WEBHOOK_SECRET?.trim() ||
-    process.env.NEXTAUTH_SECRET?.trim() ||
-    process.env.JWT_SECRET?.trim() ||
-    '';
-  if (secret) return secret;
-  if (process.env.NODE_ENV !== 'production') {
-    return 'dev-only-guest-payment-session-secret';
-  }
-  return null;
+function getGuestPaymentSecret(): Buffer | null {
+  return tryGetDomainSecretKey('guest-payment-session');
 }
 
-function sign(encoded: string, secret: string): string {
+function sign(encoded: string, secret: Buffer): string {
   return crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
 }
 

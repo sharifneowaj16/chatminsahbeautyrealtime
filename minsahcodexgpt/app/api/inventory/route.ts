@@ -8,14 +8,15 @@ const DEPRECATION_DATE = '2026-04-04';
 const REPLACEMENT_PATH = '/api/admin/inventory';
 
 function deprecatedResponse(request: NextRequest) {
-  const replacementUrl = new URL(REPLACEMENT_PATH, request.url);
-  replacementUrl.search = new URL(request.url).search;
+  // Security: return relative path only so internal proxy/container hostnames in request.url are never reflected
+  const search = request.nextUrl?.search || '';
+  const replacement = `${REPLACEMENT_PATH}${search}`;
 
   const response = NextResponse.json(
     {
       error: 'This inventory endpoint has been deprecated.',
       deprecatedAt: DEPRECATION_DATE,
-      replacement: replacementUrl.toString(),
+      replacement,
       message: 'Use the admin inventory workspace endpoint instead.',
     },
     { status: 410 }

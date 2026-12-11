@@ -28,12 +28,7 @@ export default function CheckoutRewardsCard({
 }: CheckoutRewardsCardProps) {
   const { config } = useOfferEngine();
   const couponsEnabled = config?.couponsEnabled !== false;
-  const hasActiveCoupons = Boolean(
-    couponsEnabled &&
-      Array.isArray(config?.coupons) &&
-      config.coupons.some((c) => c && c.isActive !== false)
-  );
-  const showVoucherSection = Boolean(voucherCode || hasActiveCoupons);
+  const showVoucherSection = Boolean(voucherCode || couponsEnabled);
 
   return (
     <div className="flex flex-col p-5 rounded-[24px] bg-white border border-[#E2DED8]/60 shadow-[0_2px_8px_rgba(0,0,0,0.02)] gap-4">

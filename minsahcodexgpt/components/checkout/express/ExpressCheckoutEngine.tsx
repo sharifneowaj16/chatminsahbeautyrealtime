@@ -17,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { useOfferEngine } from '@/contexts/OfferEngineContext';
 import { calculateCartOffers } from '@/lib/commerce/offer-engine';
+import type { PromoRule } from '@/lib/commerce/offer-engine/types';
 import { normalizeBangladeshPhoneNumber, toAsciiDigits } from '@/lib/phone';
 import { formatPrice } from '@/utils/currency';
 import {
@@ -302,6 +303,8 @@ export default function ExpressCheckoutEngine({
   const [paymentMethod, setPaymentMethod] = useState<ExpressPaymentMethod>('cod');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCouponCode, setAppliedCouponCode] = useState('');
+  const [validatedCouponRule, setValidatedCouponRule] = useState<PromoRule | null>(null);
+  const [couponValidating, setCouponValidating] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   const lastSyncedExternalQtyRef = useRef<number>(initialQuantity);
   const lastSyncedExternalVariantRef = useRef<string | null | undefined>(initialVariantId);
@@ -594,6 +597,24 @@ export default function ExpressCheckoutEngine({
     ? freeDelivery.dhakaThreshold
     : freeDelivery.nationwideThreshold;
 
+  const effectiveExpressCoupons = useMemo(() => {
+    const merged: PromoRule[] = [];
+    const seen = new Set<string>();
+    if (validatedCouponRule && validatedCouponRule.code) {
+      seen.add(validatedCouponRule.code.trim().toUpperCase());
+      merged.push(validatedCouponRule);
+    }
+    for (const c of activeOfferCoupons) {
+      if (!c || !c.code) continue;
+      const key = c.code.trim().toUpperCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(c);
+      }
+    }
+    return merged;
+  }, [validatedCouponRule, activeOfferCoupons]);
+
   const couponEval = useMemo(() => {
     if (!appliedCouponCode || !couponsEnabled || subtotal <= 0) {
       return { promoDiscount: 0, appliedPromoRule: null, promoError: null, isFreeShipCoupon: false };
@@ -610,7 +631,7 @@ export default function ExpressCheckoutEngine({
       promoCode: appliedCouponCode,
       destinationCity: isInsideDhaka ? 'Dhaka' : 'Outside Dhaka',
       couponsEnabled,
-      availableCoupons: activeOfferCoupons,
+      availableCoupons: effectiveExpressCoupons,
       freeDeliveryConfig: freeDelivery,
       antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
     });
@@ -625,7 +646,7 @@ export default function ExpressCheckoutEngine({
       promoError: res.promoError,
       isFreeShipCoupon,
     };
-  }, [activeOfferCoupons, appliedCouponCode, couponsEnabled, freeDelivery, hasProductFreeDelivery, isInsideDhaka, offerConfig?.antiConflict, selectedItems, subtotal]);
+  }, [appliedCouponCode, couponsEnabled, effectiveExpressCoupons, freeDelivery, hasProductFreeDelivery, isInsideDhaka, offerConfig?.antiConflict, selectedItems, subtotal]);
 
   const couponDiscount = couponEval.appliedPromoRule ? couponEval.promoDiscount : 0;
 
@@ -663,32 +684,50 @@ export default function ExpressCheckoutEngine({
   const trackedCheckoutValue = Math.max(0, Number((subtotal - couponDiscount).toFixed(2)));
   const grandTotal = Number((trackedCheckoutValue + effectiveDeliveryCharge).toFixed(2));
 
-  const handleApplyExpressCoupon = (codeOverride?: string) => {
+  const handleApplyExpressCoupon = async (codeOverride?: string) => {
     const candidate = (codeOverride ?? couponInput).trim().toUpperCase();
-    if (!candidate) return;
+    if (!candidate || couponValidating) return;
     fireInitiateCheckoutOnce();
-    const check = calculateCartOffers({
-      items: selectedItems.map((item) => ({
-        id: item.key,
-        price: item.unitPrice,
-        quantity: item.quantity,
-        pricingSource: 'REGULAR',
-        hasFreeDelivery: hasProductFreeDelivery,
-      })),
-      subtotal,
-      promoCode: candidate,
-      destinationCity: isInsideDhaka ? 'Dhaka' : 'Outside Dhaka',
-      couponsEnabled,
-      availableCoupons: activeOfferCoupons,
-      freeDeliveryConfig: freeDelivery,
-      antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
-    });
-    if (check.appliedPromoRule && !check.promoError) {
-      setAppliedCouponCode(candidate);
-      setCouponInput('');
-      setCouponError(null);
-    } else {
-      setCouponError(check.promoError || 'Invalid or expired promo code');
+
+    if (!couponsEnabled) {
+      setCouponError('Promo vouchers are currently disabled');
+      return;
+    }
+
+    setCouponValidating(true);
+    setCouponError(null);
+    try {
+      const res = await fetch('/api/offer-engine/validate-coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          code: candidate,
+          items: selectedItems.map((item) => ({
+            id: item.key,
+            price: item.unitPrice,
+            quantity: item.quantity,
+            pricingSource: 'REGULAR',
+          })),
+          subtotal,
+          destinationCity: isInsideDhaka ? 'Dhaka' : 'Outside Dhaka',
+          phoneNumber: phone.trim() || null,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.coupon) {
+        const rule = data.coupon as PromoRule;
+        setValidatedCouponRule(rule);
+        setAppliedCouponCode(rule.code);
+        setCouponInput('');
+        setCouponError(null);
+      } else {
+        setCouponError(data?.error || 'Invalid or expired promo code');
+      }
+    } catch {
+      setCouponError('Unable to validate promo code right now. Please try again.');
+    } finally {
+      setCouponValidating(false);
     }
   };
 
@@ -1417,7 +1456,7 @@ export default function ExpressCheckoutEngine({
       </section>
 
       {/* Offer Engine Promo / Coupon Box */}
-      {couponsEnabled && (activeOfferCoupons.length > 0 || appliedCouponCode) && (
+      {couponsEnabled && (
         <section className="rounded-2xl border border-[#E2DED8] bg-white p-3.5 text-xs shadow-[0_1px_4px_rgba(6,36,2,0.03)]">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-bold text-[#062402]">{t.promoLabel}</span>
@@ -1433,6 +1472,7 @@ export default function ExpressCheckoutEngine({
                 type="button"
                 onClick={() => {
                   setAppliedCouponCode('');
+                  setValidatedCouponRule(null);
                   setCouponError(null);
                 }}
                 className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[#8B261D] hover:bg-rose-50"
@@ -1453,7 +1493,7 @@ export default function ExpressCheckoutEngine({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
-                      handleApplyExpressCoupon();
+                      void handleApplyExpressCoupon();
                     }
                   }}
                   placeholder={t.promoPlaceholder}
@@ -1461,11 +1501,11 @@ export default function ExpressCheckoutEngine({
                 />
                 <button
                   type="button"
-                  onClick={() => handleApplyExpressCoupon()}
-                  disabled={!couponInput.trim()}
+                  onClick={() => void handleApplyExpressCoupon()}
+                  disabled={!couponInput.trim() || couponValidating}
                   className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-[#1c3a13] bg-white px-4 text-sm font-semibold text-[#1c3a13] transition-colors hover:bg-[#1c3a13] hover:text-white disabled:opacity-40"
                 >
-                  {t.promoApply}
+                  {couponValidating ? '...' : t.promoApply}
                 </button>
               </div>
               {activeOfferCoupons.length > 0 && (

@@ -1,7 +1,11 @@
-import { NextResponse } from 'next/server';
+import crypto from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { redis } from '@/lib/cache/redis';
 import { createLogger } from '@/lib/logger';
+import { getVerifiedAdmin } from '@/lib/auth/admin-request';
+
+export const dynamic = 'force-dynamic';
 
 const logger = createLogger('health');
 
@@ -22,6 +26,30 @@ interface ServiceHealth {
   status: 'healthy' | 'unhealthy';
   latency?: number;
   error?: string;
+}
+
+function hasValidHealthMonitorToken(request: NextRequest): boolean {
+  const configuredToken = process.env.HEALTH_CHECK_TOKEN?.trim();
+  if (!configuredToken) return false;
+
+  const authHeader = request.headers.get('authorization')?.trim() || '';
+  const bearer = authHeader.toLowerCase().startsWith('bearer ')
+    ? authHeader.slice(7).trim()
+    : '';
+  const headerToken = request.headers.get('x-health-token')?.trim() || '';
+  const candidate = bearer || headerToken;
+  if (!candidate) return false;
+
+  const a = Buffer.from(candidate, 'utf8');
+  const b = Buffer.from(configuredToken, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function isAuthorizedForDetailedHealth(request: NextRequest): Promise<boolean> {
+  if (hasValidHealthMonitorToken(request)) return true;
+  if (!request.cookies.get('admin_access_token')?.value) return false;
+  const admin = await getVerifiedAdmin(request).catch(() => null);
+  return Boolean(admin);
 }
 
 async function checkDatabase(): Promise<ServiceHealth> {
@@ -83,10 +111,25 @@ async function checkMinio(): Promise<ServiceHealth> {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const startTime = Date.now();
+  const detailedAuthorized = await isAuthorizedForDetailedHealth(request);
 
-  // Run all health checks in parallel
+  // Public health endpoint exposes ONLY minimal liveness status — never infra topology,
+  // Redis/MinIO status, uptime, NODE_ENV, or package version.
+  if (!detailedAuthorized) {
+    const database = await checkDatabase();
+    const ok = database.status === 'healthy';
+    return NextResponse.json(
+      { status: ok ? 'ok' : 'unavailable' },
+      {
+        status: ok ? 200 : 503,
+        headers: { 'Cache-Control': 'no-store' },
+      },
+    );
+  }
+
+  // Detailed service diagnostics are strictly restricted to authenticated admins or HEALTH_CHECK_TOKEN monitors
   const [database, redisHealth, minioHealth] = await Promise.all([
     checkDatabase(),
     checkRedis(),
@@ -99,8 +142,7 @@ export async function GET() {
     minio: minioHealth,
   };
 
-  // Determine overall status
-  const unhealthyServices = Object.values(services).filter(s => s.status === 'unhealthy');
+  const unhealthyServices = Object.values(services).filter((s) => s.status === 'unhealthy');
   let overallStatus: 'healthy' | 'degraded' | 'unhealthy';
 
   if (unhealthyServices.length === 0) {
@@ -128,10 +170,12 @@ export async function GET() {
   const totalLatency = Date.now() - startTime;
   logger.debug('Health check completed', { status: overallStatus, latency: totalLatency });
 
-  // Return appropriate status code
-  const statusCode = overallStatus === 'unhealthy' ? 503 : overallStatus === 'degraded' ? 200 : 200;
+  const statusCode = overallStatus === 'unhealthy' ? 503 : 200;
 
-  return NextResponse.json(healthCheck, { status: statusCode });
+  return NextResponse.json(healthCheck, {
+    status: statusCode,
+    headers: { 'Cache-Control': 'no-store' },
+  });
 }
 
 // HEAD request for simple liveness check

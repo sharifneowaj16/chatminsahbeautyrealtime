@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { generateOrderWarrantyToken, getOrderWarrantyUrl } from '@/lib/warranty/qr-token';
 import { ExternalLink, Copy, Check } from 'lucide-react';
 
 export interface MarklifeLabelStickerProps {
@@ -23,40 +22,61 @@ export const MarklifeLabelSticker: React.FC<MarklifeLabelStickerProps> = ({
   showActions = true,
 }) => {
   const [mounted, setMounted] = useState(false);
+  const [qrUrl, setQrUrl] = useState<string>('');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   const cleanOrderNum = (orderNumber || orderId || '').slice(-6).toUpperCase();
-  const token = generateOrderWarrantyToken({ orderId, orderNumber, itemId });
-  const qrUrl = getOrderWarrantyUrl(token);
 
   useEffect(() => {
     setMounted(true);
     let isCancelled = false;
+    const controller = new AbortController();
 
-    QRCode.toDataURL(qrUrl, {
-      margin: 0,
-      width: 140,
-      errorCorrectionLevel: 'M',
-      color: {
-        dark: '#000000',
-        light: '#ffffff',
-      },
-    })
-      .then((url) => {
-        if (!isCancelled) setQrDataUrl(url);
-      })
-      .catch((err) => {
-        console.error('Failed to generate Marklife QR', err);
-      });
+    async function loadSignedWarrantyQr() {
+      try {
+        const params = new URLSearchParams({
+          orderId: String(orderId || ''),
+          orderNumber: String(orderNumber || ''),
+          ...(itemId ? { itemId: String(itemId) } : {}),
+        });
+        const res = await fetch(`/api/admin/orders/warranty-token?${params.toString()}`, {
+          credentials: 'include',
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { qrUrl?: string };
+        if (isCancelled || !data.qrUrl) return;
+        setQrUrl(data.qrUrl);
+
+        const dataUrl = await QRCode.toDataURL(data.qrUrl, {
+          margin: 0,
+          width: 140,
+          errorCorrectionLevel: 'M',
+          color: {
+            dark: '#000000',
+            light: '#ffffff',
+          },
+        });
+        if (!isCancelled) setQrDataUrl(dataUrl);
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          console.error('Failed to generate Marklife QR', err);
+        }
+      }
+    }
+
+    void loadSignedWarrantyQr();
 
     return () => {
       isCancelled = true;
+      controller.abort();
     };
-  }, [qrUrl]);
+  }, [orderId, orderNumber, itemId]);
 
   const handleCopyLink = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!qrUrl) return;
     navigator.clipboard.writeText(qrUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

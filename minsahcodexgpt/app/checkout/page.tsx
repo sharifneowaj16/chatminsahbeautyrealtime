@@ -292,6 +292,7 @@ function CheckoutContent() {
     subtotal,
     discount,
     promoCode,
+    appliedPromoRule,
     applyPromoCode,
     removePromoCode,
     selectedPaymentMethod,
@@ -454,12 +455,15 @@ function CheckoutContent() {
     items.some((item) => Boolean((item as { hasFreeDelivery?: boolean }).hasFreeDelivery));
 
   const normalizedAppliedPromo = promoCode.trim().toUpperCase();
-  const isAdminFreeShipApplied =
-    couponsEnabled &&
-    Boolean(normalizedAppliedPromo) &&
-    activeOfferCoupons.some(
-      (c) =>
-        c &&
+  const isRuleFreeShip = (c: {
+    code?: string | null;
+    isActive?: boolean;
+    type?: string;
+    value?: number;
+    minSubtotal?: number;
+  } | null | undefined) =>
+    Boolean(
+      c &&
         c.code &&
         c.code.trim().toUpperCase() === normalizedAppliedPromo &&
         c.isActive !== false &&
@@ -467,6 +471,10 @@ function CheckoutContent() {
           (normalizedAppliedPromo === "FREESHIP" && (Number(c.value) || 0) <= 0)) &&
         (!c.minSubtotal || subtotal >= c.minSubtotal),
     );
+  const isAdminFreeShipApplied =
+    couponsEnabled &&
+    Boolean(normalizedAppliedPromo) &&
+    (isRuleFreeShip(appliedPromoRule) || activeOfferCoupons.some((c) => isRuleFreeShip(c)));
 
   const checkoutFreeDeliveryUnlocked =
     hasProductFreeDelivery ||

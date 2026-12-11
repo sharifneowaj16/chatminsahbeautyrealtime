@@ -102,8 +102,9 @@ interface CartContextType {
   shippingCost: number;
   tax: number;
   promoCode: string;
+  appliedPromoRule: PromoRule | null;
   setPromoCode: (code: string) => void;
-  applyPromoCode: (codeOverride?: string, rulesOverride?: PromoRule[]) => void;
+  applyPromoCode: (codeOverride?: string, rulesOverride?: PromoRule[]) => Promise<boolean>;
   removePromoCode: () => void;
   discount: number;
   addresses: Address[];
@@ -384,6 +385,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     } catch {}
   }, []);
   const [discount, setDiscount]       = useState(0);
+  const [validatedPromoRule, setValidatedPromoRule] = useState<PromoRule | null>(null);
   const [addresses, setAddresses]     = useState<Address[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<Address | null>(null);
   const cartSyncVersionRef = useRef(0);
@@ -404,6 +406,26 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const tax          = 0;
   const total        = subtotal + shippingCost - discount;
 
+  const effectiveCoupons = useMemo(() => {
+    if (!couponsEnabled) return [];
+    const merged: PromoRule[] = [];
+    const seen = new Set<string>();
+    if (validatedPromoRule && validatedPromoRule.code) {
+      const key = validatedPromoRule.code.trim().toUpperCase();
+      seen.add(key);
+      merged.push(validatedPromoRule);
+    }
+    for (const c of activeCoupons) {
+      if (!c || !c.code) continue;
+      const key = c.code.trim().toUpperCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(c);
+      }
+    }
+    return merged;
+  }, [couponsEnabled, validatedPromoRule, activeCoupons]);
+
   const offerEvaluation = useMemo(() => {
     return calculateCartOffers({
       items,
@@ -411,11 +433,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       promoCode,
       destinationCity: selectedAddress?.city || null,
       freeDeliveryConfig,
-      availableCoupons: couponsEnabled ? activeCoupons : [],
+      availableCoupons: effectiveCoupons,
       couponsEnabled,
       antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
     });
-  }, [items, subtotal, promoCode, selectedAddress?.city, freeDeliveryConfig, couponsEnabled, activeCoupons, offerConfig?.antiConflict]);
+  }, [items, subtotal, promoCode, selectedAddress?.city, freeDeliveryConfig, couponsEnabled, effectiveCoupons, offerConfig?.antiConflict]);
 
   const isFreeDeliveryUnlocked = offerEvaluation.isFreeDeliveryUnlocked;
 
@@ -428,14 +450,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [promoCode, couponsEnabled, offerEvaluation.appliedPromoRule, offerEvaluation.promoDiscount, discount]);
 
-  // Step 4: Race-safe auto-invalidation when applied promo code is disabled or removed
+  // Step 4: Race-safe server revalidation when promoCode is restored or Offer Engine settings change
   useEffect(() => {
-    // Only run after initial Offer Engine fetch finishes loading
     if (isOfferLoading) return;
     if (!promoCode) return;
 
     if (!couponsEnabled) {
       setPromoCode('');
+      setValidatedPromoRule(null);
       setDiscount(0);
       try {
         localStorage.removeItem('minsah_promo_code');
@@ -449,23 +471,86 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     const normalizedCode = promoCode.trim().toUpperCase();
-    const isStillValid = activeCoupons.some(
+    const alreadyValidated =
+      validatedPromoRule &&
+      validatedPromoRule.code.trim().toUpperCase() === normalizedCode &&
+      validatedPromoRule.isActive !== false;
+    const matchedPublic = activeCoupons.find(
       (c) => c && c.code && c.code.trim().toUpperCase() === normalizedCode && c.isActive !== false
     );
 
-    if (!isStillValid) {
-      setPromoCode('');
-      setDiscount(0);
-      try {
-        localStorage.removeItem('minsah_promo_code');
-        sessionStorage.removeItem('minsah_promo_code');
-      } catch {}
-      pushToast({
-        title: `Promo code "${normalizedCode}" is no longer available`,
-        tone: 'info',
-      });
+    if (alreadyValidated || matchedPublic) {
+      if (!alreadyValidated && matchedPublic) {
+        setValidatedPromoRule(matchedPublic);
+      }
+      return;
     }
-  }, [isOfferLoading, promoCode, couponsEnabled, activeCoupons, pushToast]);
+
+    // Wait for cart hydration before revalidating a persisted coupon against subtotal/items
+    if (!cartHydrated) return;
+
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const res = await fetch('/api/offer-engine/validate-coupon', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          signal: controller.signal,
+          body: JSON.stringify({
+            code: normalizedCode,
+            items: items.map((item) => ({
+              id: item.id,
+              price: item.price,
+              quantity: item.quantity,
+              pricingSource: item.pricingSource ?? null,
+              isBundle: item.isBundle ?? null,
+              bundleId: item.bundleId ?? null,
+            })),
+            subtotal,
+            destinationCity: selectedAddress?.city || null,
+            phoneNumber: selectedAddress?.phoneNumber || null,
+          }),
+        });
+        if (controller.signal.aborted) return;
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.valid && data?.coupon) {
+          setValidatedPromoRule(data.coupon as PromoRule);
+          return;
+        }
+        // Only auto-clear on definitive validation rejection (400/409), not transient 5xx/429
+        if (res.status === 400 || res.status === 409) {
+          setPromoCode('');
+          setValidatedPromoRule(null);
+          setDiscount(0);
+          try {
+            localStorage.removeItem('minsah_promo_code');
+            sessionStorage.removeItem('minsah_promo_code');
+          } catch {}
+          pushToast({
+            title: data?.error || `Promo code "${normalizedCode}" is no longer available`,
+            tone: 'info',
+          });
+        }
+      } catch {
+        // Ignore abort / offline errors during background revalidation
+      }
+    })();
+
+    return () => controller.abort();
+  }, [
+    isOfferLoading,
+    cartHydrated,
+    promoCode,
+    couponsEnabled,
+    validatedPromoRule,
+    activeCoupons,
+    items,
+    subtotal,
+    selectedAddress?.city,
+    selectedAddress?.phoneNumber,
+    pushToast,
+  ]);
 
   // ── DB helpers ─────────────────────────────────────────────────
 
@@ -1256,42 +1341,92 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // ── Promo code ──────────────────────────────────────────────────
 
-  const applyPromoCode = useCallback((codeOverride?: string, rulesOverride?: PromoRule[]) => {
+  const applyPromoCode = useCallback(async (codeOverride?: string, rulesOverride?: PromoRule[]): Promise<boolean> => {
     if (!couponsEnabled) {
       pushToast({ title: 'Promo vouchers are currently disabled', tone: 'danger' });
-      return;
+      return false;
     }
     const code = (codeOverride || promoCode).trim().toUpperCase();
     if (!code) {
       pushToast({ title: 'Please enter a coupon code', tone: 'danger' });
-      return;
+      return false;
     }
-    const couponsToUse = rulesOverride ?? (couponsEnabled ? activeCoupons : []);
-    const result = calculateCartOffers({
-      items,
-      subtotal,
-      promoCode: code,
-      destinationCity: selectedAddress?.city || null,
-      freeDeliveryConfig,
-      availableCoupons: couponsToUse,
-      couponsEnabled: true,
-      antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
-    });
 
-    if (result.appliedPromoRule && !result.promoError) {
-      setDiscount(result.promoDiscount);
-      setPromoCode(code);
-      try {
-        localStorage.setItem('minsah_promo_code', code);
-      } catch {}
-      pushToast({ title: `Coupon "${code}" applied successfully!`, tone: 'success' });
-    } else {
+    const explicitMatch = Array.isArray(rulesOverride)
+      ? rulesOverride.find((c) => c && c.code && c.code.trim().toUpperCase() === code)
+      : undefined;
+
+    if (explicitMatch) {
+      const result = calculateCartOffers({
+        items,
+        subtotal,
+        promoCode: code,
+        destinationCity: selectedAddress?.city || null,
+        freeDeliveryConfig,
+        availableCoupons: rulesOverride,
+        couponsEnabled: true,
+        antiConflict: offerConfig?.antiConflict ?? { strictAntiStacking: true, maxCartDiscountCap: 0 },
+      });
+
+      if (result.appliedPromoRule && !result.promoError) {
+        setValidatedPromoRule(result.appliedPromoRule);
+        setDiscount(result.promoDiscount);
+        setPromoCode(code);
+        try {
+          localStorage.setItem('minsah_promo_code', code);
+        } catch {}
+        pushToast({ title: `Coupon "${code}" applied successfully!`, tone: 'success' });
+        return true;
+      }
       pushToast({ title: result.promoError || 'Invalid or expired promo code', tone: 'danger' });
+      return false;
     }
-  }, [couponsEnabled, promoCode, activeCoupons, items, subtotal, selectedAddress?.city, freeDeliveryConfig, offerConfig?.antiConflict, pushToast]);
+
+    try {
+      const res = await fetch('/api/offer-engine/validate-coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          code,
+          items: items.map((item) => ({
+            id: item.id,
+            price: item.price,
+            quantity: item.quantity,
+            pricingSource: item.pricingSource ?? null,
+            isBundle: item.isBundle ?? null,
+            bundleId: item.bundleId ?? null,
+          })),
+          subtotal,
+          destinationCity: selectedAddress?.city || null,
+          phoneNumber: selectedAddress?.phoneNumber || null,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.coupon) {
+        const rule = data.coupon as PromoRule;
+        const resolvedDiscount = Number(data.discountAmount) || 0;
+        setValidatedPromoRule(rule);
+        setDiscount(resolvedDiscount);
+        setPromoCode(rule.code);
+        try {
+          localStorage.setItem('minsah_promo_code', rule.code);
+        } catch {}
+        pushToast({ title: `Coupon "${rule.code}" applied successfully!`, tone: 'success' });
+        return true;
+      }
+
+      pushToast({ title: data?.error || 'Invalid or expired promo code', tone: 'danger' });
+      return false;
+    } catch {
+      pushToast({ title: 'Unable to validate promo code right now. Please try again.', tone: 'danger' });
+      return false;
+    }
+  }, [couponsEnabled, promoCode, items, subtotal, selectedAddress, freeDeliveryConfig, offerConfig, pushToast]);
 
   const removePromoCode = useCallback(() => {
     setDiscount(0);
+    setValidatedPromoRule(null);
     setPromoCode('');
     try {
       localStorage.removeItem('minsah_promo_code');
@@ -1414,6 +1549,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       tax,
       total,
       promoCode,
+      appliedPromoRule: offerEvaluation.appliedPromoRule ?? validatedPromoRule,
       setPromoCode,
       applyPromoCode,
       removePromoCode,
@@ -1449,6 +1585,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       freeDeliveryConfig,
       isFreeDeliveryUnlocked,
       items,
+      offerEvaluation.appliedPromoRule,
       paymentMethods,
       promoCode,
       removeItem,
@@ -1460,6 +1597,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       total,
       updateAddress,
       updateQuantity,
+      validatedPromoRule,
     ],
   );
 

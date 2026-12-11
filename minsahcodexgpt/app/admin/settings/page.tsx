@@ -23,6 +23,7 @@ import {
 } from '@/lib/payments/payment-methods';
 import { getSiteConfig } from '@/lib/site-config';
 import DeliveryMessageSettings from './DeliveryMessageSettings';
+import AdminTwoFactorSettings from './AdminTwoFactorSettings';
 
 function ValueRow({ label, value }: { label: string; value: string | null | undefined }) {
   return (
@@ -88,6 +89,7 @@ export default function SettingsPage() {
         </Link>
       </div>
 
+      <AdminTwoFactorSettings />
       <DeliveryMessageSettings />
 
       <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-amber-300">

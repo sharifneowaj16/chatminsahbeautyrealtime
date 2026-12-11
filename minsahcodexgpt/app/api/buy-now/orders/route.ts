@@ -19,7 +19,15 @@ import { buildOrderTrackingExclusionData } from '@/lib/tracking/traffic-filter';
 import { resolveOrderDeliveryAccounting } from '@/lib/order-delivery-accounting';
 import { resolveProductOffer } from '@/lib/commerce/product-offer';
 import { normalizeBangladeshPhoneNumber } from '@/lib/phone';
-import { isCanonicalOnlinePaymentMethod } from '@/lib/payments/canonical-payment-contract';
+import {
+  isCanonicalOnlinePaymentMethod,
+  isCodPaymentMethod,
+} from '@/lib/payments/canonical-payment-contract';
+import {
+  buildOrderGuardErrorResponse,
+  checkOrderCreationIpRateLimit,
+  enforceGuestCodOrderGuard,
+} from '@/lib/security/cod-order-guard';
 import { parseSupportedCheckoutPaymentMethod } from '@/lib/payments/payment-methods';
 import {
   ONLINE_PAYMENT_INITIAL_STATUS,
@@ -55,6 +63,11 @@ interface BuyNowAddressInput {
 
 export async function POST(request: NextRequest) {
   try {
+    const ipGuard = await checkOrderCreationIpRateLimit(request);
+    if (!ipGuard.allowed) {
+      return buildOrderGuardErrorResponse(ipGuard);
+    }
+
     const authenticatedUserId = await getAuthenticatedUserId(request);
 
     const body = (await request.json()) as {
@@ -73,6 +86,7 @@ export async function POST(request: NextRequest) {
       parcelWeight?: number;
       paymentMethod?: string;
       deliveryPendingConfirmation?: boolean;
+      otpProof?: string;
     };
 
     const items = body.items ?? [];
@@ -108,6 +122,18 @@ export async function POST(request: NextRequest) {
       !shippingAddress.pathao_zone_id
     ) {
       return NextResponse.json({ error: 'Shipping address is incomplete' }, { status: 400 });
+    }
+
+    const isCodOrder = isCodPaymentMethod(paymentMethod);
+    const codGuard = await enforceGuestCodOrderGuard({
+      ip: ipGuard.ip,
+      isAuthenticated: Boolean(authenticatedUserId),
+      isCodOrder,
+      phone: normalizedBuyNowPhone,
+      otpProof: typeof body.otpProof === 'string' ? body.otpProof : null,
+    });
+    if (!codGuard.allowed) {
+      return buildOrderGuardErrorResponse(codGuard);
     }
 
     const userId =

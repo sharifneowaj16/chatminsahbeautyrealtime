@@ -9,6 +9,12 @@ import { enqueueProductDelete, enqueueProductIndex } from '@/lib/queue/productQu
 import { normalizeProductCondition } from '@/lib/products/product-condition';
 import { getProductDetail } from '@/lib/products/get-product';
 import { cacheDelete, cacheDeletePattern, cacheGetOrSet } from '@/lib/cache/redis';
+import { triggerEventDrivenCatalogSync } from '@/lib/meta-platform/domains/catalog/event-sync';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
+import {
+  enforceAdminProductRateLimit,
+  recordAdminProductAudit,
+} from '@/lib/admin/product-admin-guard';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,6 +88,14 @@ export async function PUT(
     if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_EDIT)) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
     }
+
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin.adminId,
+      ip,
+      action: 'update',
+    });
+    if (rateLimited) return rateLimited;
 
     const { id } = await params;
     const body = await request.json();
@@ -367,6 +381,17 @@ export async function PUT(
       cacheDelete(`shop:v1:product:${encodeURIComponent(updated.slug)}`),
       cacheDeletePattern('shop:v1:products:*'),
     ]);
+    void triggerEventDrivenCatalogSync({ productIds: [updated.id], reason: 'legacy_product_update' });
+    void recordAdminProductAudit({
+      actorId: admin.adminId,
+      actionKey: 'ADMIN_PRODUCT_UPDATE',
+      risk: 'MEDIUM',
+      resourceId: updated.id,
+      beforeData: { name: existing.name, price: Number(existing.price) },
+      afterData: { name: updated.name, slug: updated.slug },
+      ip,
+      userAgent: request.headers.get('user-agent'),
+    });
 
     return NextResponse.json({
       success: true,
@@ -394,6 +419,14 @@ export async function DELETE(
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
     }
 
+    const ip = getTrustedClientIp(request);
+    const rateLimited = await enforceAdminProductRateLimit({
+      adminId: admin.adminId,
+      ip,
+      action: 'delete',
+    });
+    if (rateLimited) return rateLimited;
+
     const { id } = await params;
     const existing = await prisma.product.findFirst({
       where: { AND: [{ OR: [{ id }, { slug: id }] }, { deletedAt: null }] },
@@ -413,6 +446,17 @@ export async function DELETE(
       ]);
 
       const searchSyncQueued = await enqueueProductDelete(existing.id, 'admin product soft-delete legacy route');
+      void triggerEventDrivenCatalogSync({ productIds: [existing.id], reason: 'legacy_product_soft_delete' });
+      void recordAdminProductAudit({
+        actorId: admin.adminId,
+        actionKey: 'ADMIN_PRODUCT_SOFT_DELETE',
+        risk: 'HIGH',
+        resourceId: existing.id,
+        beforeData: { name: existing.name, slug: existing.slug, orderItemCount },
+        afterData: { archived: true },
+        ip,
+        userAgent: request.headers.get('user-agent'),
+      });
       void Promise.allSettled([
         cacheDelete(`shop:v1:product:${encodeURIComponent(id)}`),
         cacheDelete(`shop:v1:product:${encodeURIComponent(existing.id)}`),
@@ -425,6 +469,17 @@ export async function DELETE(
 
     await prisma.product.delete({ where: { id: existing.id } });
     const searchSyncQueued = await enqueueProductDelete(existing.id, 'admin product hard-delete legacy route');
+    void triggerEventDrivenCatalogSync({ productIds: [existing.id], reason: 'legacy_product_hard_delete' });
+    void recordAdminProductAudit({
+      actorId: admin.adminId,
+      actionKey: 'ADMIN_PRODUCT_HARD_DELETE',
+      risk: 'HIGH',
+      resourceId: existing.id,
+      beforeData: { name: existing.name, slug: existing.slug, orderItemCount: 0 },
+      afterData: { deleted: true },
+      ip,
+      userAgent: request.headers.get('user-agent'),
+    });
     void Promise.allSettled([
       cacheDelete(`shop:v1:product:${encodeURIComponent(id)}`),
       cacheDelete(`shop:v1:product:${encodeURIComponent(existing.id)}`),

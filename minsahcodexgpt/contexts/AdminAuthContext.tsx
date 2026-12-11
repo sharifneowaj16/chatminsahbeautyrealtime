@@ -16,9 +16,21 @@ export interface AdminUser {
   lastLogin?: Date;
 }
 
+export interface AdminLoginOptions {
+  totpCode?: string;
+  challengeToken?: string;
+}
+
+export interface AdminLoginResult {
+  success: boolean;
+  requiresTwoFactor?: boolean;
+  challengeToken?: string;
+  error?: string;
+}
+
 interface AdminAuthContextType {
   user: AdminUser | null;
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (email: string, password: string, options?: AdminLoginOptions) => Promise<AdminLoginResult>;
   logout: () => Promise<void>;
   isLoading: boolean;
   hasPermission: (permission: string) => boolean;
@@ -140,18 +152,33 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
     setUser(currentUser);
   }, [fetchCurrentUser]);
 
-  // Login function
-  const login = async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  // Login function (supports password + TOTP 2FA challenge)
+  const login = async (
+    email: string,
+    password: string,
+    options?: AdminLoginOptions,
+  ): Promise<AdminLoginResult> => {
     setIsLoading(true);
 
     try {
+      const payload = options?.challengeToken
+        ? {
+            challengeToken: options.challengeToken,
+            totpCode: options.totpCode ?? '',
+          }
+        : {
+            email,
+            password,
+            ...(options?.totpCode ? { totpCode: options.totpCode } : {}),
+          };
+
       const response = await fetch('/api/admin/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(payload),
       });
 
       let data: any = null;
@@ -167,10 +194,20 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      if (response.ok && data?.requiresTwoFactor && data?.challengeToken) {
+        setIsLoading(false);
+        return {
+          success: false,
+          requiresTwoFactor: true,
+          challengeToken: String(data.challengeToken),
+        };
+      }
+
       if (!response.ok) {
         setIsLoading(false);
         return {
           success: false,
+          requiresTwoFactor: Boolean(data?.requiresTwoFactor),
           error: data?.error || 'Login failed',
         };
       }

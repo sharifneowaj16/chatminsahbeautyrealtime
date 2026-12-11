@@ -38,6 +38,8 @@ export interface AdminOfferPayload {
     description: string;
     minSubtotal?: number;
     maxDiscount?: number;
+    usageLimit?: number | null;
+    perUserLimit?: number | null;
     allowOnBundles: boolean;
     isActive: boolean;
     startDate?: string | null;
@@ -251,6 +253,10 @@ export async function PUT(request: NextRequest) {
         const typeEnum = c.type === 'free_shipping' ? 'FREE_SHIPPING' : c.type === 'percentage' ? 'PERCENTAGE' : 'FIXED';
         const parsedStartDate = c.startDate && !isNaN(new Date(c.startDate).getTime()) ? new Date(c.startDate) : null;
         const parsedEndDate = c.endDate && !isNaN(new Date(c.endDate).getTime()) ? new Date(c.endDate) : null;
+        const rawUsageLimit = Number(c.usageLimit);
+        const parsedUsageLimit = Number.isFinite(rawUsageLimit) && rawUsageLimit > 0 ? Math.trunc(rawUsageLimit) : null;
+        const rawPerUserLimit = Number(c.perUserLimit);
+        const parsedPerUserLimit = Number.isFinite(rawPerUserLimit) && rawPerUserLimit > 0 ? Math.trunc(rawPerUserLimit) : 1;
         try {
           await prisma.coupon.upsert({
             where: { code: codeUpper },
@@ -261,6 +267,8 @@ export async function PUT(request: NextRequest) {
               value: Number(c.value) || 0,
               minPurchase: Number(c.minSubtotal) || 0,
               maxDiscount: Number(c.maxDiscount) || 0,
+              usageLimit: parsedUsageLimit,
+              perUserLimit: parsedPerUserLimit,
               startDate: parsedStartDate,
               endDate: parsedEndDate,
               isActive: couponsEnabled && (c.isActive !== false),
@@ -271,6 +279,8 @@ export async function PUT(request: NextRequest) {
               value: Number(c.value) || 0,
               minPurchase: Number(c.minSubtotal) || 0,
               maxDiscount: Number(c.maxDiscount) || 0,
+              usageLimit: parsedUsageLimit,
+              perUserLimit: parsedPerUserLimit,
               startDate: parsedStartDate,
               endDate: parsedEndDate,
               isActive: couponsEnabled && (c.isActive !== false),

@@ -7,14 +7,13 @@ export const dynamic = 'force-dynamic';
 const DEPRECATION_DATE = '2026-04-04';
 const REPLACEMENT_PATH = '/api/admin/inventory';
 
-function deprecatedResponse(request: NextRequest, id: string) {
-  const replacementUrl = new URL(REPLACEMENT_PATH, request.url);
-
+function deprecatedResponse(id: string) {
+  // Security: return relative path only so internal proxy/container hostnames in request.url are never reflected
   const response = NextResponse.json(
     {
       error: 'This inventory item endpoint has been deprecated.',
       deprecatedAt: DEPRECATION_DATE,
-      replacement: replacementUrl.toString(),
+      replacement: REPLACEMENT_PATH,
       replacementPayload: {
         ids: [id],
         action: 'add | remove | set | reorder',
@@ -31,9 +30,9 @@ function deprecatedResponse(request: NextRequest, id: string) {
 }
 
 export async function PATCH(
-  request: NextRequest,
+  _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  return deprecatedResponse(request, id);
+  return deprecatedResponse(id);
 }

@@ -1,18 +1,11 @@
 import crypto from 'crypto';
+import { getDomainSecretKey } from '@/lib/security/domain-secrets';
 
 const OTP_PREFIX = 'otp:';
 const RESET_PREFIX = 'reset:';
 
-function getPasswordResetSecret(): string {
-  const secret =
-    process.env.PASSWORD_RESET_TOKEN_SECRET?.trim() ||
-    process.env.NEXTAUTH_SECRET?.trim() ||
-    process.env.JWT_SECRET?.trim();
-  if (secret) return secret;
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('PASSWORD_RESET_TOKEN_SECRET, NEXTAUTH_SECRET, or JWT_SECRET must be set in production');
-  }
-  return 'minsah-password-reset-development-fallback-secret';
+function getPasswordResetSecret(): Buffer {
+  return getDomainSecretKey('password-reset');
 }
 
 function hmac(value: string): string {

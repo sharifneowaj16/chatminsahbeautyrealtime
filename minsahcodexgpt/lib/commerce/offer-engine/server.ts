@@ -16,7 +16,7 @@ export interface UniversalOfferServerConfig {
   couponsEnabled: boolean;
   freeDelivery: Required<FreeDeliveryThresholdConfig>;
   coupons: PromoRule[];
-  bundles: BundleConfig;
+  bundles: BundleConfig & { estimatedCostRatio: number };
   antiConflict: {
     strictAntiStacking: boolean;
     maxCartDiscountCap: number;

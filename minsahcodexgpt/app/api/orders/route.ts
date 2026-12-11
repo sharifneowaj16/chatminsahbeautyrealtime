@@ -4,6 +4,11 @@ import prisma from "@/lib/prisma";
 import { Prisma, OrderStatus } from "@/generated/prisma/client";
 import { getAuthenticatedUserId } from "@/app/api/auth/_utils";
 import { resolveOrCreateGuestCheckoutUser } from "@/lib/auth/guest-checkout-user";
+import {
+  buildOrderGuardErrorResponse,
+  checkOrderCreationIpRateLimit,
+  enforceGuestCodOrderGuard,
+} from "@/lib/security/cod-order-guard";
 import { generateDailyOrderNumber } from "@/lib/order-number";
 import { enqueueOrderTelegramNotification } from "@/lib/queue/orderTelegramQueue";
 import { readOrderAttribution } from "@/lib/tracking/order-attribution";
@@ -204,6 +209,12 @@ export async function POST(request: NextRequest) {
   } | null = null;
 
   try {
+    // 0. Per-IP burst rate limit before any guest user creation or heavy DB work
+    const ipGuard = await checkOrderCreationIpRateLimit(request);
+    if (!ipGuard.allowed) {
+      return buildOrderGuardErrorResponse(ipGuard);
+    }
+
     // 1. Resolve session (optional: guest checkout resolves/creates customer by phone)
     const authenticatedUserId = await getAuthenticatedUserId(request);
     const isAuthenticatedCheckout = Boolean(authenticatedUserId);
@@ -271,6 +282,7 @@ export async function POST(request: NextRequest) {
       expressAddressMode?: boolean;
       preserveCart?: boolean;
       checkoutFlow?: string;
+      otpProof?: string;
     };
     const {
       shippingCost = 0,
@@ -369,6 +381,18 @@ export async function POST(request: NextRequest) {
         attachGuestPaymentSessionCookie(replayRes, { orderId: existingOrder.id, userId });
       }
       return replayRes;
+    }
+
+    // 2b. Anti-abuse rate limit & pending COD velocity guard (runs after idempotency replay)
+    const codGuard = await enforceGuestCodOrderGuard({
+      ip: ipGuard.ip,
+      isAuthenticated: isAuthenticatedCheckout,
+      isCodOrder,
+      phone: addressData?.phoneNumber ?? addressData?.phone ?? null,
+      otpProof: typeof clientFields.otpProof === "string" ? clientFields.otpProof : null,
+    });
+    if (!codGuard.allowed) {
+      return buildOrderGuardErrorResponse(codGuard);
     }
 
     // 3. Fetch products & variants from DB — never trust client prices
@@ -1012,11 +1036,10 @@ export async function POST(request: NextRequest) {
         throw new Error("SHIPPING_ADDRESS_REQUIRED");
       }
 
-      if (couponValidation.couponId) {
+      if (couponValidation.code) {
         if (
           couponValidation.perUserLimit !== null &&
-          couponValidation.perUserLimit > 0 &&
-          couponValidation.code
+          couponValidation.perUserLimit > 0
         ) {
           const rawPhones = [
             customerForTracking?.phone,
@@ -1055,19 +1078,31 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const couponUpdate = await tx.coupon.updateMany({
-          where:
-            couponValidation.usageLimit !== null
-              ? {
-                  id: couponValidation.couponId,
-                  usageCount: { lt: couponValidation.usageLimit },
-                }
-              : { id: couponValidation.couponId },
-          data: { usageCount: { increment: 1 } },
-        });
+        if (couponValidation.couponId) {
+          const couponUpdate = await tx.coupon.updateMany({
+            where:
+              couponValidation.usageLimit !== null
+                ? {
+                    id: couponValidation.couponId,
+                    usageCount: { lt: couponValidation.usageLimit },
+                  }
+                : { id: couponValidation.couponId },
+            data: { usageCount: { increment: 1 } },
+          });
 
-        if (couponUpdate.count !== 1) {
-          throw new Error("COUPON_USAGE_LIMIT_REACHED");
+          if (couponUpdate.count !== 1) {
+            throw new Error("COUPON_USAGE_LIMIT_REACHED");
+          }
+        } else if (couponValidation.usageLimit !== null) {
+          const totalCouponUseCount = await tx.order.count({
+            where: {
+              couponCode: couponValidation.code,
+              status: { notIn: ["CANCELLED", "PAYMENT_EXPIRED"] },
+            },
+          });
+          if (totalCouponUseCount >= couponValidation.usageLimit) {
+            throw new Error("COUPON_USAGE_LIMIT_REACHED");
+          }
         }
       }
 

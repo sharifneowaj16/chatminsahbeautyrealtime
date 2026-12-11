@@ -23,6 +23,8 @@ export interface PromoRule {
    */
   allowOnBundles?: boolean;
   isActive?: boolean;
+  usageLimit?: number | null;
+  perUserLimit?: number | null;
   startDate?: string | Date | null;
   endDate?: string | Date | null;
   placements?: OfferPlacement[];
@@ -44,7 +46,8 @@ export interface BundleConfig {
   twoStepDiscountPercent: number;
   threeStepDiscountPercent: number;
   fourStepDiscountPercent: number;
-  estimatedCostRatio: number;
+  /** Internal cost ratio — server/admin only, never returned by public /api/offer-engine */
+  estimatedCostRatio?: number;
   inheritFreeDelivery?: boolean;
 }
 

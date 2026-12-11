@@ -5,6 +5,7 @@ import prisma from '@/lib/prisma';
 import { checkRateLimit, redis } from '@/lib/cache/redis';
 import { normalizeBangladeshPhoneNumber } from '@/lib/phone';
 import { isQsmsConfigured, sendQsmsMessage } from '@/lib/auth/qsms';
+import { getDomainSecretKey } from '@/lib/security/domain-secrets';
 
 export type PhoneOtpPurpose = 'signin' | 'signup';
 
@@ -32,19 +33,8 @@ export interface VerifiedOtpProofPayload {
 // Local dev fallback store ONLY when Redis is not connected
 const devMemoryProofStore = new Map<string, { payload: VerifiedOtpProofPayload; expiresAt: number }>();
 
-function getOtpHmacSecret(): string {
-  const secret =
-    process.env.OTP_TOKEN_SECRET?.trim() ||
-    process.env.NEXTAUTH_SECRET?.trim() ||
-    process.env.JWT_SECRET?.trim();
-
-  if (secret) return secret;
-
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('OTP_TOKEN_SECRET, NEXTAUTH_SECRET, or JWT_SECRET must be configured in production');
-  }
-
-  return 'dev-only-otp-hmac-secret-do-not-use-in-prod';
+function getOtpHmacSecret(): Buffer {
+  return getDomainSecretKey('phone-otp');
 }
 
 function sha256Hex(value: string): string {

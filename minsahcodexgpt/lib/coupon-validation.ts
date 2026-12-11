@@ -40,6 +40,15 @@ export class CouponValidationError extends Error {
   }
 }
 
+export const DEFAULT_OFFER_COUPON_PER_USER_LIMIT = 1;
+
+function toPositiveIntOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) return null;
+  return Math.trunc(parsed);
+}
+
 function toMoney(value: MoneyLike): number {
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
   if (typeof value === 'string') {
@@ -109,11 +118,26 @@ export async function validateCouponForOrder(params: {
     throw new CouponValidationError('Coupon is invalid or inactive', 'COUPON_NOT_FOUND');
   }
 
+  const configUsageLimit = toPositiveIntOrNull(matchedOfferRule?.usageLimit);
+  const configPerUserLimit = toPositiveIntOrNull(matchedOfferRule?.perUserLimit);
+
   // Fallback to Universal Offer Engine rule if not synced in relational table
   if (!coupon && matchedOfferRule) {
     if (matchedOfferRule.isActive === false) {
       throw new CouponValidationError('Coupon is invalid or inactive', 'COUPON_NOT_FOUND');
     }
+    const fallbackUsageLimit = configUsageLimit;
+    const fallbackPerUserLimit = configPerUserLimit ?? DEFAULT_OFFER_COUPON_PER_USER_LIMIT;
+    const fallbackUsageCount =
+      fallbackUsageLimit !== null
+        ? await params.prisma.order.count({
+            where: {
+              couponCode,
+              status: { notIn: ['CANCELLED', 'PAYMENT_EXPIRED'] },
+            },
+          })
+        : 0;
+
     coupon = {
       id: '',
       code: couponCode,
@@ -121,12 +145,19 @@ export async function validateCouponForOrder(params: {
       value: matchedOfferRule.value,
       minPurchase: matchedOfferRule.minSubtotal ?? 0,
       maxDiscount: matchedOfferRule.maxDiscount ?? 0,
-      usageLimit: null,
-      usageCount: 0,
-      perUserLimit: null,
+      usageLimit: fallbackUsageLimit,
+      usageCount: fallbackUsageCount,
+      perUserLimit: fallbackPerUserLimit,
       startDate: matchedOfferRule.startDate ? new Date(matchedOfferRule.startDate) : null,
       endDate: matchedOfferRule.endDate ? new Date(matchedOfferRule.endDate) : null,
       isActive: true,
+    };
+  } else if (coupon && matchedOfferRule) {
+    // Ensure Offer Engine coupons synced in DB without explicit limits cannot be reused infinitely
+    coupon = {
+      ...coupon,
+      usageLimit: coupon.usageLimit ?? configUsageLimit,
+      perUserLimit: coupon.perUserLimit ?? configPerUserLimit ?? DEFAULT_OFFER_COUPON_PER_USER_LIMIT,
     };
   }
 
@@ -168,7 +199,10 @@ export async function validateCouponForOrder(params: {
       new Set(rawPhones.flatMap((p) => getBangladeshPhoneVariations(p)))
     );
 
-    const userConditions: Prisma.OrderWhereInput[] = [{ userId: params.userId }];
+    const userConditions: Prisma.OrderWhereInput[] = [];
+    if (params.userId && params.userId.trim().length > 0) {
+      userConditions.push({ userId: params.userId.trim() });
+    }
     if (phoneCandidates.length > 0) {
       userConditions.push({
         shippingAddress: {
@@ -182,20 +216,22 @@ export async function validateCouponForOrder(params: {
       });
     }
 
-    const userUsageCount = await params.prisma.order.count({
-      where: {
-        couponCode: coupon.code,
-        status: { notIn: ['CANCELLED', 'PAYMENT_EXPIRED'] },
-        OR: userConditions,
-      },
-    });
+    if (userConditions.length > 0) {
+      const userUsageCount = await params.prisma.order.count({
+        where: {
+          couponCode: coupon.code,
+          status: { notIn: ['CANCELLED', 'PAYMENT_EXPIRED'] },
+          OR: userConditions,
+        },
+      });
 
-    if (userUsageCount >= coupon.perUserLimit) {
-      throw new CouponValidationError(
-        'Coupon usage limit reached for this account or phone number',
-        'COUPON_USER_LIMIT_REACHED',
-        409
-      );
+      if (userUsageCount >= coupon.perUserLimit) {
+        throw new CouponValidationError(
+          'Coupon usage limit reached for this account or phone number',
+          'COUPON_USER_LIMIT_REACHED',
+          409
+        );
+      }
     }
   }
 

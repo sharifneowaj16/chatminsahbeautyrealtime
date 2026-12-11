@@ -10,6 +10,7 @@ export const POPULAR_ORIGIN_COUNTRIES = [
   'Japan',
   'France',
   'Germany',
+  'Poland',
   'Canada',
   'Bangladesh',
   'Italy',

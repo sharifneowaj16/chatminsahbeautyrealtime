@@ -62,7 +62,10 @@ export async function GET(request: NextRequest) {
               vertical: 'commerce',
               product_count: canonical.items.length,
               invalid_item_count: canonical.invalidItems.length,
-              feed_url: `${(config.siteUrl || 'https://minsahbeauty.cloud').replace(/\/$/, '')}/api/meta/catalog/feed`,
+              feed_url: config.catalogFeedToken
+                ? `${(config.siteUrl || 'https://minsahbeauty.cloud').replace(/\/$/, '')}/api/meta/catalog/feed?token=${encodeURIComponent(config.catalogFeedToken)}`
+                : `${(config.siteUrl || 'https://minsahbeauty.cloud').replace(/\/$/, '')}/api/meta/catalog/feed`,
+              token_protected: Boolean(config.catalogFeedToken),
             },
           ],
           items: canonical.items,

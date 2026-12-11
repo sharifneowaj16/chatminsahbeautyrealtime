@@ -16,15 +16,22 @@ export const DELIVERY_CONFIG: DeliveryTierConfig = {
 };
 
 /**
- * Default Bundle Configuration
+ * Public-safe Default Bundle Configuration (excludes internal margin/cost ratio)
  */
-export const DEFAULT_BUNDLE_CONFIG: BundleConfig = {
+export const DEFAULT_PUBLIC_BUNDLE_CONFIG: Omit<BundleConfig, 'estimatedCostRatio'> = {
   enabled: true,
   twoStepDiscountPercent: 15,
   threeStepDiscountPercent: 25,
   fourStepDiscountPercent: 30,
-  estimatedCostRatio: 60,
   inheritFreeDelivery: true,
+};
+
+/**
+ * Default Bundle Configuration (server/admin only — includes internal cost ratio fallback)
+ */
+export const DEFAULT_BUNDLE_CONFIG: BundleConfig & { estimatedCostRatio: number } = {
+  ...DEFAULT_PUBLIC_BUNDLE_CONFIG,
+  estimatedCostRatio: 60,
 };
 
 /**

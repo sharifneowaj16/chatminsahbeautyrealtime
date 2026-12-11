@@ -89,7 +89,7 @@ export default function ProductsPage() {
   }, [fetchProducts]);
 
   const deleteProductById = async (productId: string) => {
-    await adminFetchJson<{ success: boolean; archived?: boolean }>(`/api/admin/products/${productId}`, {
+    return adminFetchJson<{ success: boolean; archived?: boolean }>(`/api/admin/products/${productId}`, {
       method: 'DELETE',
     });
   };
@@ -117,14 +117,29 @@ export default function ProductsPage() {
     setDeleteModal((prev) => ({ ...prev, isDeleting: true }));
     try {
       if (deleteModal.isBulk) {
+        let archivedCount = 0;
+        let hardDeletedCount = 0;
         for (const productId of selectedProducts) {
-          await deleteProductById(productId);
+          const res = await deleteProductById(productId);
+          if (res?.archived) archivedCount++;
+          else hardDeletedCount++;
         }
-        pushToast({ tone: 'success', description: `Successfully deleted ${selectedProducts.length} products` });
+        const summaryParts: string[] = [];
+        if (archivedCount > 0) summaryParts.push(`${archivedCount} archived`);
+        if (hardDeletedCount > 0) summaryParts.push(`${hardDeletedCount} permanently deleted`);
+        pushToast({
+          tone: 'success',
+          description: `Processed ${selectedProducts.length} products (${summaryParts.join(', ')})`,
+        });
         setSelectedProducts([]);
       } else if (deleteModal.productId) {
-        await deleteProductById(deleteModal.productId);
-        pushToast({ tone: 'success', description: 'Product successfully deleted' });
+        const res = await deleteProductById(deleteModal.productId);
+        pushToast({
+          tone: 'success',
+          description: res?.archived
+            ? 'Product archived (has order history)'
+            : 'Product permanently deleted',
+        });
         setSelectedProducts((prev) => prev.filter((id) => id !== deleteModal.productId));
       }
       setDeleteModal({ isOpen: false });

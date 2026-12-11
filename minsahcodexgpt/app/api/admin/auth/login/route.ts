@@ -5,75 +5,220 @@ import { generateAdminTokenPair } from '@/lib/auth/jwt';
 import { checkRateLimit } from '@/lib/cache/redis';
 import { hashAdminRefreshToken } from '@/lib/auth/admin-refresh-token';
 import { getTrustedClientIp } from '@/lib/security/client-ip';
+import {
+  createAdminTwoFactorChallengeToken,
+  getAdminTwoFactorState,
+  verifyAdminTwoFactorChallengeToken,
+  verifyAdminTwoFactorCode,
+} from '@/lib/auth/admin-totp';
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { email, password } = body;
+    const body = (await request.json().catch(() => null)) as {
+      email?: string;
+      password?: string;
+      totpCode?: string;
+      challengeToken?: string;
+    } | null;
 
-    // Validate input
-    if (!email || !password) {
-      return NextResponse.json(
-        { error: 'Email and password are required' },
-        { status: 400 }
-      );
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     }
 
-    const normalizedEmail = email.toLowerCase().trim();
-
-    // Rate limiting - per trusted IP and per email (15-minute window)
     const ip = getTrustedClientIp(request);
-    const [ipRateLimit, emailRateLimit] = await Promise.all([
-      checkRateLimit(`admin-login:ip:${ip}`, 5, 900),
-      checkRateLimit(`admin-login:email:${normalizedEmail}`, 8, 900),
-    ]);
+    const totpCode = typeof body.totpCode === 'string' ? body.totpCode.trim() : '';
+    const challengeToken = typeof body.challengeToken === 'string' ? body.challengeToken.trim() : '';
 
-    if (!ipRateLimit.allowed || !emailRateLimit.allowed) {
-      const resetIn = Math.max(ipRateLimit.resetIn, emailRateLimit.resetIn, 60);
-      return NextResponse.json(
-        {
-          error: 'Too many login attempts. Please try again later.',
-          retryAfter: resetIn,
-        },
-        {
-          status: 429,
-          headers: {
-            'Retry-After': resetIn.toString(),
+    let admin: Awaited<ReturnType<typeof prisma.adminUser.findUnique>> = null;
+
+    // Step 2 path: completing an active 2FA challenge with challengeToken + totpCode
+    if (challengeToken) {
+      const challengeRateLimit = await checkRateLimit(`admin-2fa:ip:${ip}`, 10, 900);
+      if (!challengeRateLimit.allowed) {
+        const resetIn = Math.max(challengeRateLimit.resetIn, 60);
+        return NextResponse.json(
+          {
+            error: 'Too many verification attempts. Please try again later.',
+            retryAfter: resetIn,
           },
+          { status: 429, headers: { 'Retry-After': resetIn.toString() } },
+        );
+      }
+
+      const verifiedChallenge = verifyAdminTwoFactorChallengeToken({
+        token: challengeToken,
+        ip,
+      });
+      if (!verifiedChallenge.ok) {
+        return NextResponse.json(
+          { error: verifiedChallenge.error, code: 'INVALID_2FA_CHALLENGE' },
+          { status: 401 },
+        );
+      }
+
+      admin = await prisma.adminUser.findUnique({
+        where: { id: verifiedChallenge.adminId },
+      });
+
+      if (!admin || admin.status !== 'ACTIVE') {
+        return NextResponse.json(
+          { error: 'Your account is unavailable or suspended' },
+          { status: 403 },
+        );
+      }
+
+      const admin2faLimit = await checkRateLimit(`admin-2fa:admin:${admin.id}`, 5, 900);
+      if (!admin2faLimit.allowed) {
+        const resetIn = Math.max(admin2faLimit.resetIn, 60);
+        return NextResponse.json(
+          {
+            error: 'Too many invalid 2FA attempts. Please wait before trying again.',
+            retryAfter: resetIn,
+          },
+          { status: 429, headers: { 'Retry-After': resetIn.toString() } },
+        );
+      }
+
+      const codeResult = await verifyAdminTwoFactorCode({
+        adminId: admin.id,
+        adminRole: admin.role,
+        code: totpCode,
+      });
+      if (!codeResult.ok) {
+        return NextResponse.json(
+          {
+            error: codeResult.error,
+            code: 'INVALID_2FA_CODE',
+            requiresTwoFactor: true,
+          },
+          { status: 401 },
+        );
+      }
+    } else {
+      // Step 1 path: email + password (+ optional totpCode in a single request)
+      const { email, password } = body;
+
+      if (!email || !password) {
+        return NextResponse.json(
+          { error: 'Email and password are required' },
+          { status: 400 },
+        );
+      }
+
+      const normalizedEmail = email.toLowerCase().trim();
+
+      // Rate limiting - per trusted IP and per email (15-minute window)
+      const [ipRateLimit, emailRateLimit] = await Promise.all([
+        checkRateLimit(`admin-login:ip:${ip}`, 5, 900),
+        checkRateLimit(`admin-login:email:${normalizedEmail}`, 8, 900),
+      ]);
+
+      if (!ipRateLimit.allowed || !emailRateLimit.allowed) {
+        const resetIn = Math.max(ipRateLimit.resetIn, emailRateLimit.resetIn, 60);
+        return NextResponse.json(
+          {
+            error: 'Too many login attempts. Please try again later.',
+            retryAfter: resetIn,
+          },
+          {
+            status: 429,
+            headers: {
+              'Retry-After': resetIn.toString(),
+            },
+          },
+        );
+      }
+
+      admin = await prisma.adminUser.findUnique({
+        where: { email: normalizedEmail },
+      });
+
+      if (!admin) {
+        return NextResponse.json(
+          { error: 'Invalid email or password' },
+          { status: 401 },
+        );
+      }
+
+      if (admin.status !== 'ACTIVE') {
+        return NextResponse.json(
+          { error: 'Your account has been suspended' },
+          { status: 403 },
+        );
+      }
+
+      const isValid = await verifyPassword(password, admin.passwordHash);
+      if (!isValid) {
+        return NextResponse.json(
+          { error: 'Invalid email or password' },
+          { status: 401 },
+        );
+      }
+
+      // Check Two-Factor Authentication requirement
+      const twoFactorState = await getAdminTwoFactorState(admin.id, admin.role);
+
+      if (twoFactorState.enabled) {
+        if (!totpCode) {
+          const nextChallengeToken = createAdminTwoFactorChallengeToken({
+            adminId: admin.id,
+            email: admin.email,
+            ip,
+          });
+          return NextResponse.json(
+            {
+              success: false,
+              requiresTwoFactor: true,
+              challengeToken: nextChallengeToken,
+              message: 'Enter the 6-digit code from your authenticator app.',
+            },
+            { status: 200, headers: { 'Cache-Control': 'no-store' } },
+          );
         }
-      );
+
+        const admin2faLimit = await checkRateLimit(`admin-2fa:admin:${admin.id}`, 5, 900);
+        if (!admin2faLimit.allowed) {
+          const resetIn = Math.max(admin2faLimit.resetIn, 60);
+          return NextResponse.json(
+            {
+              error: 'Too many invalid 2FA attempts. Please wait before trying again.',
+              retryAfter: resetIn,
+            },
+            { status: 429, headers: { 'Retry-After': resetIn.toString() } },
+          );
+        }
+
+        const codeResult = await verifyAdminTwoFactorCode({
+          adminId: admin.id,
+          adminRole: admin.role,
+          code: totpCode,
+        });
+        if (!codeResult.ok) {
+          return NextResponse.json(
+            {
+              error: codeResult.error,
+              code: 'INVALID_2FA_CODE',
+              requiresTwoFactor: true,
+            },
+            { status: 401 },
+          );
+        }
+      } else if (
+        process.env.ADMIN_REQUIRE_2FA_FOR_OWNER === 'true' &&
+        admin.role === 'SUPER_ADMIN'
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              'Two-factor authentication is mandatory for owner accounts. Configure ADMIN_OWNER_TOTP_SECRET or enroll 2FA.',
+            code: 'ADMIN_2FA_REQUIRED',
+          },
+          { status: 403 },
+        );
+      }
     }
 
-    // Find admin user
-    const admin = await prisma.adminUser.findUnique({
-      where: { email: normalizedEmail },
-    });
-
-    if (!admin) {
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      );
-    }
-
-    if (admin.status !== 'ACTIVE') {
-      return NextResponse.json(
-        { error: 'Your account has been suspended' },
-        { status: 403 }
-      );
-    }
-
-    // Verify password
-    const isValid = await verifyPassword(password, admin.passwordHash);
-
-    if (!isValid) {
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      );
-    }
-
-    // Generate tokens
+    // Generate tokens only after password (+ 2FA when enabled) have succeeded
     const { accessToken, refreshToken } = await generateAdminTokenPair({
       adminId: admin.id,
       email: admin.email,
@@ -144,7 +289,7 @@ export async function POST(request: NextRequest) {
     console.error('Admin login error:', error);
     return NextResponse.json(
       { error: 'An unexpected error occurred' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

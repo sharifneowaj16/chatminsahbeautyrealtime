@@ -87,14 +87,16 @@ export default function CartDrawer({
     }
   };
 
-  const handleApplyCoupon = (codeToUse?: string) => {
+  const handleApplyCoupon = async (codeToUse?: string) => {
     const code = codeToUse || couponInput;
-    if (!code.trim()) return;
+    if (!code.trim() || couponLoading) return;
     setCouponLoading(true);
     try {
-      applyPromoCode(code, availableCoupons);
-      setCouponInput("");
-      setIsPromoExpanded(false);
+      const applied = await applyPromoCode(code);
+      if (applied) {
+        setCouponInput("");
+        setIsPromoExpanded(false);
+      }
     } finally {
       setCouponLoading(false);
     }
