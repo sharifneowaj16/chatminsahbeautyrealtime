@@ -2,9 +2,16 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { listAllObjects, deleteFile, uploadMediaFile, validateImageUpload } from '@/lib/storage/minio';
 import { requireAdminUploadPermission, CONTENT_UPLOAD_PERMISSIONS } from '@/lib/auth/upload-route-guard';
+import {
+  enforceUploadPreconditions,
+  isAllowedManagedMediaKey,
+  validateImageBuffer,
+} from '@/lib/security/upload-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
 
 // GET /api/media - List all files in MinIO
 export async function GET(request: NextRequest) {
@@ -43,6 +50,14 @@ export async function POST(request: NextRequest) {
   const guard = await requireAdminUploadPermission(request, CONTENT_UPLOAD_PERMISSIONS);
   if (guard) return guard;
 
+  const preconditionError = await enforceUploadPreconditions(request, {
+    scope: 'admin-media',
+    maxFileBytes: MAX_MEDIA_BYTES,
+    maxRequests: 60,
+    windowSeconds: 300,
+  });
+  if (preconditionError) return preconditionError;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
@@ -57,7 +72,12 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await uploadMediaFile(buffer, file.name, file.type);
+    const signatureCheck = validateImageBuffer(buffer, 10);
+    if (!signatureCheck.valid) {
+      return NextResponse.json({ error: signatureCheck.error }, { status: 400 });
+    }
+
+    const result = await uploadMediaFile(buffer, file.name, signatureCheck.mimeType);
 
     return NextResponse.json({
       success: true,
@@ -66,8 +86,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Media upload error:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: 'Upload failed', detail: message }, { status: 500 });
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }
 
@@ -82,6 +101,10 @@ export async function DELETE(request: NextRequest) {
 
     if (!key) {
       return NextResponse.json({ error: 'File key is required' }, { status: 400 });
+    }
+
+    if (!isAllowedManagedMediaKey(key)) {
+      return NextResponse.json({ error: 'Invalid or protected file key' }, { status: 400 });
     }
 
     await deleteFile(key);

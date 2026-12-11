@@ -3,10 +3,11 @@ import type { NextRequest } from 'next/server';
 import { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import {
-  adminUnauthorizedResponse,
-  getVerifiedAdmin,
   parseNonNegativeInt,
+  requireAdminMutationPermission,
+  requireAdminPermission,
 } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { triggerEventDrivenCatalogSync } from '@/lib/meta-platform/domains/catalog/event-sync';
 
 export const runtime = 'nodejs';
@@ -339,10 +340,11 @@ async function getPurchaseOrders() {
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_VIEW
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
@@ -475,10 +477,11 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { admin, response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_EDIT
+    );
+    if (response) return response;
 
     const body = await request.json();
     const ids = Array.isArray(body.ids)

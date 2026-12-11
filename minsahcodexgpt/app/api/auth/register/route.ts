@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { hashPassword, validatePassword } from '@/lib/auth/password';
 import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 import { createLogger } from '@/lib/logger';
 import {
   getBangladeshPhoneVariations,
@@ -27,10 +28,7 @@ function generateCryptoReferralCode(): string {
 }
 
 export async function POST(request: NextRequest) {
-  const ip =
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    'unknown';
+  const ip = getTrustedClientIp(request);
 
   try {
     const rateLimit = await checkRateLimit(`register:ip:${ip}`, RATE_LIMIT_MAX, RATE_LIMIT_WINDOW);

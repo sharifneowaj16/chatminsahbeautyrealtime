@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { Prisma } from '@/generated/prisma/client';
 
 export const dynamic = 'force-dynamic';
@@ -9,14 +13,11 @@ export const dynamic = 'force-dynamic';
 // Query params: search, status, role, sortBy, sortOrder, page, limit
 export async function GET(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.CUSTOMERS_VIEW
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const search    = searchParams.get('search') || '';
@@ -169,14 +170,11 @@ export async function GET(request: NextRequest) {
 // POST /api/admin/customers
 export async function POST(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload || !['SUPER_ADMIN', 'ADMIN'].includes(payload.role)) {
-      return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.CUSTOMERS_EDIT
+    );
+    if (response) return response;
 
     const body = await request.json();
     const { firstName, lastName, email, phone } = body;

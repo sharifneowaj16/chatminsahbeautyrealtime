@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import { getAdminRefreshTokenLookupCandidates } from '@/lib/auth/admin-refresh-token';
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,7 +11,7 @@ export async function POST(request: NextRequest) {
     // Revoke refresh token in database if it exists
     if (refreshToken) {
       await prisma.adminRefreshToken.updateMany({
-        where: { token: refreshToken },
+        where: { token: { in: getAdminRefreshTokenLookupCandidates(refreshToken) } },
         data: { revoked: true },
       });
     }

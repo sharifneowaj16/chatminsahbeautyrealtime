@@ -1,19 +1,40 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { uploadBrandLogo, validateImageUpload } from '@/lib/storage/minio';
+import {
+  uploadBrandLogo,
+  validateImageUpload,
+} from '@/lib/storage/minio';
 import { requireAdminUploadPermission, CATALOG_MEDIA_UPLOAD_PERMISSIONS } from '@/lib/auth/upload-route-guard';
+import {
+  enforceUploadPreconditions,
+  sanitizeUploadId,
+  validateImageBuffer,
+} from '@/lib/security/upload-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   const guard = await requireAdminUploadPermission(request, CATALOG_MEDIA_UPLOAD_PERMISSIONS);
   if (guard) return guard;
 
+  const preconditionError = await enforceUploadPreconditions(request, {
+    scope: 'upload-brand',
+    maxFileBytes: MAX_UPLOAD_BYTES,
+    maxRequests: 60,
+    windowSeconds: 300,
+  });
+  if (preconditionError) return preconditionError;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const brandId = (formData.get('brandId') as string) || 'general';
+    const brandId = sanitizeUploadId(
+      formData.get('brandId') as string | null,
+      'general'
+    );
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -25,7 +46,12 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await uploadBrandLogo(buffer, brandId, file.name, file.type);
+    const signatureCheck = validateImageBuffer(buffer, 10);
+    if (!signatureCheck.valid) {
+      return NextResponse.json({ error: signatureCheck.error }, { status: 400 });
+    }
+
+    const result = await uploadBrandLogo(buffer, brandId, file.name, signatureCheck.mimeType);
 
     return NextResponse.json({
       success: true,
@@ -34,7 +60,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Brand logo upload error:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: 'Upload failed', detail: message }, { status: 500 });
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }

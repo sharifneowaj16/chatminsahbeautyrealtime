@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
-import {
-  adminUnauthorizedResponse,
-  getVerifiedAdmin,
-} from '@/app/api/admin/_utils';
+import { requireAdminPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,10 +12,11 @@ export async function GET(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_VIEW
+    );
+    if (response) return response;
     const { id } = await context.params;
 
     const po = await prisma.purchaseOrder.findUnique({

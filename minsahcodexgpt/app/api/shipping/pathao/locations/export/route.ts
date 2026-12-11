@@ -1,4 +1,6 @@
 import { NextRequest } from 'next/server';
+import { requireAdminPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import {
   fetchPathaoAreas,
   fetchPathaoCities,
@@ -340,6 +342,12 @@ function createFlatLocationStream() {
 }
 
 export async function GET(request: NextRequest) {
+  const { response: authResponse } = await requireAdminPermission(
+    request,
+    ADMIN_PERMISSIONS.ORDERS_VIEW
+  );
+  if (authResponse) return authResponse;
+
   const url = new URL(request.url);
   const flat = url.searchParams.get('flat') === '1';
   const type = (url.searchParams.get('type') ?? 'all') as ExportType;

@@ -94,16 +94,59 @@ async function downloadAndStoreAttachment(
     };
   }
 
-  const response = await fetch(attachment.externalUrl, {
-    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+  let parsedExternalUrl: URL;
+  try {
+    parsedExternalUrl = new URL(attachment.externalUrl);
+  } catch {
+    throw new Error('Invalid attachment URL');
+  }
+  const hostLower = parsedExternalUrl.hostname.toLowerCase();
+  const isPrivateHost =
+    hostLower === 'localhost' ||
+    hostLower.endsWith('.local') ||
+    hostLower.endsWith('.internal') ||
+    /^127\./.test(hostLower) ||
+    /^10\./.test(hostLower) ||
+    /^192\.168\./.test(hostLower) ||
+    /^169\.254\./.test(hostLower) ||
+    /^172\.(1[6-9]|2\d|3[0-1])\./.test(hostLower) ||
+    hostLower === '::1';
+  const isSafeSocialAttachmentUrl =
+    parsedExternalUrl.protocol === 'https:' && !isPrivateHost;
+  if (!isSafeSocialAttachmentUrl) {
+    throw new Error('Blocked unsafe attachment URL');
+  }
+
+  const isMetaApiHost =
+    hostLower === 'graph.facebook.com' ||
+    hostLower.endsWith('.facebook.com') ||
+    hostLower.endsWith('.fbcdn.net') ||
+    hostLower.endsWith('.fbsbx.com') ||
+    hostLower.endsWith('.cdninstagram.com');
+
+  const response = await fetch(parsedExternalUrl.toString(), {
+    headers:
+      accessToken && isMetaApiHost
+        ? { Authorization: `Bearer ${accessToken}` }
+        : undefined,
     cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (!response.ok) {
     throw new Error(`Failed to download attachment: ${response.status}`);
   }
 
+  const MAX_SOCIAL_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+  const declaredLen = Number.parseInt(response.headers.get('content-length') || '0', 10);
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_SOCIAL_ATTACHMENT_BYTES) {
+    throw new Error('Attachment exceeds maximum allowed size');
+  }
+
   const arrayBuffer = await response.arrayBuffer();
+  if (arrayBuffer.byteLength > MAX_SOCIAL_ATTACHMENT_BYTES) {
+    throw new Error('Attachment exceeds maximum allowed size');
+  }
   const buffer = Buffer.from(arrayBuffer);
   const contentType = response.headers.get('content-type') || attachment.mimeType || 'application/octet-stream';
   const extension = inferExtension(attachment.fileName, contentType, attachment.externalUrl);

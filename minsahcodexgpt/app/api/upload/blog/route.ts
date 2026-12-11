@@ -1,19 +1,40 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { uploadBlogImage, validateImageUpload } from '@/lib/storage/minio';
+import {
+  uploadBlogImage,
+  validateImageUpload,
+} from '@/lib/storage/minio';
 import { requireAdminUploadPermission, CONTENT_UPLOAD_PERMISSIONS } from '@/lib/auth/upload-route-guard';
+import {
+  enforceUploadPreconditions,
+  sanitizeUploadId,
+  validateImageBuffer,
+} from '@/lib/security/upload-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   const guard = await requireAdminUploadPermission(request, CONTENT_UPLOAD_PERMISSIONS);
   if (guard) return guard;
 
+  const preconditionError = await enforceUploadPreconditions(request, {
+    scope: 'upload-blog',
+    maxFileBytes: MAX_UPLOAD_BYTES,
+    maxRequests: 60,
+    windowSeconds: 300,
+  });
+  if (preconditionError) return preconditionError;
+
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const blogId = (formData.get('blogId') as string) || `post-${Date.now()}`;
+    const blogId = sanitizeUploadId(
+      formData.get('blogId') as string | null,
+      `post-${Date.now()}`
+    );
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -25,7 +46,12 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
-    const result = await uploadBlogImage(buffer, blogId, file.name, file.type);
+    const signatureCheck = validateImageBuffer(buffer, 10);
+    if (!signatureCheck.valid) {
+      return NextResponse.json({ error: signatureCheck.error }, { status: 400 });
+    }
+
+    const result = await uploadBlogImage(buffer, blogId, file.name, signatureCheck.mimeType);
 
     return NextResponse.json({
       success: true,
@@ -34,7 +60,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Blog image upload error:', error);
-    const message = error instanceof Error ? error.message : String(error);
-    return NextResponse.json({ error: 'Upload failed', detail: message }, { status: 500 });
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }

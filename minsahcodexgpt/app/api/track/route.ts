@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { buildUnifiedCourierTracking } from '@/lib/courier-tracking';
 import { Prisma } from '@/generated/prisma/client';
+import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 
 export const dynamic = 'force-dynamic';
 
@@ -49,6 +51,15 @@ async function findTrackingOrder(where: Prisma.OrderWhereInput) {
 }
 
 export async function GET(request: NextRequest) {
+  const ip = getTrustedClientIp(request);
+  const rateLimit = await checkRateLimit(`track:ip:${ip}`, 30, 300);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { found: false, error: 'Too many tracking requests. Please try again shortly.' },
+      { status: 429, headers: { 'Retry-After': String(rateLimit.resetIn) } }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const trackingCode = searchParams.get('code')?.trim();
   const orderNumber = searchParams.get('order')?.trim();
@@ -65,6 +76,9 @@ export async function GET(request: NextRequest) {
     let order: Awaited<ReturnType<typeof findTrackingOrder>> | null = null;
 
     if (trackingCode) {
+      if (trackingCode.length < 5) {
+        return NextResponse.json({ found: false, error: 'Order not found' }, { status: 404 });
+      }
       order = await findTrackingOrder({
         OR: [
           { trackingNumber: trackingCode },
@@ -76,14 +90,21 @@ export async function GET(request: NextRequest) {
       });
     } else if (orderNumber && phone) {
       const normalizedPhone = normalizePhone(phone);
+      if (normalizedPhone.length < 10) {
+        return NextResponse.json(
+          { found: false, error: 'Provide a valid 10 or 11-digit phone number' },
+          { status: 400 }
+        );
+      }
+      const targetLast10 = normalizedPhone.slice(-10);
       order = await findTrackingOrder({ orderNumber });
 
       if (order) {
         const addressPhone = normalizePhone(order.shippingAddress?.phone ?? '');
         const userPhone = normalizePhone(order.user?.phone ?? '');
         const phoneMatches =
-          addressPhone.endsWith(normalizedPhone.slice(-10)) ||
-          userPhone.endsWith(normalizedPhone.slice(-10));
+          (addressPhone.length >= 10 && addressPhone.slice(-10) === targetLast10) ||
+          (userPhone.length >= 10 && userPhone.slice(-10) === targetLast10);
 
         if (!phoneMatches) {
           order = null;

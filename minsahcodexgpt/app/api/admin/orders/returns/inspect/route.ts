@@ -3,7 +3,11 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { recordStockMovement } from '@/lib/inventory/stock-service';
 
 export const dynamic = 'force-dynamic';
@@ -11,15 +15,11 @@ export const dynamic = 'force-dynamic';
 // GET: Fetch pending vendor defect claims awaiting runner supplier exchange
 export async function GET(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_VIEW
+    );
+    if (response) return response;
 
     // Find all stock movements of type VENDOR_DEFECT_CLAIM
     const defectClaims = await prisma.stockMovement.findMany({
@@ -111,15 +111,11 @@ export async function GET(request: NextRequest) {
 // POST: Inspect return or resolve vendor defect exchange
 export async function POST(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
+    const { admin: payload, response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_PROCESS
+    );
+    if (response) return response;
 
     const body = await request.json();
     const { orderId, orderItemId, condition, returnReason, adminNotes, action, productId, exchangeQty = 1 } = body;

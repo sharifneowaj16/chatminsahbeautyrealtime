@@ -2,7 +2,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export async function PUT(
   request: NextRequest,
@@ -11,13 +12,11 @@ export async function PUT(
   try {
     const { id } = await context.params;
 
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken)
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload)
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.SHORTLIST_MANAGE
+    );
+    if (response) return response;
 
     const body = await request.json();
     const { purchased, purchasedAt, priority, notes } = body;

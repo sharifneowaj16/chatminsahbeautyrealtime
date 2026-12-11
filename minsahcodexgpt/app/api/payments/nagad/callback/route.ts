@@ -36,12 +36,11 @@ function normalizeNagadStatusFromResult(result: NagadGatewayResult) {
   return statusCode ? 'failed' : 'unknown';
 }
 
-function getNagadAmount(result: NagadGatewayResult, fallback: unknown) {
+function getNagadAmount(result: NagadGatewayResult) {
   return (
     decimalToNumber(result.amount) ||
     decimalToNumber(result.paymentAmount) ||
-    decimalToNumber(result.totalAmount) ||
-    decimalToNumber(fallback)
+    decimalToNumber(result.totalAmount)
   );
 }
 
@@ -93,6 +92,21 @@ async function handleNagadCallback(request: NextRequest) {
   }
 
   if (callbackStatus === 'cancelled' || callbackStatus === 'failed') {
+    const matchingPayment = await prisma.payment.findFirst({
+      where: {
+        orderId: order.id,
+        gateway: 'nagad',
+        gatewayTransactionId: paymentReferenceId,
+      },
+      select: { id: true },
+    });
+    if (!matchingPayment) {
+      return NextResponse.redirect(
+        buildOrderConfirmedUrl(request, order.orderNumber, callbackStatus),
+        { status: 303 }
+      );
+    }
+
     return redirectViaVerifiedPaymentRoute(
       request,
       {
@@ -120,7 +134,7 @@ async function handleNagadCallback(request: NextRequest) {
         gateway: 'nagad',
         transactionId: getNagadTransactionId(verification, paymentReferenceId),
         gatewayTransactionId: paymentReferenceId,
-        amount: getNagadAmount(verification, order.total),
+        amount: getNagadAmount(verification),
         currency: getNagadCurrency(verification),
         status,
         rawStatus: String(

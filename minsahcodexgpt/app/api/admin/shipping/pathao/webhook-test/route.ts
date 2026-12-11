@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { adminUnauthorizedResponse, getVerifiedAdmin } from '@/app/api/admin/_utils';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
+import { secureCompareText } from '@/lib/security/request-secret';
 import { getPathaoBaseUrl } from '@/lib/pathao';
 import {
   getPathaoWebhookCallbackUrl,
@@ -10,6 +15,10 @@ export const dynamic = 'force-dynamic';
 
 function configStatus(request: NextRequest) {
   const integrationSecret = getPathaoWebhookIntegrationSecret();
+  const webhookSecret = process.env.PATHAO_WEBHOOK_SECRET?.trim() || '';
+  const secretsDistinct =
+    Boolean(integrationSecret && webhookSecret) &&
+    !secureCompareText(integrationSecret, webhookSecret);
 
   return {
     callbackUrl: getPathaoWebhookCallbackUrl(request.nextUrl.origin),
@@ -21,26 +30,35 @@ function configStatus(request: NextRequest) {
         process.env.PATHAO_PASSWORD
     ),
     storeConfigured: Boolean(process.env.PATHAO_STORE_ID),
-    webhookSecretConfigured: Boolean(process.env.PATHAO_WEBHOOK_SECRET?.trim()),
+    webhookSecretConfigured: Boolean(webhookSecret),
     integrationSecretConfigured: Boolean(integrationSecret),
-    requiredIntegrationSecret: integrationSecret,
+    secretsDistinct,
   };
 }
 
 export async function GET(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request);
-  if (!admin) return adminUnauthorizedResponse();
+  const { response } = await requireAdminPermission(
+    request,
+    ADMIN_PERMISSIONS.SETTINGS_VIEW
+  );
+  if (response) return response;
 
   return NextResponse.json(configStatus(request));
 }
 
 export async function POST(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request);
-  if (!admin) return adminUnauthorizedResponse();
+  const { response: authResponse } = await requireAdminMutationPermission(
+    request,
+    ADMIN_PERMISSIONS.SETTINGS_EDIT
+  );
+  if (authResponse) return authResponse;
 
   const status = configStatus(request);
+  const integrationSecret = getPathaoWebhookIntegrationSecret();
+  const webhookSecret = process.env.PATHAO_WEBHOOK_SECRET?.trim() || '';
+
   try {
-    if (!status.requiredIntegrationSecret) {
+    if (!integrationSecret) {
       return NextResponse.json(
         {
           ...status,
@@ -53,9 +71,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (webhookSecret) {
+      headers['X-PATHAO-Signature'] = webhookSecret;
+    }
+
     const response = await fetch(status.callbackUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({ event: 'webhook_integration' }),
       cache: 'no-store',
     });
@@ -64,9 +87,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ...status,
       test: {
-        ok: response.status === 202 && headerValue === status.requiredIntegrationSecret,
+        ok: response.status === 202 && secureCompareText(headerValue, integrationSecret),
         status: response.status,
-        headerMatched: headerValue === status.requiredIntegrationSecret,
+        headerMatched: secureCompareText(headerValue, integrationSecret),
       },
     });
   } catch (error) {

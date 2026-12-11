@@ -21,7 +21,7 @@ export async function GET(
 
     const order = await prisma.order.findFirst({
       where: {
-        OR: [
+        AND: [
           { id: tokenResult.orderId },
           { orderNumber: tokenResult.orderNumber },
         ],

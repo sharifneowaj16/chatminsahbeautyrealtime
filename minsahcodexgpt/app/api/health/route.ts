@@ -36,7 +36,7 @@ async function checkDatabase(): Promise<ServiceHealth> {
     logger.error('Database health check failed', error);
     return {
       status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Connection failed',
+      error: 'Service unavailable',
     };
   }
 }
@@ -45,7 +45,7 @@ async function checkRedis(): Promise<ServiceHealth> {
   if (!redis) {
     return {
       status: 'unhealthy',
-      error: 'Redis client not initialized',
+      error: 'Service unavailable',
     };
   }
   const start = Date.now();
@@ -59,7 +59,7 @@ async function checkRedis(): Promise<ServiceHealth> {
     logger.error('Redis health check failed', error);
     return {
       status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Connection failed',
+      error: 'Service unavailable',
     };
   }
 }
@@ -78,7 +78,7 @@ async function checkMinio(): Promise<ServiceHealth> {
     logger.error('MinIO health check failed', error);
     return {
       status: 'unhealthy',
-      error: error instanceof Error ? error.message : 'Connection failed',
+      error: 'Service unavailable',
     };
   }
 }

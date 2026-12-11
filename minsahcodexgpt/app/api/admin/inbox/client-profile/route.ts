@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { adminUnauthorizedResponse, getVerifiedAdmin } from '@/app/api/admin/_utils';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,8 +31,11 @@ const EMPTY_PROFILE: Omit<ClientProfile, 'platform' | 'participantId'> = {
 };
 
 export async function GET(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request);
-  if (!admin) return adminUnauthorizedResponse();
+  const { response } = await requireAdminPermission(
+    request,
+    ADMIN_PERMISSIONS.META_SOCIAL_VIEW
+  );
+  if (response) return response;
 
   const { searchParams } = new URL(request.url);
   const platform = (searchParams.get('platform') || 'facebook') as ClientProfile['platform'];
@@ -52,8 +59,11 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request);
-  if (!admin) return adminUnauthorizedResponse();
+  const { response } = await requireAdminMutationPermission(
+    request,
+    ADMIN_PERMISSIONS.META_SOCIAL_OPERATE
+  );
+  if (response) return response;
 
   const body = (await request.json().catch(() => null)) as Partial<ClientProfile> | null;
   const platform = (body?.platform || 'facebook') as ClientProfile['platform'];

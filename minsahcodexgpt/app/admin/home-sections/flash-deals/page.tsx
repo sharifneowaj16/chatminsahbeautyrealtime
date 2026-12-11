@@ -1,7 +1,10 @@
 import React from 'react';
 import Link from 'next/link';
 import { ChevronRight, ArrowLeft } from 'lucide-react';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 import prisma from '@/lib/prisma';
+import { verifyAdminAccessToken, verifyAdminRefreshToken } from '@/lib/auth/jwt';
 import { normalizeFlashDealsConfig, hydrateFlashDealsWithLiveProducts } from '@/lib/homepageConfig';
 import FlashDealsAdminManager from '@/components/admin/flash-deals/FlashDealsAdminManager';
 
@@ -12,6 +15,16 @@ export const metadata = {
 export const revalidate = 0;
 
 export default async function AdminFlashDealsPage() {
+  const cookieStore = await cookies();
+  const accessToken = cookieStore.get('admin_access_token')?.value;
+  const refreshToken = cookieStore.get('admin_refresh_token')?.value;
+  const isAuthed =
+    (accessToken ? Boolean(await verifyAdminAccessToken(accessToken)) : false) ||
+    (refreshToken ? Boolean(await verifyAdminRefreshToken(refreshToken)) : false);
+  if (!isAuthed) {
+    redirect('/admin/login?redirect=/admin/home-sections/flash-deals');
+  }
+
   const configRecord = await prisma.siteConfig.findUnique({
     where: { key: 'flashDeals' },
   });

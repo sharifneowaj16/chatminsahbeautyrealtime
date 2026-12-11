@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getToken } from 'next-auth/jwt';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import { verifyAdminAccessToken, verifyAdminRefreshToken } from '@/lib/auth/jwt';
 import { sanitizeTrackingPath, sanitizeTrackingUrl } from '@/lib/tracking/sanitize-url';
 import { normalizeMetaExternalIdValue } from '@/lib/tracking/meta-external-id';
 import {
@@ -325,6 +325,7 @@ function createSecureResponse(response: NextResponse): NextResponse {
       `connect-src 'self' https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.doubleclick.net https://www.google.com https://connect.facebook.net https://graph.facebook.com https://www.facebook.com https://analytics.tiktok.com https://*.posthog.com wss: http://${minioHost}:9000 https://${minioHost}; ` +
       "worker-src 'self' blob: data:; " +
       "frame-src 'self' https://www.facebook.com; " +
+      "object-src 'none'; " +
       "frame-ancestors 'none'; " +
       "base-uri 'self'; " +
       "form-action 'self' https://accounts.google.com https://www.facebook.com; " +
@@ -496,10 +497,6 @@ export async function proxy(request: NextRequest) {
       return createSecureResponse(NextResponse.redirect(loginUrl));
     }
 
-    if (!accessToken && refreshToken) {
-      return createSecureResponse(NextResponse.next());
-    }
-
     if (accessToken) {
       const payload = await verifyAdminAccessToken(accessToken.value);
       if (payload) {
@@ -508,7 +505,10 @@ export async function proxy(request: NextRequest) {
     }
 
     if (refreshToken) {
-      return createSecureResponse(NextResponse.next());
+      const refreshPayload = await verifyAdminRefreshToken(refreshToken.value);
+      if (refreshPayload) {
+        return createSecureResponse(NextResponse.next());
+      }
     }
 
     const loginUrl = buildPublicRedirectUrl(request, '/admin/login');

@@ -12,12 +12,14 @@ const allowedAuthRoutes = new Set([
 ]);
 
 const acceptedGuardTokens = [
-  'requireAdmin(',
   'requireAdminPermission(',
+  'requireAdminMutationPermission(',
   'requireSuperAdmin(',
-  'getVerifiedAdmin(',
-  'verifyAdminAccessToken(',
-  'adminUnauthorizedResponse(',
+  'requireSuperAdminMutation(',
+  'requireAdminUploadPermission(',
+  'requireAnalyticsAdmin(',
+  'adminHasPermission(',
+  'adminHasAnyPermission(',
 ];
 
 function walk(dir, files = []) {
@@ -53,7 +55,10 @@ for (const file of files) {
   if (isExplicitlyDisabled(text)) continue;
 
   if (!hasGuard(text)) {
-    issues.push(`Admin API route has no backend auth guard or explicit 410: ${relative}`);
+    issues.push(`Admin API route missing RBAC permission/role guard or explicit 410: ${relative}`);
+  }
+  if (text.includes('verifyAdminAccessToken(')) {
+    issues.push(`Admin API route uses raw verifyAdminAccessToken instead of RBAC guard: ${relative}`);
   }
 }
 

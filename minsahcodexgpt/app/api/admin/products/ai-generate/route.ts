@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getVerifiedAdmin } from '@/lib/auth/admin-request';
+import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -217,10 +218,11 @@ Then generate the complete JSON product listing.`,
 // ─── Route handler ────────────────────────────────────────────────────────────
 export async function POST(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_EDIT
+    );
+    if (response) return response;
 
     const { productName, model } = await request.json();
     if (!productName?.trim()) {

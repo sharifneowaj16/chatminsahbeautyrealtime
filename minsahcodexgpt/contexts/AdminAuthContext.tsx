@@ -29,7 +29,57 @@ const AdminAuthContext = createContext<AdminAuthContextType | undefined>(undefin
 
 export const PERMISSIONS = ADMIN_PERMISSIONS;
 
+function ensureAdminCsrfFetchBridge() {
+  if (typeof window === 'undefined') return;
+  const win = window as unknown as { __minsahAdminCsrfBridge?: boolean };
+  if (win.__minsahAdminCsrfBridge) return;
+  win.__minsahAdminCsrfBridge = true;
+
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+    try {
+      if (window.location.pathname.startsWith('/admin')) {
+        const rawUrl =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        const resolved = new URL(rawUrl, window.location.origin);
+        if (
+          resolved.origin === window.location.origin &&
+          resolved.pathname.startsWith('/api/admin/')
+        ) {
+          const method = (
+            init?.method ||
+            (typeof input !== 'string' && !(input instanceof URL) ? input.method : 'GET') ||
+            'GET'
+          ).toUpperCase();
+          if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+            const headers = new Headers(
+              init?.headers ??
+                (typeof input !== 'string' && !(input instanceof URL) ? input.headers : undefined)
+            );
+            if (!headers.has('X-Admin-Request')) {
+              headers.set('X-Admin-Request', '1');
+            }
+            return nativeFetch(input, {
+              ...init,
+              headers,
+              credentials: init?.credentials ?? 'include',
+            });
+          }
+        }
+      }
+    } catch {
+      // Fall through safely for non-standard requests
+    }
+    return nativeFetch(input, init);
+  };
+}
+
 export function AdminAuthProvider({ children }: { children: ReactNode }) {
+  ensureAdminCsrfFetchBridge();
   const [user, setUser] = useState<AdminUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 

@@ -81,16 +81,31 @@ export async function initializeBucket(): Promise<void> {
       logger.info(`Bucket '${BUCKET_NAME}' created`);
     }
 
-    const policy = {
-      Version: '2012-10-17',
-      Statement: [{
-        Effect: 'Allow',
+    const statements: Array<Record<string, unknown>> = [{
+      Effect: 'Allow',
+      Principal: { AWS: ['*'] },
+      Action: ['s3:GetObject'],
+      Resource: PUBLIC_BUCKET_PREFIXES.map(
+        (prefix) => `arn:aws:s3:::${BUCKET_NAME}/${prefix}`
+      ),
+    }];
+
+    // Opt-in strict DM privacy once inbox clients switch to presigned URLs
+    if (process.env.MINIO_PRIVATE_SOCIAL_MEDIA === 'true') {
+      statements.push({
+        Effect: 'Deny',
         Principal: { AWS: ['*'] },
         Action: ['s3:GetObject'],
-        Resource: PUBLIC_BUCKET_PREFIXES.map(
-          (prefix) => `arn:aws:s3:::${BUCKET_NAME}/${prefix}`
-        ),
-      }],
+        Resource: [
+          `arn:aws:s3:::${BUCKET_NAME}/media/social/*`,
+          `arn:aws:s3:::${BUCKET_NAME}/media/meta-instagram/*`,
+        ],
+      });
+    }
+
+    const policy = {
+      Version: '2012-10-17',
+      Statement: statements,
     };
 
     await minio.setBucketPolicy(BUCKET_NAME, JSON.stringify(policy));
@@ -138,13 +153,8 @@ export async function processProductImage(
       extension: 'webp',
     };
   } catch (err) {
-    // If sharp fails, fall back gracefully to original buffer
-    logger.warn('sharp processing failed, using original:', err as Record<string, unknown>);
-    return {
-      buffer: inputBuffer,
-      contentType: originalContentType,
-      extension: originalContentType.split('/')[1] || 'jpg',
-    };
+    logger.warn('sharp processing rejected invalid image payload:', err as Record<string, unknown>);
+    throw new Error('Invalid or unsupported image file');
   }
 }
 
@@ -160,7 +170,7 @@ export async function processThumbImage(inputBuffer: Buffer): Promise<ProcessedI
       .toBuffer();
     return { buffer: thumbBuffer, contentType: 'image/webp', extension: 'webp' };
   } catch {
-    return { buffer: inputBuffer, contentType: 'image/jpeg', extension: 'jpg' };
+    throw new Error('Invalid or unsupported thumbnail image file');
   }
 }
 
@@ -168,14 +178,26 @@ export async function processThumbImage(inputBuffer: Buffer): Promise<ProcessedI
 /**
  * Raw upload (for non-image files or direct bypass)
  */
+function sanitizeStorageFolderPath(folder: string): string {
+  const segments = String(folder || 'uploads')
+    .replace(/\\/g, '/')
+    .split('/')
+    .map((seg) => seg.trim())
+    .filter((seg) => seg && seg !== '.' && seg !== '..')
+    .map((seg) => seg.replace(/[^a-zA-Z0-9_-]/g, '-'))
+    .filter(Boolean);
+  return segments.length > 0 ? segments.join('/') : 'uploads';
+}
+
 export async function uploadFile(
   file: Buffer,
   fileName: string,
   folder: string = 'uploads',
   contentType: string = 'application/octet-stream',
 ): Promise<{ key: string; url: string }> {
+  const safeFolder = sanitizeStorageFolderPath(folder);
   const sanitizedName = fileName.replace(/[^a-zA-Z0-9._-]/g, '-');
-  const key = `${folder}/${Date.now()}-${sanitizedName}`;
+  const key = `${safeFolder}/${Date.now()}-${sanitizedName}`;
 
   await minio.putObject(BUCKET_NAME, key, file, file.length, {
     'Content-Type': contentType,

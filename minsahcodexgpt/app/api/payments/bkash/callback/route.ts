@@ -32,12 +32,11 @@ function isPaidBkashResult(result: BkashGatewayResult) {
   return normalizeBkashStatusFromResult(result) === 'paid';
 }
 
-function getBkashAmount(result: BkashGatewayResult, fallback: unknown) {
+function getBkashAmount(result: BkashGatewayResult) {
   return (
     decimalToNumber(result.amount) ||
     decimalToNumber(result.paidAmount) ||
-    decimalToNumber(result.transactionAmount) ||
-    decimalToNumber(fallback)
+    decimalToNumber(result.transactionAmount)
   );
 }
 
@@ -118,6 +117,21 @@ async function handleBkashCallback(request: NextRequest) {
   }
 
   if (callbackStatus === 'cancelled' || callbackStatus === 'failed') {
+    const matchingPayment = await prisma.payment.findFirst({
+      where: {
+        orderId: order.id,
+        gateway: 'bkash',
+        gatewayTransactionId: paymentID,
+      },
+      select: { id: true },
+    });
+    if (!matchingPayment) {
+      return NextResponse.redirect(
+        buildOrderConfirmedUrl(request, order.orderNumber, callbackStatus),
+        { status: 303 }
+      );
+    }
+
     return redirectViaVerifiedPaymentRoute(
       request,
       {
@@ -153,7 +167,7 @@ async function handleBkashCallback(request: NextRequest) {
       gateway: 'bkash',
       transactionId,
       gatewayTransactionId: paymentID,
-      amount: getBkashAmount(result, order.total),
+      amount: getBkashAmount(result),
       currency: getBkashCurrency(result),
       status: paid ? 'paid' : normalizedResultStatus,
       rawStatus,

@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireSuperAdmin } from '@/app/api/admin/_utils';
+import {
+  verifyTelegramInternalSecretHeader as verifyTelegramInternalHeader,
+  verifyTelegramSecretHeader as verifyTelegramWebhookHeader,
+} from '@/lib/telegram/auth';
 import prisma from '@/lib/prisma';
 import { createPathaoDeliveryForOrder } from '@/lib/pathao-delivery';
 import { createSteadfastDeliveryForOrder } from '@/lib/steadfast-delivery';
@@ -668,7 +673,20 @@ async function runTelegramOrderAction(
   return { ok: false, status: 'FAILED' as const, message: 'Unknown action' };
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const config = getTelegramOrderBotConfig();
+  const hasInternalSecret = verifyTelegramInternalHeader(
+    req,
+    process.env.TELEGRAM_BOT_INTERNAL_SECRET
+  );
+  const hasWebhookSecret = verifyTelegramWebhookHeader(req, config.webhookSecret);
+  const superAdmin =
+    hasInternalSecret || hasWebhookSecret ? { admin: true } : await requireSuperAdmin(req);
+
+  if (!hasInternalSecret && !hasWebhookSecret && !superAdmin.admin) {
+    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
+  }
+
   const info = await getTelegramWebhookInfo();
   return NextResponse.json({
     ok: true,
@@ -745,7 +763,7 @@ export async function POST(req: NextRequest) {
   const auth = requireTelegramWebhookAuth(req);
   const isHeaderAuthed = auth.ok;
   const isUserAllowed = assertTelegramUserAllowed(callback.from.id, config.adminUserIds);
-  const isTrustedRequest = (resolved.ok && isFromConfiguredChat) || (isHeaderAuthed && isUserAllowed);
+  const isTrustedRequest = isHeaderAuthed && isUserAllowed;
 
   if (!isTrustedRequest) {
     const reason = !isUserAllowed

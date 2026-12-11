@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 import { createLogger } from '@/lib/logger';
 import {
   generatePasswordResetOtp,
@@ -19,9 +20,7 @@ const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW = 60 * 60; // 1 hour
 
 function getClientIp(request: NextRequest): string {
-  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
-    || request.headers.get('x-real-ip')
-    || 'unknown';
+  return getTrustedClientIp(request);
 }
 
 function genericSuccess(email: string) {

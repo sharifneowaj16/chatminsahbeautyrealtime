@@ -4,10 +4,10 @@ import type { NextRequest } from 'next/server';
 import { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import {
-  adminUnauthorizedResponse,
-  getVerifiedAdmin,
   parseNonNegativeInt,
+  requireAdminMutationPermission,
 } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +21,11 @@ type ExistingShortlistRow = {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { admin, response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.SHORTLIST_MANAGE
+    );
+    if (response) return response;
 
     const body = await request.json();
     const productId = typeof body.productId === 'string' ? body.productId.trim() : '';

@@ -23,6 +23,18 @@ export async function GET(request: NextRequest) {
   const admin = hasValidToken ? null : await getVerifiedAdmin(request).catch(() => null);
   const isAuthorized = hasValidToken || Boolean(admin);
 
+  if (!config.catalogFeedToken && !admin) {
+    if (process.env.META_CATALOG_FEED_REQUIRE_TOKEN === 'true') {
+      return NextResponse.json(
+        { error: 'META_CATALOG_FEED_TOKEN is required' },
+        { status: 503 }
+      );
+    }
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('[MetaCatalogFeed] META_CATALOG_FEED_TOKEN is unset; set it to enforce token-protected feed access.');
+    }
+  }
+
   if (config.catalogFeedToken && !isAuthorized) {
     return NextResponse.json({ error: 'Invalid catalog feed token' }, { status: 401 });
   }
@@ -36,7 +48,9 @@ export async function GET(request: NextRequest) {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'inline; filename="minsah-meta-catalog.csv"',
-      'Cache-Control': 'public, max-age=900, stale-while-revalidate=1800',
+      'Cache-Control': config.catalogFeedToken
+        ? 'private, no-store'
+        : 'public, max-age=900, stale-while-revalidate=1800',
     },
   });
 }

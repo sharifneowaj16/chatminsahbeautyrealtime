@@ -2,15 +2,26 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
+import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ token: string }> }
 ) {
   try {
+    const ip = getTrustedClientIp(request);
+    const rateLimit = await checkRateLimit(`gift-view:ip:${ip}`, 30, 300);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rateLimit.resetIn) } }
+      );
+    }
+
     const { token } = await params;
 
     const gift = await prisma.giftRequest.findUnique({

@@ -4,19 +4,21 @@ import type { NextRequest } from 'next/server';
 import { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
 import {
-  adminUnauthorizedResponse,
-  getVerifiedAdmin,
+  requireAdminMutationPermission,
+  requireAdminPermission,
 } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_VIEW
+    );
+    if (response) return response;
 
     const rows = await prisma.$queryRaw<Array<{
       id: string;
@@ -55,10 +57,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_EDIT
+    );
+    if (response) return response;
 
     const body = await request.json();
     const name = typeof body.name === 'string' ? body.name.trim() : '';

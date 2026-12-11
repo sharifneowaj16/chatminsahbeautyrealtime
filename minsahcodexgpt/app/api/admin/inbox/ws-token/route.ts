@@ -1,13 +1,14 @@
-import { adminUnauthorizedResponse, getVerifiedAdmin } from '@/app/api/admin/_utils'
+import { requireAdminPermission } from '@/app/api/admin/_utils'
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions'
 import { createInboxWsToken } from '@/lib/inbox/ws-token'
 import { NextRequest, NextResponse } from 'next/server'
 
 export async function GET(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request)
-
-  if (!admin) {
-    return adminUnauthorizedResponse()
-  }
+  const { admin, response } = await requireAdminPermission(
+    request,
+    ADMIN_PERMISSIONS.META_SOCIAL_VIEW
+  )
+  if (response) return response
 
   const token = createInboxWsToken({
     adminId: admin.adminId,

@@ -1,16 +1,13 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 import { requestPhoneOtp } from '@/lib/auth/phone-otp';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 function getClientIp(request: NextRequest): string {
-  return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip')?.trim() ||
-    'unknown'
-  );
+  return getTrustedClientIp(request);
 }
 
 export async function POST(request: NextRequest) {

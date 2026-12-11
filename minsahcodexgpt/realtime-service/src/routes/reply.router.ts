@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import { getConfig } from '../config'
+import { timingSafeEqualText } from '../facebook/signature'
 import {
   GraphApiError,
   replyToComment,
@@ -38,7 +39,7 @@ const replySchema = z.object({
 })
 
 replyRouter.post('/', async (req: Request, res: Response) => {
-  if (req.headers['x-api-secret'] !== getConfig().REPLY_API_SECRET) {
+  if (!timingSafeEqualText(req.headers['x-api-secret'], getConfig().REPLY_API_SECRET)) {
     res.sendStatus(401)
     return
   }

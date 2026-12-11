@@ -47,12 +47,18 @@ export function authorizeSharedSecretRequest(
 ): SharedSecretAuthorizationResult {
   const secrets = [...new Set(options.secrets.map(normalizedSecret).filter(Boolean))] as string[];
 
+  const isStrictLocalDevBypassAllowed =
+    process.env.NODE_ENV !== 'production' &&
+    process.env.VERCEL_ENV !== 'production' &&
+    process.env.APP_ENV !== 'staging' &&
+    (process.env.NODE_ENV === 'test' || process.env.ALLOW_INSECURE_DEV_CRON === 'true');
+
   if (secrets.length === 0) {
     return {
       configured: false,
       ok:
         Boolean(options.allowWhenUnconfiguredInNonProduction) &&
-        process.env.NODE_ENV !== 'production',
+        isStrictLocalDevBypassAllowed,
     };
   }
 
@@ -69,7 +75,7 @@ export function authorizeSharedSecretRequest(
 
   if (
     options.allowQueryParamInNonProduction &&
-    process.env.NODE_ENV !== 'production'
+    isStrictLocalDevBypassAllowed
   ) {
     const queryValue = normalizedSecret(
       request.nextUrl.searchParams.get(options.queryParamName ?? 'secret'),

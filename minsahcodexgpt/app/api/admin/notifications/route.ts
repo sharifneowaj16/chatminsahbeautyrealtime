@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const dynamic = 'force-dynamic';
 
 // GET /api/admin/notifications — fetch unread notifications
 export async function GET(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.DASHBOARD
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const onlyUnread = searchParams.get('unread') === 'true';
@@ -91,10 +96,11 @@ export async function GET(request: NextRequest) {
 // PATCH /api/admin/notifications — mark as read
 export async function PATCH(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.DASHBOARD
+    );
+    if (response) return response;
 
     const body = await request.json();
     const { ids, markAllRead } = body as { ids?: string[]; markAllRead?: boolean };
@@ -121,10 +127,11 @@ export async function PATCH(request: NextRequest) {
 // POST /api/admin/notifications — create notification
 export async function POST(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 });
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_PROCESS
+    );
+    if (response) return response;
 
     const body = await request.json();
     const { type, returnId, newStatus, customerId } = body;

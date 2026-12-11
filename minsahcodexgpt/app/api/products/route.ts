@@ -778,9 +778,8 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('GET /api/products error:', error);
-    const message = error instanceof Error ? error.message : 'Unknown error';
     return NextResponse.json(
-      { error: 'Failed to fetch products', details: message },
+      { error: 'Failed to fetch products' },
       { status: 500 }
     );
   }

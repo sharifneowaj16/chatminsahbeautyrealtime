@@ -3,14 +3,24 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import prisma from '@/lib/prisma';
 import { randomBytes } from 'crypto';
+import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = getTrustedClientIp(request);
+    const rateLimit = await checkRateLimit(`gift-create:ip:${ip}`, 15, 300);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many gift requests. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rateLimit.resetIn) } }
+      );
+    }
+
     const body = await request.json();
-    console.log('[Gift Create] body:', JSON.stringify(body));
     const {
       productId,
       variantId,
@@ -55,7 +65,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Product not found' }, { status: 404 });
     }
 
-    const token = randomBytes(6).toString('hex');
+    const token = randomBytes(16).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
     const gift = await prisma.giftRequest.create({

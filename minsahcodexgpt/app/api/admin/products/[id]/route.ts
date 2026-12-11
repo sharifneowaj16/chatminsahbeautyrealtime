@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { Prisma } from '@/generated/prisma/client';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
-import { adminHasPermission, getVerifiedAdmin } from '@/lib/auth/admin-request';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
 import { enqueueProductDelete, enqueueProductIndex } from '@/lib/queue/productQueue';
 import { normalizeProductCondition } from '@/lib/products/product-condition';
 import { triggerEventDrivenCatalogSync } from '@/lib/meta-platform/domains/catalog/event-sync';
@@ -1262,14 +1265,11 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_VIEW)) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_VIEW
+    );
+    if (response) return response;
 
     const { id } = await params;
     const product = await resolveProduct(id);
@@ -1294,14 +1294,11 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_EDIT)) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_EDIT
+    );
+    if (response) return response;
 
     const body = await request.json();
     if (!isPlainObject(body)) {
@@ -1355,14 +1352,11 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_DELETE)) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_DELETE
+    );
+    if (response) return response;
 
     const { id } = await params;
     const existing = await prisma.product.findFirst({
@@ -1456,14 +1450,11 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_EDIT)) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_EDIT
+    );
+    if (response) return response;
 
     const { id } = await params;
     const existing = await prisma.product.findFirst({

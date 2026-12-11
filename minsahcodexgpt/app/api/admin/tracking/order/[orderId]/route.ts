@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import {
-  adminUnauthorizedResponse,
-  getVerifiedAdmin,
-} from '@/app/api/admin/_utils';
+import { requireAdminPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 function toNumber(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -34,8 +32,11 @@ export async function GET(
   { params }: { params: Promise<{ orderId: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) return adminUnauthorizedResponse();
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_VIEW
+    );
+    if (response) return response;
 
     const { orderId } = await params;
     const lookup = orderId?.trim();

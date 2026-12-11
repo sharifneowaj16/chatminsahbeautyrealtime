@@ -2,10 +2,8 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { Prisma } from '@/generated/prisma/client';
 import prisma from '@/lib/prisma';
-import {
-  adminUnauthorizedResponse,
-  getVerifiedAdmin,
-} from '@/app/api/admin/_utils';
+import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,10 +13,11 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_EDIT
+    );
+    if (response) return response;
 
     const { id } = await context.params;
     const body = await request.json();
@@ -66,10 +65,11 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return adminUnauthorizedResponse();
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_DELETE
+    );
+    if (response) return response;
 
     const { id } = await context.params;
 

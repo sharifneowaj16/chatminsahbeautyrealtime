@@ -6,17 +6,19 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { adminUnauthorizedResponse, getVerifiedAdmin } from '@/app/api/admin/_utils'
+import { requireAdminPermission } from '@/app/api/admin/_utils'
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions'
 
 export const dynamic = 'force-dynamic'
 
 const MAX_LIMIT = 100
 
 export async function GET(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request)
-  if (!admin) {
-    return adminUnauthorizedResponse()
-  }
+  const { response } = await requireAdminPermission(
+    request,
+    ADMIN_PERMISSIONS.ORDERS_VIEW
+  )
+  if (response) return response
 
   const { searchParams } = new URL(request.url)
   const limitRaw = Number.parseInt(searchParams.get('limit') ?? '30', 10)

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth/nextauth';
 import prisma from '@/lib/prisma';
+import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 import { enqueueOrderTelegramNotification } from '@/lib/queue/orderTelegramQueue';
 
 // ── Telegram notification ──────────────────────────────────────────────────────
@@ -48,10 +50,17 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> }
 ) {
   try {
+    const ip = getTrustedClientIp(request);
+    const rateLimit = await checkRateLimit(`gift-order:ip:${ip}`, 15, 300);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many requests. Please try again shortly.' },
+        { status: 429, headers: { 'Retry-After': String(rateLimit.resetIn) } }
+      );
+    }
+
     const { token } = await params;
     const body = await request.json();
-
-    console.log('[Gift Order] token:', token, 'body:', JSON.stringify(body));
 
     // ── 1. Fetch gift ─────────────────────────────────────────────────────────
     const gift = await prisma.giftRequest.findUnique({

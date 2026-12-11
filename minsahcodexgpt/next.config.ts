@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  poweredByHeader: false,
   cacheHandler: path.join(__dirname, "lib/cache/nextjs-redis-handler.cjs"),
   cacheMaxMemorySize: 0,
   outputFileTracingRoot: path.join(__dirname),

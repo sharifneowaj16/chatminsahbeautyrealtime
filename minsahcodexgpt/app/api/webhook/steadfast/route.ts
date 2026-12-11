@@ -116,18 +116,17 @@ function detectEventType(payload: SteadfastWebhookPayload): 'delivery_status' | 
   return payload.tracking_message && !payload.status ? 'tracking_update' : 'delivery_status'
 }
 
-function buildEventKey(payload: SteadfastWebhookPayload, rawBody: string): string {
+function buildEventKey(payload: SteadfastWebhookPayload, _rawBody: string): string {
   const digestInput = JSON.stringify({
-    notificationType: payload.notification_type ?? null,
-    invoice: payload.invoice ?? null,
+    notificationType: payload.notification_type?.trim().toLowerCase() ?? null,
+    invoice: payload.invoice?.trim() ?? null,
     consignmentId: payload.consignment_id ?? null,
-    trackingCode: payload.tracking_code ?? null,
-    status: payload.status ?? null,
-    trackingMessage: payload.tracking_message ?? null,
+    trackingCode: payload.tracking_code?.trim() ?? null,
+    status: payload.status?.trim().toLowerCase() ?? null,
+    trackingMessage: payload.tracking_message?.trim() ?? null,
     codAmount: payload.cod_amount ?? null,
     deliveryCharge: payload.delivery_charge ?? null,
-    updatedAt: payload.updated_at ?? null,
-    rawBody,
+    updatedAt: payload.updated_at?.trim() ?? null,
   })
 
   return createHash('sha256').update(digestInput).digest('hex')
@@ -330,20 +329,29 @@ export async function POST(request: NextRequest) {
     updateData.trackingNumber = trackingCode
     updateData.steadfastTrackingCode = trackingCode
   }
-  if (mappedStatus && mappedStatus !== order.status) {
+  const isTerminalOrderStatus =
+    order.status === 'DELIVERED' ||
+    order.status === 'CANCELLED' ||
+    order.status === 'REFUNDED'
+  const shouldUpdateOrderStatus =
+    Boolean(mappedStatus) &&
+    mappedStatus !== order.status &&
+    !isTerminalOrderStatus
+
+  if (shouldUpdateOrderStatus && mappedStatus) {
     updateData.status = mappedStatus
     if (mappedStatus === 'SHIPPED') {
       updateData.shippedAt = now
     }
     if (mappedStatus === 'DELIVERED') {
-      updateData.deliveredAt = now
+      if (!order.deliveredAt) updateData.deliveredAt = now
       if (isCodPaymentMethod(order.paymentMethod) && order.paymentStatus !== 'COMPLETED') {
         updateData.paymentStatus = 'COMPLETED'
         if (!order.paidAt) updateData.paidAt = now
         if (!order.paymentPaidAt) updateData.paymentPaidAt = now
       }
     }
-    if (mappedStatus === 'CANCELLED') {
+    if (mappedStatus === 'CANCELLED' && !order.cancelledAt) {
       updateData.cancelledAt = now
     }
   }
@@ -374,13 +382,13 @@ export async function POST(request: NextRequest) {
     })
   })
 
-  if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
+  if (shouldUpdateOrderStatus && order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
     void captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: 'order_delivered',
       source: 'steadfast_delivered',
     });
-  } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
+  } else if (shouldUpdateOrderStatus && order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
     void captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: 'order_cancelled',
@@ -388,7 +396,7 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED' && !order.isTest) {
+  if (shouldUpdateOrderStatus && order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED' && !order.isTest) {
     if (order.metaPurchaseSent) {
       try {
         const { enqueueMetaCapiRefund } = await import('@/lib/queue/metaCapiQueue');

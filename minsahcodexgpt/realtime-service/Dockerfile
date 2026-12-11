@@ -44,8 +44,9 @@ COPY realtime-service/prisma.config.ts ./
 
 # entrypoint script
 COPY realtime-service/docker-entrypoint.sh ./
-RUN chmod +x docker-entrypoint.sh
+RUN chmod +x docker-entrypoint.sh && mkdir -p /app/data && chown -R node:node /app
 
+USER node
 EXPOSE 3001
 
 # ✅ start-period=120s দেওয়া হয়েছে:

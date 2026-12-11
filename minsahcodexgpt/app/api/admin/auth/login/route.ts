@@ -3,6 +3,8 @@ import prisma from '@/lib/prisma';
 import { verifyPassword } from '@/lib/auth/password';
 import { generateAdminTokenPair } from '@/lib/auth/jwt';
 import { checkRateLimit } from '@/lib/cache/redis';
+import { hashAdminRefreshToken } from '@/lib/auth/admin-refresh-token';
+import { getTrustedClientIp } from '@/lib/security/client-ip';
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,21 +21,24 @@ export async function POST(request: NextRequest) {
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    // Rate limiting - 5 attempts per 15 minutes per IP
-    const ip = request.headers.get('x-forwarded-for') || 'unknown';
-    const rateLimitKey = `admin-login:${ip}`;
-    const rateLimit = await checkRateLimit(rateLimitKey, 5, 900);
+    // Rate limiting - per trusted IP and per email (15-minute window)
+    const ip = getTrustedClientIp(request);
+    const [ipRateLimit, emailRateLimit] = await Promise.all([
+      checkRateLimit(`admin-login:ip:${ip}`, 5, 900),
+      checkRateLimit(`admin-login:email:${normalizedEmail}`, 8, 900),
+    ]);
 
-    if (!rateLimit.allowed) {
+    if (!ipRateLimit.allowed || !emailRateLimit.allowed) {
+      const resetIn = Math.max(ipRateLimit.resetIn, emailRateLimit.resetIn, 60);
       return NextResponse.json(
         {
           error: 'Too many login attempts. Please try again later.',
-          retryAfter: rateLimit.resetIn,
+          retryAfter: resetIn,
         },
         {
           status: 429,
           headers: {
-            'Retry-After': rateLimit.resetIn.toString(),
+            'Retry-After': resetIn.toString(),
           },
         }
       );
@@ -82,7 +87,7 @@ export async function POST(request: NextRequest) {
 
     await prisma.adminRefreshToken.create({
       data: {
-        token: refreshToken,
+        token: hashAdminRefreshToken(refreshToken),
         adminId: admin.id,
         expiresAt,
       },

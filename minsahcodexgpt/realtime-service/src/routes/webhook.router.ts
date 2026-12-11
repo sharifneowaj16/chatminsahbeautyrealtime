@@ -11,7 +11,7 @@ import { getAttachmentTypeHint } from '../facebook/attachments'
 import { parseWebhookPayload } from '../facebook/events'
 import { processIncomingInboxMessage } from '../facebook/inbox-processor'
 import { scheduleInboxReplayJob } from '../facebook/replay-queue'
-import { verifyFacebookSignature } from '../facebook/signature'
+import { timingSafeEqualText, verifyFacebookSignature } from '../facebook/signature'
 import type { FbWebhookBody, ParsedFbEvent } from '../facebook/types'
 import { getRealtimeFacebookCutoverStatus } from '../facebook/cutover'
 import { forwardFacebookWebhookToMainApp } from '../realtime/main-app-facebook-handoff'
@@ -25,7 +25,12 @@ webhookRouter.get('/meta', (req: Request, res: Response) => {
   const challenge = req.query['hub.challenge']
   const { FB_VERIFY_TOKEN } = getConfig()
 
-  if (mode === 'subscribe' && token === FB_VERIFY_TOKEN && typeof challenge === 'string') {
+  if (
+    mode === 'subscribe' &&
+    typeof token === 'string' &&
+    timingSafeEqualText(token, FB_VERIFY_TOKEN) &&
+    typeof challenge === 'string'
+  ) {
     res.status(200).send(challenge)
     return
   }

@@ -332,6 +332,10 @@ export async function POST(request: NextRequest) {
     payload = {};
   }
 
+  const incomingSignature = signature;
+  const expectedSignature = process.env.PATHAO_WEBHOOK_SECRET?.trim();
+  const hasValidSignature = secureCompareText(incomingSignature, expectedSignature);
+
   const eventName = extractString(payload, ['event', 'event_name', 'status']);
   if (eventName === 'webhook_integration') {
     const integrationSecret = getPathaoWebhookIntegrationSecret();
@@ -339,6 +343,22 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'PATHAO_WEBHOOK_INTEGRATION_SECRET is not configured.' },
         { status: 503 }
+      );
+    }
+
+    if (expectedSignature && secureCompareText(integrationSecret, expectedSignature)) {
+      console.error('[PathaoWebhook] Refusing handshake: PATHAO_WEBHOOK_INTEGRATION_SECRET equals PATHAO_WEBHOOK_SECRET.');
+      return NextResponse.json(
+        { error: 'Pathao webhook secrets must be distinct.' },
+        { status: 500 }
+      );
+    }
+
+    const handshakeOpen = process.env.PATHAO_WEBHOOK_HANDSHAKE_OPEN === 'true';
+    if (!hasValidSignature && !handshakeOpen) {
+      return NextResponse.json(
+        { error: 'Unauthorized webhook handshake.' },
+        { status: 401 }
       );
     }
 
@@ -350,9 +370,7 @@ export async function POST(request: NextRequest) {
     return response;
   }
 
-  const incomingSignature = signature;
-  const expectedSignature = process.env.PATHAO_WEBHOOK_SECRET?.trim();
-  if (!secureCompareText(incomingSignature, expectedSignature)) {
+  if (!hasValidSignature) {
     return NextResponse.json({ error: 'Unauthorized webhook request.' }, { status: 401 });
   }
 

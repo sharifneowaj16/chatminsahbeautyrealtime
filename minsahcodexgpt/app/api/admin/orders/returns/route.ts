@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { Prisma } from '@/generated/prisma/client';
 import { enqueueGa4Refund } from '@/lib/queue/metaCapiQueue';
 import { dispatchMetaCapiRefundWithFallback } from '@/lib/tracking/meta-capi-refund';
@@ -10,22 +14,14 @@ import { clawbackLoyaltyPointsForReturn } from '@/lib/loyalty';
 
 export const dynamic = 'force-dynamic';
 
-async function verifyAdmin(request: NextRequest) {
-  const accessToken = request.cookies.get('admin_access_token')?.value;
-  if (!accessToken) {
-    return null;
-  }
-
-  return verifyAdminAccessToken(accessToken);
-}
-
 // GET /api/admin/orders/returns - List all return requests
 export async function GET(request: NextRequest) {
   try {
-    const payload = await verifyAdmin(request);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_VIEW
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const search = searchParams.get('search') || '';
@@ -124,10 +120,11 @@ export async function GET(request: NextRequest) {
 // PATCH /api/admin/orders/returns - Bulk update return status
 export async function PATCH(request: NextRequest) {
   try {
-    const payload = await verifyAdmin(request);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_REFUND
+    );
+    if (response) return response;
 
     const body = await request.json();
     const ids = Array.isArray(body.ids)

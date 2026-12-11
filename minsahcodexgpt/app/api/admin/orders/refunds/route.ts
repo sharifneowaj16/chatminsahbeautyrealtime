@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { Prisma, PaymentRefundStatus } from '@/generated/prisma/client';
 import { dispatchMetaCapiRefundWithFallback } from '@/lib/tracking/meta-capi-refund';
 import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
 
 export const dynamic = 'force-dynamic';
-
-async function verifyAdmin(request: NextRequest) {
-  const accessToken = request.cookies.get('admin_access_token')?.value;
-  if (!accessToken) return null;
-  return verifyAdminAccessToken(accessToken);
-}
 
 function toNumber(val: unknown): number {
   if (val === null || val === undefined) return 0;
@@ -26,10 +24,11 @@ function toNumber(val: unknown): number {
 // GET /api/admin/orders/refunds - List all internal manual refunds with filters
 export async function GET(request: NextRequest) {
   try {
-    const admin = await verifyAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_VIEW
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const orderId = searchParams.get('orderId');
@@ -139,10 +138,11 @@ export async function GET(request: NextRequest) {
 // POST /api/admin/orders/refunds - Create manual off-site refund reservation with anti-over-refund invariant
 export async function POST(request: NextRequest) {
   try {
-    const admin = await verifyAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { admin, response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_REFUND
+    );
+    if (response) return response;
 
     const body = await request.json();
     const {
@@ -319,10 +319,11 @@ export async function POST(request: NextRequest) {
 // PATCH /api/admin/orders/refunds - Update refund status (PENDING -> PROCESSING -> COMPLETED | FAILED)
 export async function PATCH(request: NextRequest) {
   try {
-    const admin = await verifyAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    const { admin, response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.ORDERS_REFUND
+    );
+    if (response) return response;
 
     const body = await request.json();
     const {

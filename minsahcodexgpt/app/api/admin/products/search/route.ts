@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import { requireAdminPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { Prisma } from '@/generated/prisma/client';
 type Decimal = Prisma.Decimal;
 const Decimal = Prisma.Decimal;
@@ -12,14 +13,11 @@ export const dynamic = 'force-dynamic';
 // Returns: id, name, sku, price, quantity, isActive
 export async function GET(request: NextRequest) {
   try {
-    const accessToken = request.cookies.get('admin_access_token')?.value;
-    if (!accessToken) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-    const payload = await verifyAdminAccessToken(accessToken);
-    if (!payload) {
-      return NextResponse.json({ error: 'Invalid or expired token' }, { status: 401 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_VIEW
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const q = searchParams.get('q') || '';

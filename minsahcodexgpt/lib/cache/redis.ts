@@ -236,8 +236,53 @@ end
 return { current, ttl }
 `;
 
+const LOCAL_RATE_LIMIT_MAX_ENTRIES = 10_000;
+const localRateLimitStore = new Map<string, { count: number; expiresAt: number }>();
+
+function checkLocalFallbackRateLimit(
+  key: string,
+  maxAttempts: number,
+  windowSeconds: number
+): { allowed: boolean; remaining: number; resetIn: number } {
+  const now = Date.now();
+  const windowMs = Math.max(1, Math.floor(windowSeconds)) * 1000;
+
+  if (localRateLimitStore.size >= LOCAL_RATE_LIMIT_MAX_ENTRIES) {
+    for (const [k, entry] of localRateLimitStore.entries()) {
+      if (entry.expiresAt <= now) {
+        localRateLimitStore.delete(k);
+      }
+    }
+    if (localRateLimitStore.size >= LOCAL_RATE_LIMIT_MAX_ENTRIES) {
+      const oldestKey = localRateLimitStore.keys().next().value;
+      if (oldestKey) localRateLimitStore.delete(oldestKey);
+    }
+  }
+
+  const existing = localRateLimitStore.get(key);
+  if (!existing || existing.expiresAt <= now) {
+    const expiresAt = now + windowMs;
+    localRateLimitStore.set(key, { count: 1, expiresAt });
+    return {
+      allowed: 1 <= maxAttempts,
+      remaining: Math.max(0, maxAttempts - 1),
+      resetIn: Math.ceil(windowMs / 1000),
+    };
+  }
+
+  existing.count += 1;
+  const resetIn = Math.max(1, Math.ceil((existing.expiresAt - now) / 1000));
+  return {
+    allowed: existing.count <= maxAttempts,
+    remaining: Math.max(0, maxAttempts - existing.count),
+    resetIn,
+  };
+}
+
 /**
  * Atomic 1-round-trip distributed rate limiter safe across multiple replicas.
+ * Falls back to a bounded in-memory limiter if Redis is unavailable so auth/OTP
+ * endpoints never silently fail open during Redis outages.
  */
 export async function checkRateLimit(
   key: string,
@@ -245,7 +290,7 @@ export async function checkRateLimit(
   windowSeconds: number
 ): Promise<{ allowed: boolean; remaining: number; resetIn: number }> {
   if (!redis) {
-    return { allowed: true, remaining: maxAttempts, resetIn: 0 };
+    return checkLocalFallbackRateLimit(key, maxAttempts, windowSeconds);
   }
 
   try {
@@ -264,8 +309,8 @@ export async function checkRateLimit(
 
     return { allowed, remaining, resetIn };
   } catch (error) {
-    console.warn('[redis-cache] Rate limit bypassed due to error/timeout:', error);
-    return { allowed: true, remaining: maxAttempts, resetIn: 0 };
+    console.warn('[redis-cache] Redis rate limit failed; using in-memory fallback limiter:', error);
+    return checkLocalFallbackRateLimit(key, maxAttempts, windowSeconds);
   }
 }
 

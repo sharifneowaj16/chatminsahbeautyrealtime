@@ -8,9 +8,17 @@ import {
 } from '@/lib/storage/minio';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { adminHasAnyPermission, getVerifiedAdmin } from '@/lib/auth/admin-request';
+import {
+  enforceUploadPreconditions,
+  sanitizeAdminUploadFolder,
+  sanitizeUploadId,
+  validateImageBuffer,
+} from '@/lib/security/upload-guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   try {
@@ -26,10 +34,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
     }
 
+    const preconditionError = await enforceUploadPreconditions(request, {
+      scope: 'admin-generic',
+      actorKey: admin.adminId,
+      maxFileBytes: MAX_UPLOAD_BYTES,
+      maxRequests: 60,
+      windowSeconds: 300,
+    });
+    if (preconditionError) return preconditionError;
+
     await ensureBucketInitialized();
     const formData = await request.formData();
-    const file     = formData.get('file') as File | null;
-    const folder   = (formData.get('folder') as string) || 'uploads';
+    const file = formData.get('file') as File | null;
+    const rawFolder = (formData.get('folder') as string) || 'uploads';
+    const folder = sanitizeAdminUploadFolder(rawFolder);
+
+    if (!folder) {
+      return NextResponse.json({ error: 'Invalid upload folder' }, { status: 400 });
+    }
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -41,17 +63,18 @@ export async function POST(request: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    const signatureCheck = validateImageBuffer(buffer, 10);
+    if (!signatureCheck.valid) {
+      return NextResponse.json({ error: signatureCheck.error }, { status: 400 });
+    }
 
-    // products/ folder → convert to WebP + resize + cache header using sharp
-    // other folders → raw upload (avatars, banners, etc.)
     let result: { key: string; url: string };
 
     if (folder.startsWith('products/')) {
-      // Extract productId from folder: "products/new" → "new", "products/abc123" → "abc123"
-      const productId = folder.replace('products/', '') || 'general';
-      result = await uploadProductImage(buffer, productId, file.name, file.type);
+      const productId = sanitizeUploadId(folder.replace('products/', ''), 'general');
+      result = await uploadProductImage(buffer, productId, file.name, signatureCheck.mimeType);
     } else {
-      result = await uploadFile(buffer, file.name, folder, file.type);
+      result = await uploadFile(buffer, file.name, folder, signatureCheck.mimeType);
     }
 
     return NextResponse.json({
@@ -60,8 +83,7 @@ export async function POST(request: NextRequest) {
       url: result.url,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
     console.error('Upload error:', error);
-    return NextResponse.json({ error: 'Upload failed', detail: message }, { status: 500 });
+    return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }

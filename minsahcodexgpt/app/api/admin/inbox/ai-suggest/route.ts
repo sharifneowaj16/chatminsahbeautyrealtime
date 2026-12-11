@@ -1,4 +1,5 @@
-import { adminUnauthorizedResponse, getVerifiedAdmin } from '@/app/api/admin/_utils';
+import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -12,10 +13,11 @@ interface AiSuggestMessage {
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-20250514';
 
 export async function POST(request: NextRequest) {
-  const admin = await getVerifiedAdmin(request);
-  if (!admin) {
-    return adminUnauthorizedResponse();
-  }
+  const { admin, response } = await requireAdminMutationPermission(
+    request,
+    ADMIN_PERMISSIONS.META_SOCIAL_OPERATE
+  );
+  if (response) return response;
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {

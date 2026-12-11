@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { verifyAdminRefreshToken, generateAdminTokenPair } from '@/lib/auth/jwt';
+import {
+  getAdminRefreshTokenLookupCandidates,
+  hashAdminRefreshToken,
+} from '@/lib/auth/admin-refresh-token';
 
 export async function POST(request: NextRequest) {
   try {
@@ -23,9 +27,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if refresh token exists in database and is not revoked
-    const storedToken = await prisma.adminRefreshToken.findUnique({
-      where: { token: refreshToken },
+    // Check if refresh token exists in database (hashed or legacy raw) and is not revoked
+    const storedToken = await prisma.adminRefreshToken.findFirst({
+      where: { token: { in: getAdminRefreshTokenLookupCandidates(refreshToken) } },
       include: { admin: true },
     });
 
@@ -63,7 +67,7 @@ export async function POST(request: NextRequest) {
 
     await prisma.adminRefreshToken.create({
       data: {
-        token: newRefreshToken,
+        token: hashAdminRefreshToken(newRefreshToken),
         adminId: storedToken.admin.id,
         expiresAt,
       },

@@ -7,6 +7,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import prisma from '@/lib/prisma';
 import { verifyPasswordTimingSafe } from '@/lib/auth/password';
 import { checkRateLimit } from '@/lib/cache/redis';
+import { getTrustedClientIpFromHeaders } from '@/lib/security/client-ip';
 import {
   getBangladeshPhoneVariations,
   normalizeBangladeshPhoneNumber,
@@ -79,17 +80,7 @@ function splitName(fullName?: string | null): { firstName: string; lastName: str
 }
 
 function getRequestIp(req: { headers?: Record<string, unknown> } | undefined): string {
-  const headers = req?.headers;
-  if (!headers) return 'unknown';
-  const fwd = headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0].trim();
-  }
-  const realIp = headers['x-real-ip'];
-  if (typeof realIp === 'string' && realIp.trim()) {
-    return realIp.trim();
-  }
-  return 'unknown';
+  return getTrustedClientIpFromHeaders(req?.headers);
 }
 
 export const authOptions: NextAuthOptions = {
@@ -318,7 +309,7 @@ export const authOptions: NextAuthOptions = {
         const rawEmail = user.email?.trim().toLowerCase() || null;
         const googleVerified =
           provider !== 'google' ||
-          (profile as { email_verified?: boolean } | undefined)?.email_verified !== false;
+          (profile as { email_verified?: boolean } | undefined)?.email_verified === true;
         const trustedEmail = rawEmail && googleVerified ? rawEmail : null;
 
         // Step 1: Match existing linked OAuth account first (supports email-less FB accounts)
@@ -371,6 +362,11 @@ export const authOptions: NextAuthOptions = {
           if (dbUser) {
             if (dbUser.status !== 'ACTIVE') {
               return '/login?error=AccountSuspended';
+            }
+
+            // SEC-09: Block silent OAuth linking into an unverified password account (prevents pre-account takeover)
+            if (dbUser.passwordHash && !dbUser.emailVerified) {
+              return '/login?error=OAuthAccountNotLinked';
             }
 
             await prisma.$transaction([

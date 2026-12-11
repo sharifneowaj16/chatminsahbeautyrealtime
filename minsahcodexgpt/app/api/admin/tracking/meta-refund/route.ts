@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyAdminAccessToken } from '@/lib/auth/jwt';
+import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
+import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
 import { sendMetaCapiRefund } from '@/lib/tracking/meta-capi-refund';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const adminToken = request.cookies.get('admin_access_token')?.value;
-  if (!adminToken) {
-    return NextResponse.json({ error: 'Unauthorized: admin access token required' }, { status: 401 });
-  }
-
-  const verified = await verifyAdminAccessToken(adminToken);
-  if (!verified) {
-    return NextResponse.json({ error: 'Forbidden: invalid admin session' }, { status: 403 });
-  }
+  const { response } = await requireAdminMutationPermission(
+    request,
+    ADMIN_PERMISSIONS.ORDERS_REFUND
+  );
+  if (response) return response;
 
   try {
     const body = await request.json();

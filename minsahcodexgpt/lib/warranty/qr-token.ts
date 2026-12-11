@@ -9,12 +9,21 @@ export interface WarrantyTokenPayload {
 }
 
 function getSecret(): string {
-  return (
+  const secret =
+    process.env.WARRANTY_QR_SECRET?.trim() ||
     process.env.AUTH_SECRET?.trim() ||
     process.env.NEXTAUTH_SECRET?.trim() ||
-    process.env.JWT_SECRET?.trim() ||
-    'minsah-beauty-warranty-qr-secret-key-2026'
-  );
+    process.env.JWT_SECRET?.trim();
+
+  if (secret) {
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production') {
+    throw new Error('WARRANTY_QR_SECRET_MISSING: Configure AUTH_SECRET, NEXTAUTH_SECRET, or JWT_SECRET in production');
+  }
+
+  return 'dev-only-minsah-warranty-qr-secret';
 }
 
 function hmac(value: string): string {

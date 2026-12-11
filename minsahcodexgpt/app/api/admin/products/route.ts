@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
-import { adminHasPermission, getVerifiedAdmin } from '@/lib/auth/admin-request';
+import {
+  requireAdminMutationPermission,
+  requireAdminPermission,
+} from '@/app/api/admin/_utils';
 import {
   adminProductListInclude,
   buildAdminProductOrderBy,
@@ -549,14 +552,11 @@ async function createProductFromPayload(body: PlainObject) {
 
 export async function GET(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_VIEW)) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_VIEW
+    );
+    if (response) return response;
 
     const { searchParams } = new URL(request.url);
     const { page, limit, skip } = getPagination(searchParams);
@@ -625,14 +625,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await getVerifiedAdmin(request);
-    if (!admin) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    if (!adminHasPermission(admin, ADMIN_PERMISSIONS.PRODUCTS_CREATE)) {
-      return NextResponse.json({ error: 'Forbidden: Insufficient permissions' }, { status: 403 });
-    }
+    const { response } = await requireAdminMutationPermission(
+      request,
+      ADMIN_PERMISSIONS.PRODUCTS_CREATE
+    );
+    if (response) return response;
 
     const body = await request.json();
     if (!isPlainObject(body)) {

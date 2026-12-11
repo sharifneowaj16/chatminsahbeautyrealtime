@@ -6,6 +6,7 @@ import {
 } from '../db/repository'
 import { parseDeadLetterPayload } from '../facebook/dead-letter'
 import { getConfig } from '../config'
+import { timingSafeEqualText } from '../facebook/signature'
 import { syncFacebookInbox } from '../facebook/inbox-sync'
 import { scheduleFacebookMediaRetry } from '../facebook/media-retry'
 import { queueOutgoingRetry } from '../facebook/outgoing-retry'
@@ -14,7 +15,7 @@ import { scheduleInboxReplayJob } from '../facebook/replay-queue'
 export const syncRouter = Router()
 
 function hasSyncAuth(req: Request): boolean {
-  return req.headers['x-api-secret'] === getConfig().REPLY_API_SECRET
+  return timingSafeEqualText(req.headers['x-api-secret'], getConfig().REPLY_API_SECRET)
 }
 
 async function replayDeadLetterJobById(id: string): Promise<void> {
