@@ -20,6 +20,7 @@ export type TrackingTrafficReason =
   | 'TEST_ORDER'
   | 'CONSENT_DENIED'
   | 'CONSENT_NOT_GRANTED'
+  | 'ADMIN_TRAFFIC'
   | 'INTERNAL_TRAFFIC'
   | 'BOT_TRAFFIC'
   | 'MISSING_USER_AGENT'
@@ -201,6 +202,25 @@ function hasInternalCookie(request: NextRequest) {
   return request.cookies.get('minsah_staff')?.value === '1' || request.cookies.get('mb_internal_traffic')?.value === '1';
 }
 
+export function isAdminTrackingUrl(rawUrl?: string | null): boolean {
+  const cleaned = clean(rawUrl);
+  if (!cleaned) return false;
+  if (cleaned === '/admin' || cleaned.startsWith('/admin/')) return true;
+  try {
+    const parsed = new URL(cleaned, 'https://minsahbeauty.cloud');
+    return parsed.pathname === '/admin' || parsed.pathname.startsWith('/admin/');
+  } catch {
+    return /^\/admin(?:\/|$|\?)/i.test(cleaned);
+  }
+}
+
+export function isAdminTrackingRequest(request: NextRequest, explicitEventSourceUrl?: string | null): boolean {
+  if (isAdminTrackingUrl(request.nextUrl?.pathname)) return true;
+  if (isAdminTrackingUrl(request.headers.get('referer'))) return true;
+  if (isAdminTrackingUrl(explicitEventSourceUrl)) return true;
+  return false;
+}
+
 export function isInternalTrackingRequest(request: NextRequest) {
   const ip = getFirstClientIp(request.headers);
   return Boolean(hasInternalCookie(request) || hasTrustedInternalHeader(request) || (ip && getConfiguredInternalIps().has(ip)));
@@ -214,6 +234,9 @@ export function isBotUserAgent(userAgent?: string | null) {
 export function classifyTrackingRequest(request: NextRequest): TrackingTrafficClassification {
   const ip = getFirstClientIp(request.headers);
   const userAgent = request.headers.get('user-agent')?.trim() || null;
+  if (isAdminTrackingRequest(request)) {
+    return { allowed: false, reason: 'ADMIN_TRAFFIC', ip, userAgent };
+  }
   const consent = getServerTrackingConsentFromCookie(request.cookies.get(TRACKING_CONSENT_COOKIE)?.value);
   const consentVersion = getServerTrackingConsentVersionFromCookie(
     request.cookies.get(TRACKING_CONSENT_VERSION_COOKIE)?.value

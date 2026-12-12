@@ -43,6 +43,19 @@ export function getServerPostHogConfig() {
   return { enabled, key, host };
 }
 
+export async function flushPostHogServer(): Promise<void> {
+  const client = globalForPostHog.minsahPostHogServer;
+  if (!client) return;
+  try {
+    await client.flush();
+  } catch (err) {
+    console.warn(
+      '[PostHogServer] flush warning:',
+      redactPiiString(err instanceof Error ? err.message : String(err))
+    );
+  }
+}
+
 export async function shutdownPostHogServer() {
   const client = globalForPostHog.minsahPostHogServer;
   if (!client) return;
@@ -79,7 +92,7 @@ export function getPostHogServer(): PostHog | null {
   const client = new PostHog(key, {
     host,
     flushAt: 1,
-    flushInterval: 2_000,
+    flushInterval: 0,
     enableExceptionAutocapture: process.env.NEXT_RUNTIME === 'nodejs',
   });
 

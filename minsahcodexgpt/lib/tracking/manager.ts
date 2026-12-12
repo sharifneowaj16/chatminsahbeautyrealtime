@@ -13,6 +13,7 @@ import { recordMetaDebugDiagnostic } from '@/lib/meta/browser/debug-store';
 import { metaBrowserDebug } from '@/lib/meta/browser/diagnostics';
 import type { MetaBrowserEventName } from '@/lib/meta/browser/types';
 import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
+import { dispatchGa4EventOrdered } from '@/lib/tracking/ga4-ready-queue';
 import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry } from '@/lib/tracking/commerce-debug-store';
 
 export type TrackingDispatchOptions = {
@@ -154,18 +155,71 @@ function buildGa4ItemFromContent(
   };
 }
 
+function cleanDuplicateItemName(rawName?: string): string | undefined {
+  if (!rawName) return undefined;
+  const trimmed = rawName.trim();
+  if (!trimmed) return undefined;
+  const parts = trimmed.split(' - ');
+  if (parts.length === 2 && parts[0].trim().toLowerCase() === parts[1].trim().toLowerCase()) {
+    return parts[0].trim();
+  }
+  return trimmed;
+}
+
 function buildGa4Items(data?: TrackingEventData): Ga4ItemPayload[] {
+  const explicitGa4Items = Array.isArray(data?.ga4_items)
+    ? (data.ga4_items as Array<Record<string, any>>)
+    : [];
   const contents = Array.isArray(data?.contents) ? data.contents : [];
   const itemsFromContents = contents
-    .map((content, index) =>
-      content && typeof content === 'object'
-        ? buildGa4ItemFromContent(content as Record<string, any>, data, index)
-        : null
-    )
+    .map((content, index) => {
+      if (!content || typeof content !== 'object') return null;
+      const contentObj = content as Record<string, any>;
+      const matchedExplicit =
+        explicitGa4Items[index] ??
+        explicitGa4Items.find(
+          (candidate) =>
+            candidate &&
+            typeof candidate === 'object' &&
+            firstNonEmptyString(candidate.item_id, candidate.id) ===
+              firstNonEmptyString(contentObj.id, contentObj.item_id)
+        );
+      const mergedContent =
+        matchedExplicit && typeof matchedExplicit === 'object'
+          ? {
+              ...contentObj,
+              ...(matchedExplicit.item_name ? { item_name: matchedExplicit.item_name } : {}),
+              ...(matchedExplicit.item_brand ? { item_brand: matchedExplicit.item_brand } : {}),
+              ...(matchedExplicit.item_category ? { item_category: matchedExplicit.item_category } : {}),
+              ...(matchedExplicit.item_variant ? { item_variant: matchedExplicit.item_variant } : {}),
+            }
+          : contentObj;
+      const built = buildGa4ItemFromContent(mergedContent, data, index);
+      if (built && typeof built.item_name === 'string') {
+        built.item_name = cleanDuplicateItemName(built.item_name)?.slice(0, 100);
+      }
+      return built;
+    })
     .filter((item): item is Ga4ItemPayload => Boolean(item));
 
   if (itemsFromContents.length > 0) {
     return itemsFromContents;
+  }
+
+  if (explicitGa4Items.length > 0) {
+    const builtExplicit = explicitGa4Items
+      .map((entry, index) => {
+        if (!entry || typeof entry !== 'object') return null;
+        const built = buildGa4ItemFromContent(entry, data, index);
+        if (built && typeof built.item_name === 'string') {
+          built.item_name = cleanDuplicateItemName(built.item_name)?.slice(0, 100);
+        }
+        return built;
+      })
+      .filter((item): item is Ga4ItemPayload => Boolean(item));
+    if (builtExplicit.length > 0) {
+      return builtExplicit;
+    }
   }
 
   return getContentIds(data)
@@ -202,7 +256,7 @@ function buildGoogleEventPayload(gaEvent: string, data?: TrackingEventData): Tra
     }
   }
 
-  for (const key of ['content_ids','contentIds','contents','content_type','contentType','content_name','contentName','content_category','contentCategory','num_items','numItems','source','medium','campaign','term','content','search_string','searchString']) {
+  for (const key of ['ga4_items','content_ids','contentIds','contents','content_type','contentType','content_name','contentName','content_category','contentCategory','num_items','numItems','source','medium','campaign','term','content','search_string','searchString']) {
     delete payload[key];
   }
 
@@ -641,8 +695,8 @@ class TrackingManager {
   /**
    * Track on Google Analytics 4
    */
-  private trackGoogle(event: TrackingEvent, data?: TrackingEventData, attempt = 0): void {
-    if (typeof window === 'undefined') return;
+  private trackGoogle(event: TrackingEvent, data?: TrackingEventData): void {
+    if (typeof window === 'undefined' || !canRunClientTracking()) return;
 
     const gaEvent = this.mapToGoogleEvent(event);
     if (gaEvent === 'purchase') {
@@ -661,31 +715,27 @@ class TrackingManager {
     }
 
     if (window.__mbGa4Enabled === false) return;
-    if (typeof window.gtag !== 'function' || window.__mbGa4InitReady !== true) {
-      if (attempt < 120) {
-        window.setTimeout(() => this.trackGoogle(event, data, attempt + 1), 100);
-      }
-      return;
-    }
 
-    window.gtag('event', gaEvent, buildGoogleEventPayload(gaEvent, data));
+    const gaPayload = buildGoogleEventPayload(gaEvent, data);
+    const dispatchStatus = dispatchGa4EventOrdered(gaEvent, gaPayload);
+    if (dispatchStatus === 'skipped') return;
+
     if (isAnyCommerceDebugEnabled()) {
-      const gaDebugPayload = buildGoogleEventPayload(gaEvent, data);
       recordCommerceDebugEntry({
         source: 'GA4',
         eventName: gaEvent,
         health: 'ok',
-        value: typeof gaDebugPayload.value === 'number' ? gaDebugPayload.value : null,
-        currency: typeof gaDebugPayload.currency === 'string' ? gaDebugPayload.currency : null,
-        itemIds: Array.isArray(gaDebugPayload.items)
-          ? gaDebugPayload.items.map((it: any) => String(it?.item_id || '')).filter(Boolean).slice(0, 8)
+        value: typeof gaPayload.value === 'number' ? gaPayload.value : null,
+        currency: typeof gaPayload.currency === 'string' ? gaPayload.currency : null,
+        itemIds: Array.isArray(gaPayload.items)
+          ? gaPayload.items.map((it: any) => String(it?.item_id || '')).filter(Boolean).slice(0, 8)
           : undefined,
-        checkoutFlow: typeof gaDebugPayload.checkout_flow === 'string' ? gaDebugPayload.checkout_flow : null,
+        checkoutFlow: typeof gaPayload.checkout_flow === 'string' ? gaPayload.checkout_flow : null,
         detail:
-          typeof gaDebugPayload.shipping === 'number'
-            ? `ship=৳${gaDebugPayload.shipping}${gaDebugPayload.coupon ? ' cpn=' + gaDebugPayload.coupon : ''}`
-            : gaDebugPayload.coupon
-              ? `cpn=${gaDebugPayload.coupon}`
+          typeof gaPayload.shipping === 'number'
+            ? `ship=৳${gaPayload.shipping}${gaPayload.coupon ? ' cpn=' + gaPayload.coupon : ''}`
+            : gaPayload.coupon
+              ? `cpn=${gaPayload.coupon}`
               : undefined,
       });
     }

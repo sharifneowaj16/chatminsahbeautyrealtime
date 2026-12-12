@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   normalizePiiCity,
   normalizePiiEmail,
+  normalizePiiName,
   normalizePiiPhone,
   normalizePiiState,
   normalizePiiText,
@@ -31,6 +32,10 @@ export function hashPiiPhone(value?: string | null) {
 
 export function hashPiiText(value?: string | null) {
   return hashNormalizedPii(normalizePiiText(value));
+}
+
+export function hashPiiName(value?: string | null) {
+  return hashNormalizedPii(normalizePiiName(value));
 }
 
 export function hashPiiCity(value?: string | null) {

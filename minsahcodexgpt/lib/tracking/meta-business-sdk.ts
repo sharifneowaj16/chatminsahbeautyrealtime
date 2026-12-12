@@ -192,28 +192,9 @@ function buildContent(input: Record<string, unknown>): BusinessSdkContent {
   if (category) content.setCategory(category);
   if (deliveryCategory) content.setDeliveryCategory(deliveryCategory);
 
-  // Meta's SDK Content class currently exposes only the standard content fields.
-  // Preserve existing catalog/variant metadata while still using the SDK Content normalizer.
-  const extraProperties = Object.fromEntries(
-    Object.entries(input).filter(([key, value]) =>
-      ![
-        'id',
-        'quantity',
-        'item_price',
-        'title',
-        'description',
-        'brand',
-        'category',
-        'delivery_category',
-      ].includes(key) && value !== undefined && value !== null
-    )
-  );
-
-  if (Object.keys(extraProperties).length > 0) {
-    const sdkNormalize = content.normalize.bind(content);
-    content.normalize = () => ({ ...sdkNormalize(), ...extraProperties });
-  }
-
+  // Meta CAPI official schema: keep contents[] strictly to standard SDK Content fields
+  // (id, quantity, item_price, title, description, brand, category, delivery_category)
+  // so Meta Graph API never warns or drops non-standard diagnostic keys inside contents[].
   return content;
 }
 

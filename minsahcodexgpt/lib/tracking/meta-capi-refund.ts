@@ -90,6 +90,13 @@ function normalizePiiTextValue(value?: string | null) {
   return normalized || null;
 }
 
+function normalizeMetaNameHashValue(value?: string | null) {
+  const cleaned = value?.trim().toLowerCase();
+  if (!cleaned) return null;
+  const compact = cleaned.replace(/[\s\p{P}\p{S}\d]+/gu, '');
+  return compact || null;
+}
+
 function normalizePiiLocationValue(value?: string | null) {
   const normalized = normalizePiiTextValue(value);
   if (!normalized) return null;
@@ -150,8 +157,8 @@ function buildHashedPurchaseAddressData(
     }
   }
 
-  const fn = normalizePiiTextValue(rawFn);
-  const ln = normalizePiiTextValue(rawLn);
+  const fn = normalizeMetaNameHashValue(rawFn);
+  const ln = normalizeMetaNameHashValue(rawLn);
   const ct = normalizeMetaCityHashValue(shippingAddress?.city);
   const st = normalizeMetaStateHashValue(shippingAddress?.state);
   const zp = normalizeMetaZipHashValue(shippingAddress?.postalCode);

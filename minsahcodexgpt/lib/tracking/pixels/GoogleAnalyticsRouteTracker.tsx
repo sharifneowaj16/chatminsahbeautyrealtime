@@ -4,6 +4,10 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
 import {
+  GA4_INIT_READY_EVENT,
+  markGa4InitialPageViewSent,
+} from '@/lib/tracking/ga4-ready-queue';
+import {
   isPaymentGatewayReferralUrl,
   isPaymentReturnPath,
   PAYMENT_RETURN_MARKER_COOKIE,
@@ -54,33 +58,74 @@ function shouldIgnoreGatewayReferrer(pathname: string) {
   );
 }
 
-function sendGa4PageView(pathname: string, attempt = 0) {
-  if (typeof window === 'undefined') return;
-  if (!pathname || pathname.startsWith('/admin') || window.location.pathname.startsWith('/admin') || !canRunClientTracking()) return;
+function sendGa4PageView(pathname: string, onDispatched?: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  if (!pathname || pathname.startsWith('/admin') || window.location.pathname.startsWith('/admin') || !canRunClientTracking()) return () => {};
 
   const gaWin = window as Window & { __mbGa4InitReady?: boolean; __mbGa4Enabled?: boolean };
-  if (gaWin.__mbGa4Enabled === false) return;
+  if (gaWin.__mbGa4Enabled === false) return () => {};
 
-  if (typeof window.gtag !== 'function' || gaWin.__mbGa4InitReady !== true) {
-    if (attempt < 120) {
-      window.setTimeout(() => sendGa4PageView(pathname, attempt + 1), 100);
+  let cancelled = false;
+  let timerId: number | null = null;
+  let attempt = 0;
+
+  const fireNow = () => {
+    if (cancelled) return;
+    if (!canRunClientTracking() || window.location.pathname.startsWith('/admin')) return;
+    if (gaWin.__mbGa4Enabled === false) return;
+
+    const { pageLocation, pagePath } = buildSanitizedLocation();
+    const ignoreReferrer = shouldIgnoreGatewayReferrer(pathname);
+
+    window.gtag?.('event', 'page_view', {
+      page_title: document.title,
+      page_location: pageLocation,
+      page_path: pagePath,
+      ...(ignoreReferrer ? { ignore_referrer: true, mb_referrer_ignored: 'payment_gateway' } : {}),
+    });
+
+    if (ignoreReferrer && isPaymentReturnPath(pathname)) {
+      clearCookie(PAYMENT_RETURN_MARKER_COOKIE);
     }
-    return;
-  }
 
-  const { pageLocation, pagePath } = buildSanitizedLocation();
-  const ignoreReferrer = shouldIgnoreGatewayReferrer(pathname);
+    // Flush any queued commerce events strictly AFTER page_view so session_start/first_visit stay clean
+    markGa4InitialPageViewSent();
+    onDispatched?.();
+  };
 
-  window.gtag('event', 'page_view', {
-    page_title: document.title,
-    page_location: pageLocation,
-    page_path: pagePath,
-    ...(ignoreReferrer ? { ignore_referrer: true, mb_referrer_ignored: 'payment_gateway' } : {}),
-  });
+  const cleanupListeners = () => {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+      timerId = null;
+    }
+    window.removeEventListener(GA4_INIT_READY_EVENT, tryFire);
+  };
 
-  if (ignoreReferrer && isPaymentReturnPath(pathname)) {
-    clearCookie(PAYMENT_RETURN_MARKER_COOKIE);
-  }
+  const tryFire = () => {
+    if (cancelled) {
+      cleanupListeners();
+      return;
+    }
+    if (typeof window.gtag === 'function' && gaWin.__mbGa4InitReady === true) {
+      cleanupListeners();
+      fireNow();
+      return;
+    }
+    if (attempt < 120) {
+      attempt += 1;
+      timerId = window.setTimeout(tryFire, 50);
+    } else {
+      cleanupListeners();
+    }
+  };
+
+  window.addEventListener(GA4_INIT_READY_EVENT, tryFire);
+  tryFire();
+
+  return () => {
+    cancelled = true;
+    cleanupListeners();
+  };
 }
 
 export default function GoogleAnalyticsRouteTracker() {
@@ -112,7 +157,7 @@ export default function GoogleAnalyticsRouteTracker() {
     if (lastPageKey.current === key) return;
     lastPageKey.current = key;
 
-    sendGa4PageView(currentPath);
+    return sendGa4PageView(currentPath);
   }, [pathname, searchParams]);
 
   return null;

@@ -77,7 +77,11 @@ function OrderConfirmedContent() {
           headingLevel={1}
         />
 
-        <section className="minsah-panel p-5 text-center" aria-labelledby="confirmed-order-id">
+        <section
+          className="minsah-panel p-5 text-center"
+          aria-labelledby="confirmed-order-id"
+          data-ph-mask="true"
+        >
           <p id="confirmed-order-id" className="text-xs font-bold uppercase tracking-[0.18em] text-minsah-text-muted">
             Order ID
           </p>

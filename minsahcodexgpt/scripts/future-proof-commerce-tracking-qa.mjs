@@ -282,6 +282,50 @@ check('DEBUGGER', 'Runtime /api/tracking/debug-config uses force-dynamic no-stor
   gaSrc.includes('debug_mode: true') &&
   phClient.includes('posthog.debug(Boolean(enabled))'));
 
+// ── F. 2026 Deep Audit Hardening Contracts (Meta + GA4 + PostHog) ──────────
+const piiNormMod = await import('../lib/privacy/pii-normalize.ts');
+check('META_SPEC', 'normalizePiiName strips spaces, punctuation & digits for Meta fn/ln EMQ parity ("Md. Sharif" -> "mdsharif")',
+  piiNormMod.normalizePiiName('Md. Sharif') === 'mdsharif' &&
+  piiNormMod.normalizePiiName('Al-Amin 2') === 'alamin');
+
+const clientTrafficSrc = read('lib/tracking/client-traffic-filter.ts');
+const serverTrafficSrc = read('lib/tracking/traffic-filter.ts');
+check('TRACKING_ISOLATION', '/admin routes are isolated across Client filter, AllPixels, Server CAPI & PostHog before_send',
+  clientTrafficSrc.includes('isAdminTrackingPath') &&
+  allPixelsSrc.includes('isAdminRoute') &&
+  serverTrafficSrc.includes('isAdminTrackingUrl') &&
+  phClient.includes('before_send:'));
+
+const ecommerceSrc = read('lib/tracking/ecommerce.ts');
+const shopEventsSrc = read('lib/tracking/shop-events.ts');
+const ga4QueueSrc = read('lib/tracking/ga4-ready-queue.ts');
+const rootLayoutSrc = read('app/layout.tsx');
+check('GA4_SPEC', 'GA4 preserves per-item item_name, canonical SKU item_id, Consent Mode v2 head init, ordered ready-queue & refund parity',
+  ecommerceSrc.includes('buildGa4CommerceItems') &&
+  shopEventsSrc.includes('item_id: canonicalSku || product.id') &&
+  ga4QueueSrc.includes('markGa4InitialPageViewSent') &&
+  rootLayoutSrc.includes('mb-consent-mode-v2-init') &&
+  ga4Mp.includes('netMerchandiseOrderValue') &&
+  ga4Mp.includes('resolveAuthenticatedGa4UserId') &&
+  ga4Mp.includes('resolveGa4MpConsent'));
+
+check('POSTHOG_SPEC', 'PostHog uses instrumentation-client.ts, flushInterval: 0 + after() flush, guest $process_person_profile: false & buy-now ph_funnel attribution',
+  fs.existsSync(path.join(root, 'instrumentation-client.ts')) &&
+  phServerSrc.includes('flushInterval: 0') &&
+  phServerSrc.includes('flushPostHogServer') &&
+  phOrders.includes('shouldProcessPersonProfile = Boolean(authUserDistinctId)') &&
+  ordersRouteSrc.includes('after(() =>') &&
+  buyNowOrdersSrc.includes('ph_funnel:${sanitizedFunnelVariant}') &&
+  buyNowOrdersSrc.includes('after(() =>'));
+
+const paymentCompleteSrc = read('app/checkout/payment-complete/page.tsx');
+const orderConfirmedSrc = read('app/checkout/order-confirmed/page.tsx');
+const trackPageSrc = read('app/(storefront)/track/page.tsx');
+check('DEDUP_AND_PRIVACY', 'Online Purchase waits for Meta Pixel ready before DB claim; order-confirmed & /track mask PII for Session Replay',
+  paymentCompleteSrc.includes('waitForMetaPixelReady') &&
+  orderConfirmedSrc.includes('data-ph-mask="true"') &&
+  trackPageSrc.includes('data-ph-mask="true"'));
+
 const failed = checks.filter((c) => !c.ok);
 for (const c of checks) {
   console.log(`${c.ok ? '✅' : '❌'} [${c.category}] ${c.name}${c.detail ? ` (${c.detail})` : ''}`);

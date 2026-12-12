@@ -2,7 +2,8 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { canRunClientTracking, getClientTrackingBlockReason } from '@/lib/tracking/client-traffic-filter';
+import { usePathname } from 'next/navigation';
+import { canRunClientTracking, getClientTrackingBlockReason, isAdminTrackingPath } from '@/lib/tracking/client-traffic-filter';
 import { TRACKING_CONSENT_EVENT } from '@/lib/tracking/tracking-consent';
 import {
   getClientMbDebugConfig,
@@ -92,6 +93,8 @@ const POSTHOG_ENABLED_FLAG = process.env.NEXT_PUBLIC_POSTHOG_ENABLED;
 const POSTHOG_REPLAY_ENABLED_FLAG = process.env.NEXT_PUBLIC_POSTHOG_REPLAY_ENABLED;
 
 export default function AllPixels() {
+  const pathname = usePathname();
+  const isAdminRoute = isAdminTrackingPath(pathname || '');
   const [trackingAllowed, setTrackingAllowed] = useState(false);
   const [blockReason, setBlockReason] = useState<string | null>('CLIENT_NOT_READY');
   const [runtimeFbPixelId, setRuntimeFbPixelId] = useState<string>(BUILD_TIME_FB_PIXEL_ID);
@@ -142,6 +145,14 @@ export default function AllPixels() {
   }, []);
 
   useEffect(() => {
+    if (isAdminRoute) {
+      setBlockReason('ADMIN_PATH');
+      setTrackingAllowed(false);
+      void import('@/lib/tracking/posthog-client')
+        .then((m) => m.syncPostHogRouteState(pathname || '/admin'))
+        .catch(() => null);
+      return;
+    }
     const updateTrackingPermission = () => {
       const reason = getClientTrackingBlockReason();
       const allowed = !reason && canRunClientTracking();
@@ -157,10 +168,10 @@ export default function AllPixels() {
       window.removeEventListener('focus', updateTrackingPermission);
       window.removeEventListener('pageshow', updateTrackingPermission);
     };
-  }, []);
+  }, [isAdminRoute, pathname]);
 
   useEffect(() => {
-    if (runtimeFbPixelId || META_PIXEL_ENABLED_FLAG === 'false') return;
+    if (isAdminRoute || runtimeFbPixelId || META_PIXEL_ENABLED_FLAG === 'false') return;
     let active = true;
     fetch('/api/facebook-capi', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
@@ -173,9 +184,10 @@ export default function AllPixels() {
     return () => {
       active = false;
     };
-  }, [runtimeFbPixelId]);
+  }, [isAdminRoute, runtimeFbPixelId]);
 
   useEffect(() => {
+    if (isAdminRoute) return;
     let active = true;
     fetch('/api/tracking/ga4-config', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
@@ -190,9 +202,10 @@ export default function AllPixels() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdminRoute]);
 
   useEffect(() => {
+    if (isAdminRoute) return;
     let active = true;
     fetch('/api/tracking/posthog-config', { credentials: 'same-origin' })
       .then((res) => (res.ok ? res.json() : null))
@@ -229,7 +242,7 @@ export default function AllPixels() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isAdminRoute]);
 
   const facebookPixelId = runtimeFbPixelId;
   const facebookPixelEnabled =
@@ -258,6 +271,10 @@ export default function AllPixels() {
   };
   const gtmEnabled = process.env.NEXT_PUBLIC_GTM_ENABLED === 'true' && !!config.google.tagManagerId;
   const deferredExperienceTrackingReady = useIdleTrackingReady(trackingAllowed && (config.hotjar.enabled || config.clarity.enabled));
+
+  if (isAdminRoute) {
+    return null;
+  }
 
   return (
     <>

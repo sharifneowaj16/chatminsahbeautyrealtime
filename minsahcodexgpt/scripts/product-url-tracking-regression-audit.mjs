@@ -140,7 +140,7 @@ requireTokens('lib/tracking/manager.ts', [
   'payload.items = items',
   "gaEvent === 'purchase'",
   'v.length > 100',
-  "window.gtag('event', gaEvent, buildGoogleEventPayload(gaEvent, data))",
+  'dispatchGa4EventOrdered(gaEvent, gaPayload)',
   'this.trackFacebook(event, safeData, options.metaEventId)',
   "if (event === 'PageView' || event === 'Purchase') return;",
 ], 'GA4/Meta/PostHog browser funnel token');

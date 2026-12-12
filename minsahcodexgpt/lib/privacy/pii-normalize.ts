@@ -18,6 +18,17 @@ export function normalizePiiText(value?: string | null) {
   return normalized || undefined;
 }
 
+/**
+ * Meta CAPI official fn/ln normalization: lowercase letters only, no spaces or punctuation.
+ * Example: "Md. Sharif" -> "mdsharif", "Al-Amin" -> "alamin".
+ */
+export function normalizePiiName(value?: string | null) {
+  const cleaned = value?.trim().toLowerCase();
+  if (!cleaned) return undefined;
+  const compact = cleaned.replace(/[\s\p{P}\p{S}\d]+/gu, '');
+  return compact || undefined;
+}
+
 export function normalizePiiCity(value?: string | null) {
   const cleaned = value?.trim().toLowerCase();
   if (!cleaned) return undefined;

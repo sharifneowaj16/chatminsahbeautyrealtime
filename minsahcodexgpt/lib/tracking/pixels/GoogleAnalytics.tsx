@@ -36,13 +36,6 @@ export default function GoogleAnalytics({
         }}
       />
       <Script
-        src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
-        strategy="afterInteractive"
-      />
-      <Suspense fallback={null}>
-        <GoogleAnalyticsRouteTracker />
-      </Suspense>
-      <Script
         id="google-analytics"
         strategy="afterInteractive"
         dangerouslySetInnerHTML={{
@@ -82,9 +75,17 @@ export default function GoogleAnalytics({
               send_page_view: false${debugMode ? ',\n              debug_mode: true' : ''}
             });
             window.__mbGa4InitReady = true;
+            window.dispatchEvent(new Event('mb:ga4-init-ready'));
           `,
         }}
       />
+      <Script
+        src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`}
+        strategy="afterInteractive"
+      />
+      <Suspense fallback={null}>
+        <GoogleAnalyticsRouteTracker />
+      </Suspense>
     </>
   );
 }

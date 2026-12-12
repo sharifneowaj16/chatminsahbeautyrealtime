@@ -8,6 +8,13 @@ import { CartProvider } from '@/contexts/CartContext';
 import { CartDrawerProvider } from '@/contexts/CartDrawerContext';
 import { DeliveryLocationProvider } from '@/contexts/DeliveryLocationContext';
 import { OfferEngineProvider } from '@/contexts/OfferEngineContext';
+import { createGa4PurchaseGuardScript } from '@/lib/tracking/pixels/ga4PurchaseGuardScript';
+import {
+  CURRENT_TRACKING_CONSENT_VERSION,
+  TRACKING_CONSENT_COOKIE,
+  TRACKING_CONSENT_MAX_AGE_SECONDS,
+  TRACKING_CONSENT_VERSION_COOKIE,
+} from '@/lib/tracking/tracking-consent';
 import { getSiteConfig } from '@/lib/site-config';
 import { getSiteUrl } from '@/lib/seo';
 import { ToastProvider } from '@/components/ui/ToastProvider';
@@ -206,6 +213,53 @@ export default function RootLayout({
         <link
           href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
+        />
+        <script
+          id="mb-consent-mode-v2-init"
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function(){
+                var p = window.location && window.location.pathname || '';
+                if (p === '/admin' || p.indexOf('/admin/') === 0) return;
+                ${createGa4PurchaseGuardScript({ blockDataLayerPurchase: true })}
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){
+                  if (arguments[0] === 'event' && String(arguments[1] || '').toLowerCase() === 'purchase') {
+                    window.dataLayer.push({
+                      event: 'mb_ga4_purchase_blocked',
+                      mb_reason: 'ga4_purchase_is_server_side_measurement_protocol_only',
+                      mb_original_event: 'purchase'
+                    });
+                    return;
+                  }
+                  window.dataLayer.push(arguments);
+                }
+                window.gtag = gtag;
+                var match = document.cookie.match(new RegExp('(?:^|; )${TRACKING_CONSENT_COOKIE}=([^;]*)'));
+                var value = match ? match[1] : null;
+                if (!value) { try { value = window.localStorage.getItem('${TRACKING_CONSENT_COOKIE}'); } catch (e) {} }
+                try { value = decodeURIComponent(value || ''); } catch (e) {}
+                var normalized = String(value || '').trim().toLowerCase();
+                var initialConsent = (normalized === 'denied' || normalized === 'withdrawn') ? 'denied' : 'granted';
+                var secure = window.location.protocol === 'https:' ? ';Secure' : '';
+                document.cookie = '${TRACKING_CONSENT_COOKIE}=' + encodeURIComponent(initialConsent) + ';max-age=${TRACKING_CONSENT_MAX_AGE_SECONDS};path=/;SameSite=Lax' + secure;
+                document.cookie = '${TRACKING_CONSENT_VERSION_COOKIE}=${CURRENT_TRACKING_CONSENT_VERSION};max-age=${TRACKING_CONSENT_MAX_AGE_SECONDS};path=/;SameSite=Lax' + secure;
+                try {
+                  window.localStorage.setItem('${TRACKING_CONSENT_COOKIE}', initialConsent);
+                  window.localStorage.setItem('${TRACKING_CONSENT_VERSION_COOKIE}', '${CURRENT_TRACKING_CONSENT_VERSION}');
+                } catch (e) {}
+                gtag('consent', 'default', {
+                  ad_storage: initialConsent,
+                  analytics_storage: initialConsent,
+                  ad_user_data: initialConsent,
+                  ad_personalization: initialConsent,
+                  functionality_storage: 'granted',
+                  security_storage: 'granted'
+                });
+                window.__mbTrackingConsent = initialConsent;
+              })();
+            `,
+          }}
         />
         <script
           type="application/ld+json"

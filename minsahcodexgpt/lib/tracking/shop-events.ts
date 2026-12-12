@@ -2,6 +2,7 @@
 
 import type { Product } from '@/types/product';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
+import { dispatchGa4EventOrdered } from '@/lib/tracking/ga4-ready-queue';
 import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
 import { recordSearchDebugEntry } from '@/lib/search/debug-store';
 import { buildMetaBrowserEvent } from '@/lib/meta/browser/payload';
@@ -26,6 +27,7 @@ type ShopEventName =
 
 type ShopItemPayload = {
   item_id: string;
+  product_id?: string;
   item_name: string;
   brand?: string;
   category?: string;
@@ -97,9 +99,11 @@ function toListId(listName: string): string {
 
 export function buildShopItem(product: Product, index?: number, listName = 'Shop Product Grid'): ShopItemPayload {
   const zeroBasedIndex = typeof index === 'number' && Number.isFinite(index) ? Math.max(0, Math.trunc(index) - 1) : undefined;
+  const canonicalSku = typeof product.sku === 'string' && product.sku.trim() ? product.sku.trim() : undefined;
   return {
-    // Match analytics-item-identity.ts (product.id first) so Shop -> PDP -> Checkout GA4 funnels join cleanly
-    item_id: product.id || product.sku,
+    // Align with canonical SKU used by PDP view_item, Cart, Checkout & Server MP purchase for unified GA4 funnels
+    item_id: canonicalSku || product.id,
+    product_id: product.id,
     item_name: product.name,
     brand: product.brand || undefined,
     category: product.category || undefined,
@@ -205,7 +209,8 @@ function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<stri
     case 'select_item': {
       const first = Array.isArray(payload.items) ? (payload.items[0] as ShopItemPayload | undefined) : undefined;
       capturePostHogEvent('product_clicked', {
-        product_id: first?.item_id,
+        product_id: first?.product_id || first?.item_id,
+        item_sku: first?.item_id,
         product_name: first?.item_name,
         name: first?.item_name,
         brand: first?.item_brand,
@@ -235,7 +240,8 @@ function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<stri
       const first = Array.isArray(payload.items) ? (payload.items[0] as ShopItemPayload | undefined) : undefined;
       const value = toNumber(payload.value ?? first?.price, 0);
       capturePostHogEvent('buy_now_clicked', {
-        product_id: first?.item_id,
+        product_id: first?.product_id || first?.item_id,
+        item_sku: first?.item_id,
         product_name: first?.item_name,
         brand: first?.item_brand,
         category: first?.item_category,
@@ -250,7 +256,8 @@ function dispatchPostHogShopEvent(eventName: ShopEventName, payload: Record<stri
       const first = Array.isArray(payload.items) ? (payload.items[0] as ShopItemPayload | undefined) : undefined;
       const value = toNumber(payload.value ?? first?.price, 0);
       capturePostHogEvent('product_added_to_wishlist', {
-        product_id: first?.item_id,
+        product_id: first?.product_id || first?.item_id,
+        item_sku: first?.item_id,
         product_name: first?.item_name,
         brand: first?.item_brand,
         category: first?.item_category,
@@ -276,20 +283,24 @@ function pushShopEvent(eventName: ShopEventName, payload: Record<string, unknown
     ...(includeCurrency ? { currency: payload.currency || 'BDT' } : {}),
   };
 
+  const trackingAllowed = canRunClientTracking();
+  const ga4Enabled =
+    trackingAllowed &&
+    (window as Window & { __mbGa4Enabled?: boolean }).__mbGa4Enabled !== false;
   const ga4Ready =
-    canRunClientTracking() &&
+    ga4Enabled &&
     typeof window.gtag === 'function' &&
     (window as Window & { __mbGa4InitReady?: boolean }).__mbGa4InitReady === true;
 
   // Namespace dataLayer push when GA4 direct gtag is active to prevent GTM + gtag double-counting
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({
-    event: ga4Ready ? `mb_shop_${eventName}` : eventName,
+    event: ga4Enabled ? `mb_shop_${eventName}` : eventName,
     ...enrichedPayload,
   });
 
   // Note: CartContext.addItem already emits canonical GA4 + Meta + PostHog add_to_cart, so skip duplicate gtag here
-  if (ga4Ready && eventName !== 'add_to_cart') {
+  if (ga4Enabled && eventName !== 'add_to_cart') {
     const gtagPayload: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(enrichedPayload)) {
       if (k === 'filters' || k === 'list_name' || k === 'search_string' || v === undefined || v === null) continue;
@@ -298,7 +309,7 @@ function pushShopEvent(eventName: ShopEventName, payload: Record<string, unknown
           const it = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
           const out: Record<string, unknown> = {};
           for (const [ik, iv] of Object.entries(it)) {
-            if (['brand', 'category', 'list_name', 'position', 'availability', 'variant_id'].includes(ik) || iv === undefined || iv === null) continue;
+            if (['brand', 'category', 'list_name', 'position', 'availability', 'variant_id', 'product_id'].includes(ik) || iv === undefined || iv === null) continue;
             out[ik] = typeof iv === 'string' ? iv.slice(0, 100) : iv;
           }
           if (!out.item_variant && typeof it.variant_id === 'string' && it.variant_id) {
@@ -313,7 +324,7 @@ function pushShopEvent(eventName: ShopEventName, payload: Record<string, unknown
       }
     }
     const gaEventName = eventName === 'wishlist_add' ? 'add_to_wishlist' : eventName;
-    window.gtag!('event', gaEventName, gtagPayload);
+    dispatchGa4EventOrdered(gaEventName, gtagPayload);
   }
 
   if (canRunClientTracking()) {

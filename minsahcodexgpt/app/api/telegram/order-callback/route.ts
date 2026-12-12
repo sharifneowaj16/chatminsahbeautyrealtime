@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { requireSuperAdmin } from '@/app/api/admin/_utils';
 import {
   verifyTelegramInternalSecretHeader as verifyTelegramInternalHeader,
@@ -364,11 +364,13 @@ async function handlePhoneConfirmed(callback: TelegramCallbackQuery, orderId: st
       console.error('COD TikTok Purchase queue enqueue failed:', err)
     );
 
-    void captureOrderLifecycleToPostHog({
-      orderId,
-      event: 'order_confirmed',
-      source: 'cod_phone_confirmed_telegram',
-    });
+    after(() =>
+      captureOrderLifecycleToPostHog({
+        orderId,
+        event: 'order_confirmed',
+        source: 'cod_phone_confirmed_telegram',
+      })
+    );
   }
 
   return {
@@ -474,11 +476,13 @@ async function handleCancel(callback: TelegramCallbackQuery, orderId: string): P
     console.error('[TelegramCallback] recordProductLifecycleTransition error on cancel:', metricErr);
   });
 
-  void captureOrderLifecycleToPostHog({
-    orderId: order.id,
-    event: 'order_cancelled',
-    source: 'telegram_cancel',
-  });
+  after(() =>
+    captureOrderLifecycleToPostHog({
+      orderId: order.id,
+      event: 'order_cancelled',
+      source: 'telegram_cancel',
+    })
+  );
 
   return {
     ok: true,

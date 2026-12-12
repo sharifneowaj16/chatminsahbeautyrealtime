@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { recordProductOrderCreatedInTransaction } from "@/lib/analytics/product-metrics";
 import prisma from "@/lib/prisma";
 import { Prisma, OrderStatus } from "@/generated/prisma/client";
@@ -608,7 +608,14 @@ export async function POST(request: NextRequest) {
       });
       const regularPrice = parseFloat(offerSnapshot.effectivePrice.toFixed(2));
       const sku = variant?.sku ?? product.sku;
-      const name = variant ? `${product.name} - ${variant.name}` : product.name;
+      const variantDisplayName = variant?.name?.trim();
+      const isDuplicateVariantName =
+        Boolean(variantDisplayName) &&
+        variantDisplayName!.toLowerCase() === product.name.trim().toLowerCase();
+      const name =
+        variantDisplayName && !isDuplicateVariantName
+          ? `${product.name} - ${variantDisplayName}`
+          : product.name;
       const bundleGroupId = item.bundleGroupId || null;
       const bundleInstanceId = item.bundleInstanceId || null;
       const originalPrice = regularPrice;
@@ -1248,11 +1255,13 @@ export async function POST(request: NextRequest) {
       return newOrder;
     });
 
-    void captureOrderLifecycleToPostHog({
-      orderId: order.id,
-      event: "order_created",
-      source: sanitizedCheckoutFlow || "storefront_checkout",
-    });
+    after(() =>
+      captureOrderLifecycleToPostHog({
+        orderId: order.id,
+        event: "order_created",
+        source: sanitizedCheckoutFlow || "storefront_checkout",
+      })
+    );
 
     // Trigger event-driven Meta Catalog sync for ordered product IDs (debounced 60s, cache invalidated immediately)
     const affectedProductIds = orderItems.map((item) => item.productId).filter(Boolean);

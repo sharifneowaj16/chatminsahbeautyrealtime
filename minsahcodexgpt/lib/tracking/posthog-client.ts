@@ -45,7 +45,25 @@ export type PostHogClientInitConfig = {
 };
 
 function isAdminPath(pathname = typeof window !== 'undefined' ? window.location.pathname : '') {
-  return pathname.startsWith('/admin');
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
+function isAccountPath(pathname = typeof window !== 'undefined' ? window.location.pathname : '') {
+  return pathname === '/account' || pathname.startsWith('/account/');
+}
+
+function extractEventPathname(properties?: Record<string, unknown>): string {
+  if (typeof properties?.$pathname === 'string' && properties.$pathname.trim()) {
+    return properties.$pathname.trim();
+  }
+  if (typeof properties?.$current_url === 'string' && properties.$current_url.trim()) {
+    try {
+      return new URL(properties.$current_url).pathname;
+    } catch {
+      return '';
+    }
+  }
+  return typeof window !== 'undefined' ? window.location.pathname : '';
 }
 
 function buildTracingHosts(): string[] {
@@ -110,38 +128,68 @@ export function initPostHogClient(config: PostHogClientInitConfig) {
     },
     persistence: 'localStorage+cookie',
     cross_subdomain_cookie: false,
+    before_send: (event) => {
+      if (!event) return null;
+      const eventPath = extractEventPathname(event.properties as Record<string, unknown> | undefined);
+      if (isAdminPath() || isAdminPath(eventPath)) {
+        try {
+          posthog.stopSessionRecording();
+        } catch {}
+        return null;
+      }
+      if (isAccountPath() || isAccountPath(eventPath)) {
+        try {
+          if (posthog.sessionRecordingStarted()) {
+            posthog.stopSessionRecording();
+          }
+        } catch {}
+      }
+      return event;
+    },
   });
 
   initialized = true;
   clientDisabled = false;
   initializedKey = key;
   replayAllowedByConfig = config.replayEnabled !== false;
-  try {
-    posthog.onFeatureFlags(() => {
-      featureFlagsLoaded = true;
-      notifyFlagListeners();
-    });
-  } catch {}
-  notifyFlagListeners();
+
+  const flushPendingCaptures = () => {
+    if (pendingEvents.length > 0) {
+      const queuedEvents = pendingEvents;
+      pendingEvents = [];
+      for (const item of queuedEvents) {
+        posthog.capture(item.eventName, item.properties);
+      }
+    }
+    if (pendingExceptions.length > 0) {
+      const queuedExceptions = pendingExceptions;
+      pendingExceptions = [];
+      for (const item of queuedExceptions) {
+        posthog.captureException(item.error, item.additionalProperties);
+      }
+    }
+  };
+
   if (pendingIdentifyUserId) {
     const queuedId = pendingIdentifyUserId;
     pendingIdentifyUserId = null;
     identifyPostHogUser(queuedId);
   }
-  if (pendingEvents.length > 0) {
-    const queuedEvents = pendingEvents;
-    pendingEvents = [];
-    for (const item of queuedEvents) {
-      posthog.capture(item.eventName, item.properties);
-    }
+
+  // Wait briefly for feature flags so early queued events carry $feature/checkout-funnel-mode
+  const flagFlushFallbackTimer = window.setTimeout(flushPendingCaptures, 1200);
+  try {
+    posthog.onFeatureFlags(() => {
+      featureFlagsLoaded = true;
+      window.clearTimeout(flagFlushFallbackTimer);
+      flushPendingCaptures();
+      notifyFlagListeners();
+    });
+  } catch {
+    window.clearTimeout(flagFlushFallbackTimer);
+    flushPendingCaptures();
   }
-  if (pendingExceptions.length > 0) {
-    const queuedExceptions = pendingExceptions;
-    pendingExceptions = [];
-    for (const item of queuedExceptions) {
-      posthog.captureException(item.error, item.additionalProperties);
-    }
-  }
+  notifyFlagListeners();
   return true;
 }
 

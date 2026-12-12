@@ -314,7 +314,10 @@ function TrackPageContent() {
 
         {/* Result */}
         {result && (
-          <div className="bg-white rounded-2xl shadow-lg shadow-gray-100 border border-gray-100 overflow-hidden">
+          <div
+            className="bg-white rounded-2xl shadow-lg shadow-gray-100 border border-gray-100 overflow-hidden"
+            data-ph-mask="true"
+          >
             {/* Status header */}
             <div className="bg-gradient-to-r from-minsah-action-primary to-minsah-action-secondary px-6 py-5">
               <div className="flex items-center justify-between mb-3">

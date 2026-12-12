@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { Prisma } from '@/generated/prisma/client';
 import { createHash } from 'node:crypto';
@@ -283,17 +283,21 @@ async function processPathaoEvent(payload: Record<string, unknown>, eventId: str
   });
 
   if (shouldUpdateOrderStatus && order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
-    void captureOrderLifecycleToPostHog({
-      orderId: order.id,
-      event: 'order_delivered',
-      source: 'pathao_delivered',
-    });
+    after(() =>
+      captureOrderLifecycleToPostHog({
+        orderId: order.id,
+        event: 'order_delivered',
+        source: 'pathao_delivered',
+      })
+    );
   } else if (shouldUpdateOrderStatus && order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
-    void captureOrderLifecycleToPostHog({
-      orderId: order.id,
-      event: 'order_cancelled',
-      source: 'pathao_return',
-    });
+    after(() =>
+      captureOrderLifecycleToPostHog({
+        orderId: order.id,
+        event: 'order_cancelled',
+        source: 'pathao_return',
+      })
+    );
   }
 
   if (shouldUpdateOrderStatus && order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED' && !order.isTest) {

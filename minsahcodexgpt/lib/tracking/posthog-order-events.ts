@@ -4,6 +4,7 @@ import { classifyStoredOrderTraffic } from '@/lib/tracking/traffic-filter';
 import {
   buildDeterministicPostHogUuid,
   captureServerPostHogEvent,
+  flushPostHogServer,
   getPostHogServer,
 } from '@/lib/tracking/posthog-server';
 
@@ -199,6 +200,9 @@ export async function captureOrderLifecycleToPostHog(params: {
     );
     const browserDistinctId = order.posthogDistinctId?.trim();
     const authUserDistinctId = isAuthenticatedUser ? order.userId?.trim() : undefined;
+    // Strict identified_only policy: ONLY authenticated users create/update billable Person Profiles.
+    // Guest orders still stitch funnels/experiments via browserDistinctId with $process_person_profile: false.
+    const shouldProcessPersonProfile = Boolean(authUserDistinctId);
     const hasVerifiedPostHogIdentity = Boolean(browserDistinctId || authUserDistinctId);
     const distinctId =
       browserDistinctId ||
@@ -339,8 +343,8 @@ export async function captureOrderLifecycleToPostHog(params: {
       uuid: buildDeterministicPostHogUuid(dedupSeed),
       timestamp: eventTimestamp,
       properties: {
-        // Only promote verified PostHog/authenticated buyer identities to Person Profiles
-        $process_person_profile: hasVerifiedPostHogIdentity,
+        // Strict identified_only: only authenticated accounts promote Person Profiles (prevents 4x guest billing)
+        $process_person_profile: shouldProcessPersonProfile,
         ...(!hasVerifiedPostHogIdentity ? { posthog_identity_fallback: true } : {}),
         ...(attachSessionId && order.posthogSessionId
           ? { $session_id: order.posthogSessionId }
@@ -398,6 +402,7 @@ export async function captureOrderLifecycleToPostHog(params: {
       },
     });
 
+    await flushPostHogServer();
     return { ok: true };
   } catch (err) {
     console.warn('[PostHogOrderEvents] Failed:', err instanceof Error ? err.message : err);

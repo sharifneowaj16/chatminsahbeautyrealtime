@@ -1,6 +1,6 @@
 import { snapshotOrderAttributionInTransaction, type AttributionDb } from '@/lib/attribution/repository';
 import { triggerEventDrivenCatalogSync } from '@/lib/meta-platform/domains/catalog/event-sync';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import { PathaoAreaAvailabilityError, verifyPathaoHomeDeliveryArea } from '@/lib/pathao-area-availability';
 import { recordProductOrderCreatedInTransaction } from '@/lib/analytics/product-metrics';
 import prisma from '@/lib/prisma';
@@ -87,7 +87,22 @@ export async function POST(request: NextRequest) {
       paymentMethod?: string;
       deliveryPendingConfirmation?: boolean;
       otpProof?: string;
+      checkoutFlow?: string;
+      funnelVariant?: string;
     };
+
+    const sanitizedCheckoutFlow =
+      typeof body.checkoutFlow === 'string' && /^[a-z0-9_-]{1,40}$/i.test(body.checkoutFlow.trim())
+        ? body.checkoutFlow.trim().toLowerCase()
+        : undefined;
+    const sanitizedFunnelVariant =
+      typeof body.funnelVariant === 'string' &&
+      ['add_to_cart', 'buy_now_modal', 'inline_checkout'].includes(body.funnelVariant.trim().toLowerCase())
+        ? body.funnelVariant.trim().toLowerCase()
+        : sanitizedCheckoutFlow &&
+            ['add_to_cart', 'buy_now_modal', 'inline_checkout'].includes(sanitizedCheckoutFlow)
+          ? sanitizedCheckoutFlow
+          : 'buy_now_modal';
 
     const items = body.items ?? [];
     const shippingAddress = body.shippingAddress;
@@ -339,7 +354,7 @@ export async function POST(request: NextRequest) {
           street1: shippingAddress.address?.trim() || shippingAddress.area?.trim() || shippingAddress.zone?.trim() || shippingAddress.city.trim(),
           street2: [shippingAddress.zone?.trim(), shippingAddress.area?.trim()].filter(Boolean).join(', ') || shippingAddress.city.trim(),
           city: shippingAddress.city.trim(),
-          state: shippingAddress.zone?.trim() || shippingAddress.city.trim(),
+          state: shippingAddress.city.trim(),
           postalCode: '',
           country: 'Bangladesh',
           isDefault: false,
@@ -392,12 +407,30 @@ export async function POST(request: NextRequest) {
           total,
           customerNote: customerNoteParts.join(' | '),
           ...orderAttribution,
+          ...(() => {
+            const abParts: string[] = [];
+            if (sanitizedCheckoutFlow) abParts.push(sanitizedCheckoutFlow);
+            if (sanitizedFunnelVariant && sanitizedFunnelVariant !== sanitizedCheckoutFlow) {
+              abParts.push(`ph_funnel:${sanitizedFunnelVariant}`);
+            }
+            const suffix = abParts.join('|');
+            if (!suffix) return {};
+            const base = orderAttribution.abVariant?.trim();
+            if (!base) return { abVariant: suffix.slice(0, 100) };
+            const maxBaseLen = Math.max(0, 100 - suffix.length - 1);
+            const trimmedBase = maxBaseLen > 0 ? base.slice(0, maxBaseLen) : '';
+            return { abVariant: trimmedBase ? `${trimmedBase}|${suffix}` : suffix.slice(0, 100) };
+          })(),
           ...orderTrackingExclusion,
           items: {
             create: orderItems.map((item) => ({
               productId: item.productId,
               variantId: item.variantId,
-              name: item.variantLabel ? `${item.productName} - ${item.variantLabel}` : item.productName,
+              name:
+                item.variantLabel &&
+                item.variantLabel.trim().toLowerCase() !== item.productName.trim().toLowerCase()
+                  ? `${item.productName} - ${item.variantLabel.trim()}`
+                  : item.productName,
               sku: item.sku,
               price: item.price,
               quantity: item.quantity,
@@ -458,11 +491,13 @@ export async function POST(request: NextRequest) {
       return createdOrder;
     });
 
-    void captureOrderLifecycleToPostHog({
-      orderId: order.id,
-      event: 'order_created',
-      source: 'buy_now_checkout',
-    });
+    after(() =>
+      captureOrderLifecycleToPostHog({
+        orderId: order.id,
+        event: 'order_created',
+        source: sanitizedCheckoutFlow || 'buy_now_modal',
+      })
+    );
 
     const affectedProductIds = orderItems.map((item) => item.productId).filter(Boolean);
     if (affectedProductIds.length > 0) {

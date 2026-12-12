@@ -22,6 +22,20 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+async function waitForMetaPixelReady(maxWaitMs = 4000, intervalMs = 100): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    const w = window as Window & { fbq?: unknown; __mbFbInitReady?: boolean };
+    if (typeof w.fbq === 'function' && w.__mbFbInitReady === true) {
+      return true;
+    }
+    await wait(intervalMs);
+  }
+  const w = window as Window & { fbq?: unknown };
+  return typeof w.fbq === 'function';
+}
+
 async function fireMetaBrowserPixel(
   purchaseData: Record<string, unknown>,
   eventId: string,
@@ -45,6 +59,12 @@ async function claimAndFireBrowserPurchase(
   if (!orderId) return { ok: false, reason: 'ORDER_ID_REQUIRED' };
   if (typeof window === 'undefined' || !canRunClientTracking()) {
     return { ok: false, reason: 'CONSENT_NOT_GRANTED' };
+  }
+
+  // Ensure Browser Pixel is initialized BEFORE burning the single-use atomic DB claim
+  const pixelReady = await waitForMetaPixelReady();
+  if (!pixelReady) {
+    return { ok: false, reason: 'META_BROWSER_PIXEL_NOT_READY' };
   }
 
   for (let attempt = 0; attempt <= maxPolls; attempt += 1) {
@@ -110,7 +130,7 @@ function PaymentCompleteContent() {
       setStatus(result.ok ? 'done' : 'skipped');
       window.setTimeout(() => {
         if (!cancelled) window.location.replace(confirmationHref);
-      }, 600);
+      }, result.ok ? 900 : 600);
     });
 
     return () => {

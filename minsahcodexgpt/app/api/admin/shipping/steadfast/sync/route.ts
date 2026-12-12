@@ -7,7 +7,7 @@
  * Body: { orderId?: string }
  */
 
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdminMutationPermission } from '@/app/api/admin/_utils';
 import { ADMIN_PERMISSIONS } from '@/lib/auth/admin-permissions';
@@ -82,17 +82,23 @@ export async function POST(request: NextRequest) {
       });
 
       if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
-        void captureOrderLifecycleToPostHog({
-          orderId: order.id,
-          event: 'order_delivered',
-          source: 'steadfast_admin_sync_single',
-        });
+        const syncedOrderId = order.id;
+        after(() =>
+          captureOrderLifecycleToPostHog({
+            orderId: syncedOrderId,
+            event: 'order_delivered',
+            source: 'steadfast_admin_sync_single',
+          })
+        );
       } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
-        void captureOrderLifecycleToPostHog({
-          orderId: order.id,
-          event: 'order_cancelled',
-          source: 'steadfast_admin_sync_single',
-        });
+        const syncedOrderId = order.id;
+        after(() =>
+          captureOrderLifecycleToPostHog({
+            orderId: syncedOrderId,
+            event: 'order_cancelled',
+            source: 'steadfast_admin_sync_single',
+          })
+        );
       }
 
       return NextResponse.json({
@@ -172,17 +178,23 @@ export async function POST(request: NextRequest) {
         }
       });
       if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
-        void captureOrderLifecycleToPostHog({
-          orderId: order.id,
-          event: 'order_delivered',
-          source: 'steadfast_admin_sync_batch',
-        });
+        const syncedOrderId = order.id;
+        after(() =>
+          captureOrderLifecycleToPostHog({
+            orderId: syncedOrderId,
+            event: 'order_delivered',
+            source: 'steadfast_admin_sync_batch',
+          })
+        );
       } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
-        void captureOrderLifecycleToPostHog({
-          orderId: order.id,
-          event: 'order_cancelled',
-          source: 'steadfast_admin_sync_batch',
-        });
+        const syncedOrderId = order.id;
+        after(() =>
+          captureOrderLifecycleToPostHog({
+            orderId: syncedOrderId,
+            event: 'order_cancelled',
+            source: 'steadfast_admin_sync_batch',
+          })
+        );
       }
       updated++;
     } catch (err) {

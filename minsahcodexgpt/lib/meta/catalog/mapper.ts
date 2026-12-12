@@ -134,7 +134,16 @@ function buildItem(input: {
     productMpn: product.mpn,
   });
   const category = cleanCatalogCategory(product.category?.name);
-  const title = text(variant ? `${product.name} - ${variant.name}` : product.name, 150);
+  const variantDisplayName = variant?.name?.trim();
+  const isDuplicateVariantTitle =
+    Boolean(variantDisplayName) &&
+    variantDisplayName!.toLowerCase() === product.name.trim().toLowerCase();
+  const title = text(
+    variantDisplayName && !isDuplicateVariantTitle
+      ? `${product.name} - ${variantDisplayName}`
+      : product.name,
+    150
+  );
   const rawDesc = text(product.description ?? product.shortDescription ?? product.name);
   const description =
     rawDesc.length >= 40

@@ -86,9 +86,11 @@ expect(
     adapter.includes('event.setEventSourceUrl(input.event_source_url)')
 );
 expect(
-  'SDK adapter preserves extended catalog/variant content properties',
-  adapter.includes('Preserve existing catalog/variant metadata') &&
-    adapter.includes('content.normalize = () =>')
+  'SDK adapter uses official standard Meta CAPI Content fields without injecting non-standard keys into contents[]',
+  adapter.includes('keep contents[] strictly to standard SDK Content fields') &&
+    adapter.includes('content.setId(id)') &&
+    adapter.includes('content.setQuantity(quantity)') &&
+    adapter.includes('content.setItemPrice(itemPrice)')
 );
 expect(
   'SDK adapter retains request timeout/abort protection',

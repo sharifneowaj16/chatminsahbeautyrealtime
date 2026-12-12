@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
 import {
   requireAdminMutationPermission,
@@ -275,13 +275,18 @@ export async function POST(request: NextRequest) {
         }).catch((err) => console.error('Admin manual refund Meta CAPI dispatch failed:', err));
       }
       if (parentOrder && !parentOrder.isTest) {
-        void captureOrderLifecycleToPostHog({
-          orderId: parentOrder.id,
-          event: 'order_refunded',
-          source: 'admin_manual_refund_post',
-          customRefundAmount: Number(refundAmountNum),
-          dedupSuffix: `refund-${createdRefund.id}`,
-        });
+        const orderIdForPostHog = parentOrder.id;
+        const refundAmountForPostHog = Number(refundAmountNum);
+        const refundIdForPostHog = createdRefund.id;
+        after(() =>
+          captureOrderLifecycleToPostHog({
+            orderId: orderIdForPostHog,
+            event: 'order_refunded',
+            source: 'admin_manual_refund_post',
+            customRefundAmount: refundAmountForPostHog,
+            dedupSuffix: `refund-${refundIdForPostHog}`,
+          })
+        );
       }
     }
 
@@ -406,13 +411,18 @@ export async function PATCH(request: NextRequest) {
         }).catch((err) => console.error('Admin manual refund PATCH Meta CAPI dispatch failed:', err));
       }
       if (parentOrder && !parentOrder.isTest) {
-        void captureOrderLifecycleToPostHog({
-          orderId: parentOrder.id,
-          event: 'order_refunded',
-          source: 'admin_manual_refund_patch',
-          customRefundAmount: Number(existing.amount),
-          dedupSuffix: `refund-${existing.id}`,
-        });
+        const orderIdForPostHog = parentOrder.id;
+        const refundAmountForPostHog = Number(existing.amount);
+        const refundIdForPostHog = existing.id;
+        after(() =>
+          captureOrderLifecycleToPostHog({
+            orderId: orderIdForPostHog,
+            event: 'order_refunded',
+            source: 'admin_manual_refund_patch',
+            customRefundAmount: refundAmountForPostHog,
+            dedupSuffix: `refund-${refundIdForPostHog}`,
+          })
+        );
       }
     }
 

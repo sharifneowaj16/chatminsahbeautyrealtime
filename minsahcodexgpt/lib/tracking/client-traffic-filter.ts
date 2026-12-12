@@ -27,8 +27,12 @@ function hasCurrentExplicitGrant() {
     getClientTrackingConsentVersion() === CURRENT_TRACKING_CONSENT_VERSION &&
     canLoadNonEssentialTracking(getClientTrackingConsent(), getClientTrackingConsentVersion());
 }
+export function isAdminTrackingPath(pathname = typeof window !== 'undefined' ? window.location.pathname : '') {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
 export function canRunClientTracking() {
   if (typeof window === 'undefined') return false;
+  if (isAdminTrackingPath()) return false;
   if (!hasCurrentExplicitGrant()) return false;
   if (hasInternalTrafficMarker()) return false;
   if (isLikelyAutomatedClient()) return false;
@@ -36,6 +40,7 @@ export function canRunClientTracking() {
 }
 export function getClientTrackingBlockReason() {
   if (typeof window === 'undefined') return 'SERVER_SIDE';
+  if (isAdminTrackingPath()) return 'ADMIN_PATH';
   const consent = getClientTrackingConsent();
   if (!hasCurrentExplicitGrant()) {
     return isConsentDenied(consent) ? 'CONSENT_DENIED' : 'CONSENT_NOT_GRANTED_OR_STALE';

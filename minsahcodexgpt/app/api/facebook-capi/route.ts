@@ -27,11 +27,12 @@ import { requestMetaOutboxDispatch } from '@/lib/meta/capi/dispatcher';
 import type { MetaWebsiteCapiRequest } from '@/lib/meta/capi/types';
 import { normalizeMetaExternalId } from '@/lib/tracking/meta-external-id';
 import { prepareMetaCatalogPayloadForEvent } from '@/lib/tracking/meta-content-id';
-import { shouldSkipServerTrackingRequest } from '@/lib/tracking/traffic-filter';
+import { isAdminTrackingUrl, shouldSkipServerTrackingRequest } from '@/lib/tracking/traffic-filter';
 import { resolveTrackingDecision, policyMetadata } from '@/lib/privacy/consent-resolver';
 import {
   hashPiiCity,
   hashPiiEmail,
+  hashPiiName,
   hashPiiPhone,
   hashPiiState,
   hashPiiText,
@@ -374,6 +375,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (isAdminTrackingUrl(payload.eventSourceUrl)) {
+      return NextResponse.json(
+        {
+          success: true,
+          message: 'Event skipped for admin route',
+          eventId: payload.eventId,
+          skipped: true,
+          reason: 'ADMIN_TRAFFIC',
+        },
+        { status: 202 }
+      );
+    }
+
     const policyDecision = resolveTrackingDecision({
       eventName: payload.eventName,
       consentState: getServerTrackingConsentFromCookie(
@@ -425,8 +439,8 @@ export async function POST(request: NextRequest) {
       em: emailHash ? [emailHash] : undefined,
       ph: phoneHash ? [phoneHash] : undefined,
       external_id: hashNormalizedPii(externalId),
-      fn: hashPiiText(resolvedFirstName),
-      ln: hashPiiText(resolvedLastName),
+      fn: hashPiiName(resolvedFirstName),
+      ln: hashPiiName(resolvedLastName),
       ct: hashPiiCity(resolvedCity),
       st: hashPiiState(resolvedState),
       zp: hashPiiZip(resolvedZip),
@@ -523,13 +537,6 @@ export async function POST(request: NextRequest) {
             id: item.id,
             quantity: item.quantity,
             item_price: item.item_price ?? item.price ?? 0,
-            item_group_id: item.item_group_id,
-            variant_id: item.variant_id,
-            variant_sku: item.variant_sku,
-            item_variant: item.item_variant,
-            shade: item.shade,
-            color: item.color,
-            size: item.size,
           })
         ),
         num_items: payload.numItems,

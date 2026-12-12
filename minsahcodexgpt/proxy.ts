@@ -388,7 +388,19 @@ function handlePostHogProxy(request: NextRequest): NextResponse {
   }
 
   const origin = request.headers.get('origin');
-  if (origin && !isOriginAllowed(origin)) {
+  const requestHost = (request.headers.get('x-forwarded-host') || request.headers.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isSameHostOrigin = (() => {
+    if (!origin || !requestHost) return false;
+    try {
+      return new URL(origin).host.toLowerCase() === requestHost;
+    } catch {
+      return false;
+    }
+  })();
+  if (origin && !isSameHostOrigin && !isOriginAllowed(origin)) {
     return new NextResponse('Forbidden', { status: 403 });
   }
 

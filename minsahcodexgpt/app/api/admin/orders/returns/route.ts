@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
 import {
   requireAdminMutationPermission,
@@ -260,13 +260,18 @@ export async function PATCH(request: NextRequest) {
           }
         }
         if (!returnRequest.order.isTest) {
-          void captureOrderLifecycleToPostHog({
-            orderId,
-            event: 'order_refunded',
-            source: 'return_completed_bulk',
-            customRefundAmount: Number(returnRequest.refundAmount) || undefined,
-            dedupSuffix: `return-${returnRequest.id}`,
-          });
+          const refundOrderId = orderId;
+          const refundAmt = Number(returnRequest.refundAmount) || undefined;
+          const returnId = returnRequest.id;
+          after(() =>
+            captureOrderLifecycleToPostHog({
+              orderId: refundOrderId,
+              event: 'order_refunded',
+              source: 'return_completed_bulk',
+              customRefundAmount: refundAmt,
+              dedupSuffix: `return-${returnId}`,
+            })
+          );
         }
       }
     }

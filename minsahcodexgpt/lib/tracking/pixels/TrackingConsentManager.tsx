@@ -54,15 +54,17 @@ export function TrackingConsentModeScript() {
             window.localStorage.setItem('${TRACKING_CONSENT_COOKIE}', mbInitialConsent);
             window.localStorage.setItem('${TRACKING_CONSENT_VERSION_COOKIE}', '${CURRENT_TRACKING_CONSENT_VERSION}');
           } catch (e) {}
-          gtag('consent', 'default', {
-            ad_storage: mbInitialConsent,
-            analytics_storage: mbInitialConsent,
-            ad_user_data: mbInitialConsent,
-            ad_personalization: mbInitialConsent,
-            functionality_storage: 'granted',
-            security_storage: 'granted'
-          });
-          window.__mbTrackingConsent = mbInitialConsent;
+          if (!window.__mbTrackingConsent) {
+            gtag('consent', 'default', {
+              ad_storage: mbInitialConsent,
+              analytics_storage: mbInitialConsent,
+              ad_user_data: mbInitialConsent,
+              ad_personalization: mbInitialConsent,
+              functionality_storage: 'granted',
+              security_storage: 'granted'
+            });
+            window.__mbTrackingConsent = mbInitialConsent;
+          }
         `,
       }}
     />

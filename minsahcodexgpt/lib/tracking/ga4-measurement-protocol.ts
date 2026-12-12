@@ -87,6 +87,44 @@ function capGa4Param(value?: string | null) {
   return s ? s.slice(0, 100) : undefined;
 }
 
+function cleanGa4ItemName(value?: string | null) {
+  const s = value?.trim();
+  if (!s) return undefined;
+  const parts = s.split(' - ');
+  if (parts.length === 2 && parts[0].trim().toLowerCase() === parts[1].trim().toLowerCase()) {
+    return parts[0].trim().slice(0, 100);
+  }
+  return s.slice(0, 100);
+}
+
+function resolveGa4MpConsent(trackingConsent?: string | null): {
+  ad_user_data: 'GRANTED' | 'DENIED';
+  ad_personalization: 'GRANTED' | 'DENIED';
+} {
+  const normalized = String(trackingConsent ?? '').trim().toLowerCase();
+  const state = normalized === 'denied' || normalized === 'withdrawn' ? 'DENIED' : 'GRANTED';
+  return { ad_user_data: state, ad_personalization: state };
+}
+
+function resolveAuthenticatedGa4UserId(order: {
+  userId?: string | null;
+  user?: {
+    lastLoginAt?: Date | null;
+    passwordHash?: string | null;
+    emailVerified?: Date | boolean | null;
+    phoneVerified?: Date | boolean | null;
+  } | null;
+}): string | undefined {
+  const isAuthenticated = Boolean(
+    order.user?.lastLoginAt ||
+      order.user?.passwordHash ||
+      order.user?.emailVerified ||
+      order.user?.phoneVerified
+  );
+  if (!isAuthenticated) return undefined;
+  return capGa4Param(order.userId);
+}
+
 function computeGa4PurchaseValue(orderTotal: number, shipping: number, tax: number) {
   const net = Number((orderTotal - shipping - tax).toFixed(2));
   return Math.max(0, net);
@@ -318,7 +356,18 @@ export async function sendGa4Purchase(params: {
   const traffic = classifyStoredOrderTraffic(order);
   if (!traffic.allowed) return { ok: true, skipped: true, reason: traffic.reason };
   if (order.gaPurchaseSent) return { ok: true, skipped: true, reason: 'GA4_PURCHASE_ALREADY_SENT' };
-  if (!order.gaClientId) return { ok: true, skipped: true, reason: 'GA_CLIENT_ID_MISSING' };
+  if (!order.gaClientId) {
+    await logGa4Failure({
+      orderId,
+      eventId,
+      errorCode: 'GA_CLIENT_ID_MISSING',
+      errorMessage: 'gaClientId missing on order; GA4 Measurement Protocol purchase skipped.',
+      retryCount,
+      finalFailed: true,
+      safePayload: buildSafePayload(order, source),
+    });
+    return { ok: true, skipped: true, reason: 'GA_CLIENT_ID_MISSING' };
+  }
 
   const orderValue = decimalToNumber(order.total);
   if (!Number.isFinite(orderValue) || orderValue <= 0) {
@@ -444,7 +493,7 @@ export async function sendGa4Purchase(params: {
     return {
       item_id: capGa4Param(canonicalGa4Sku ?? getItemId(item)) ?? item.id.slice(0, 100),
       ...(capGa4Param(item.productId) && { product_id: capGa4Param(item.productId) }),
-      item_name: capGa4Param(item.name) ?? "Product",
+      item_name: cleanGa4ItemName(item.name) ?? "Product",
       price: decimalToNumber(item.price),
       quantity: item.quantity,
       ...(capGa4Param(catalogContent?.item_group_id) && { item_group_id: capGa4Param(catalogContent?.item_group_id) }),
@@ -455,10 +504,12 @@ export async function sendGa4Purchase(params: {
     };
   });
 
+  const authenticatedUserId = resolveAuthenticatedGa4UserId(order);
   const payload = {
     client_id: order.gaClientId,
+    ...(authenticatedUserId ? { user_id: authenticatedUserId } : {}),
     timestamp_micros: Math.max(eventDate.getTime(), Date.now() - 71 * 60 * 60 * 1000) * 1000,
-    consent: { ad_user_data: 'GRANTED', ad_personalization: 'GRANTED' },
+    consent: resolveGa4MpConsent(order.trackingConsent),
     ...(order.customerIp?.trim() ? { ip_override: order.customerIp.trim() } : {}),
     ...(order.customerUa?.trim() ? { user_agent: order.customerUa.trim() } : {}),
     events: [
@@ -638,7 +689,7 @@ function buildRefundItems(order: NonNullable<OrderForGa4Refund>) {
         return {
           item_id: capGa4Param(canonicalRefundSku ?? getItemId(matchedOrderItem)) ?? matchedOrderItem.id.slice(0, 100),
           ...(capGa4Param(matchedOrderItem.productId) && { product_id: capGa4Param(matchedOrderItem.productId) }),
-          item_name: capGa4Param(item.name) ?? capGa4Param(matchedOrderItem.name) ?? "Product",
+          item_name: cleanGa4ItemName(item.name) ?? cleanGa4ItemName(matchedOrderItem.name) ?? "Product",
           price: decimalToNumber(item.price),
           quantity: item.quantity,
           ...(capGa4Param(catalogContent?.item_group_id) && { item_group_id: capGa4Param(catalogContent?.item_group_id) }),
@@ -653,7 +704,7 @@ function buildRefundItems(order: NonNullable<OrderForGa4Refund>) {
         item_id: item.productId
           ? capGa4Param(getGa4ItemId({ productId: item.productId, variantId: null, sku: null, id: item.id })) ?? item.id.slice(0, 100)
           : item.id.slice(0, 100),
-        item_name: capGa4Param(item.name) ?? "Product",
+        item_name: cleanGa4ItemName(item.name) ?? "Product",
         price: decimalToNumber(item.price),
         quantity: item.quantity,
       };
@@ -671,7 +722,7 @@ function buildRefundItems(order: NonNullable<OrderForGa4Refund>) {
     return {
       item_id: capGa4Param(canonicalFullRefundSku ?? getItemId(item)) ?? item.id.slice(0, 100),
       ...(capGa4Param(item.productId) && { product_id: capGa4Param(item.productId) }),
-      item_name: capGa4Param(item.name) ?? "Product",
+      item_name: cleanGa4ItemName(item.name) ?? "Product",
       price: decimalToNumber(item.price),
       quantity: item.quantity,
       ...(capGa4Param(catalogContent?.item_group_id) && { item_group_id: capGa4Param(catalogContent?.item_group_id) }),
@@ -737,12 +788,31 @@ export async function sendGa4Refund(params: {
   if (!traffic.allowed) return { ok: true, skipped: true, reason: traffic.reason };
   if (order.gaRefundSent) return { ok: true, skipped: true, reason: 'GA4_REFUND_ALREADY_SENT' };
   if (!order.gaPurchaseSent) return { ok: true, skipped: true, reason: 'GA4_PURCHASE_NOT_SENT' };
-  if (!order.gaClientId) return { ok: true, skipped: true, reason: 'GA_CLIENT_ID_MISSING' };
+  if (!order.gaClientId) {
+    await logGa4Failure({
+      orderId,
+      eventName: 'refund',
+      eventId,
+      errorCode: 'GA_CLIENT_ID_MISSING',
+      errorMessage: 'gaClientId missing on order; GA4 Measurement Protocol refund skipped.',
+      retryCount,
+      finalFailed: true,
+      safePayload: buildGa4RefundSafePayload(order, source, 0, 0),
+    });
+    return { ok: true, skipped: true, reason: 'GA_CLIENT_ID_MISSING' };
+  }
   if (!hasActualRefundSignal(order)) return { ok: true, skipped: true, reason: 'NO_ACTUAL_REFUND_SIGNAL' };
 
   const completedReturnRefundAmount = getCompletedReturnRefundAmount(order);
   const orderValue = decimalToNumber(order.total);
-  const refundAmount = completedReturnRefundAmount > 0 ? completedReturnRefundAmount : orderValue;
+  const orderShipping = decimalToNumber(order.shippingCost);
+  const orderTax = decimalToNumber(order.taxAmount);
+  // Match GA4 purchase.value basis (merchandise net excluding shipping/tax) on full refunds to prevent negative revenue drift
+  const netMerchandiseOrderValue = computeGa4PurchaseValue(orderValue, orderShipping, orderTax);
+  const isPartialReturnRefund = completedReturnRefundAmount > 0 && completedReturnRefundAmount < orderValue;
+  const refundAmount = isPartialReturnRefund
+    ? Number(Math.min(completedReturnRefundAmount, netMerchandiseOrderValue).toFixed(2))
+    : netMerchandiseOrderValue;
 
   if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
     await logGa4Failure({
@@ -780,10 +850,12 @@ export async function sendGa4Refund(params: {
   const isRefundWithin24hSession =
     Math.abs(eventDate.getTime() - order.createdAt.getTime()) <= 24 * 60 * 60 * 1000;
   const sessionId = isRefundWithin24hSession ? getGaSessionId(order.gaSessionId) : undefined;
+  const authenticatedRefundUserId = resolveAuthenticatedGa4UserId(order);
   const payload = {
     client_id: order.gaClientId,
+    ...(authenticatedRefundUserId ? { user_id: authenticatedRefundUserId } : {}),
     timestamp_micros: Math.max(eventDate.getTime(), Date.now() - 71 * 60 * 60 * 1000) * 1000,
-    consent: { ad_user_data: 'GRANTED', ad_personalization: 'GRANTED' },
+    consent: resolveGa4MpConsent(order.trackingConsent),
     ...(order.customerIp?.trim() ? { ip_override: order.customerIp.trim() } : {}),
     ...(order.customerUa?.trim() ? { user_agent: order.customerUa.trim() } : {}),
     events: [
@@ -795,6 +867,8 @@ export async function sendGa4Refund(params: {
           affiliation: 'Minsah Beauty',
           currency: 'BDT',
           value: refundAmount,
+          ...(!isPartialReturnRefund && orderShipping > 0 ? { shipping: orderShipping } : {}),
+          ...(!isPartialReturnRefund && orderTax > 0 ? { tax: orderTax } : {}),
           items,
           engagement_time_msec: 1,
           page_location: `${SITE_URL.replace(/\/$/, '')}/checkout/order-refunded`,

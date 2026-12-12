@@ -121,13 +121,13 @@ async function syncAllActiveShipments() {
           });
 
           if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
-            void captureOrderLifecycleToPostHog({
+            await captureOrderLifecycleToPostHog({
               orderId: order.id,
               event: 'order_delivered',
               source: 'steadfast_worker_sync_all',
             });
           } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
-            void captureOrderLifecycleToPostHog({
+            await captureOrderLifecycleToPostHog({
               orderId: order.id,
               event: 'order_cancelled',
               source: 'steadfast_worker_sync_all',
@@ -211,13 +211,13 @@ async function syncSingleOrder(orderId: string) {
     }
   });
   if (order.status !== 'DELIVERED' && mappedStatus === 'DELIVERED') {
-    void captureOrderLifecycleToPostHog({
+    await captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: 'order_delivered',
       source: 'steadfast_worker_sync_order',
     });
   } else if (order.status !== 'CANCELLED' && mappedStatus === 'CANCELLED') {
-    void captureOrderLifecycleToPostHog({
+    await captureOrderLifecycleToPostHog({
       orderId: order.id,
       event: 'order_cancelled',
       source: 'steadfast_worker_sync_order',

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse, after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { enqueueGa4Purchase, enqueueTikTokPurchase } from '@/lib/queue/metaCapiQueue';
 import { captureOrderLifecycleToPostHog } from '@/lib/tracking/posthog-order-events';
@@ -510,11 +510,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (!order.isTest && shouldAttributeSearchConversion) {
-    void captureOrderLifecycleToPostHog({
-      orderId: order.id,
-      event: 'order_confirmed',
-      source: 'online_paid_verified',
-    });
+    after(() =>
+      captureOrderLifecycleToPostHog({
+        orderId: order.id,
+        event: 'order_confirmed',
+        source: 'online_paid_verified',
+      })
+    );
   }
 
   let tiktokPurchaseJobId: string | undefined;

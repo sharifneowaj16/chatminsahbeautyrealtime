@@ -107,6 +107,43 @@ function toProductAnalyticsItems(items: TrackableCartItem[]) {
     .filter((item) => Boolean(item.productId));
 }
 
+function buildCartContentName(items: TrackableCartItem[]) {
+  const names = Array.from(
+    new Set(items.map((item) => item.name?.trim()).filter((n): n is string => Boolean(n)))
+  );
+  return names.length > 0 ? names.join(', ').slice(0, 100) : undefined;
+}
+
+function buildGa4CommerceItems(
+  items: TrackableCartItem[],
+  metaContents?: Array<{ id?: string; item_group_id?: string; item_variant?: string }>
+) {
+  return items.map((item, index) => {
+    const matchedMeta = Array.isArray(metaContents) ? metaContents[index] : undefined;
+    const resolvedVariantSku = item.variantSku?.trim() || undefined;
+    const resolvedProductSku = item.productSku?.trim() || item.sku?.trim() || undefined;
+    const canonicalItemId =
+      matchedMeta?.id ||
+      resolvedVariantSku ||
+      resolvedProductSku ||
+      item.productId ||
+      item.id;
+    const variantLabel =
+      item.variantName?.trim() ||
+      compactStrings([item.size, item.color]).join(' / ') ||
+      matchedMeta?.item_variant ||
+      undefined;
+    return {
+      item_id: canonicalItemId,
+      item_name: item.name?.trim() || undefined,
+      ...(variantLabel ? { item_variant: variantLabel } : {}),
+      ...(matchedMeta?.item_group_id ? { item_group_id: matchedMeta.item_group_id } : {}),
+      price: toMoney(typeof item.item_price === 'number' ? item.item_price : item.price),
+      quantity: Math.max(1, Math.trunc(item.quantity || 1)),
+    };
+  });
+}
+
 function trackCommerceItems(
   eventName: CommerceEventName,
   items: TrackableCartItem[],
@@ -129,8 +166,19 @@ function trackCommerceItems(
     metaBrowserDebug('warn', 'Commerce event failed browser contract validation', metaEvent);
   }
 
+  const ga4Items = buildGa4CommerceItems(
+    items,
+    Array.isArray(metaEvent.payload.contents)
+      ? (metaEvent.payload.contents as Array<{ id?: string; item_group_id?: string; item_variant?: string }>)
+      : undefined
+  );
+
   try {
-    track(eventName, metaEvent.payload, { metaEventId: metaEvent.eventId });
+    track(
+      eventName,
+      { ...metaEvent.payload, ga4_items: ga4Items },
+      { metaEventId: metaEvent.eventId }
+    );
   } catch {
     // Tracking must never block shopping flows.
   }
@@ -217,7 +265,10 @@ export function trackViewCart(items: TrackableCartItem[], value?: number) {
 
   trackCommerceItems('ViewCart', items, {
     value: data.value,
-    extra: { checkout_step: 'cart_review' },
+    extra: {
+      checkout_step: 'cart_review',
+      ...(buildCartContentName(items) ? { content_name: buildCartContentName(items) } : {}),
+    },
   });
 
   postProductAnalytics({
@@ -266,6 +317,7 @@ export function trackInitiateCheckout(
     value: data.value,
     extra: {
       checkout_step: 'begin_checkout',
+      ...(buildCartContentName(items) ? { content_name: buildCartContentName(items) } : {}),
       ...buildCheckoutExtra(options),
     },
   });
@@ -291,6 +343,7 @@ export function trackAddShippingInfo(
     extra: {
       checkout_step: 'shipping_info',
       shipping_tier: shippingTier || 'Pathao Home Delivery',
+      ...(buildCartContentName(items) ? { content_name: buildCartContentName(items) } : {}),
       ...buildCheckoutExtra(options),
     },
   });
@@ -316,6 +369,7 @@ export function trackAddPaymentInfo(
     extra: {
       checkout_step: 'payment_info',
       payment_type: paymentType,
+      ...(buildCartContentName(items) ? { content_name: buildCartContentName(items) } : {}),
       ...buildCheckoutExtra(options),
     },
   });

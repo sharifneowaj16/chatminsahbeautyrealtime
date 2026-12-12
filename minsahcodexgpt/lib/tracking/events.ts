@@ -2,6 +2,7 @@
 
 import { track } from '@/lib/tracking/manager';
 import { canRunClientTracking } from '@/lib/tracking/client-traffic-filter';
+import { dispatchGa4EventOrdered } from '@/lib/tracking/ga4-ready-queue';
 import { capturePostHogEvent } from '@/lib/tracking/posthog-client';
 import { buildMetaCommerceBrowserEvent } from '@/lib/meta/browser/commerce';
 import { metaBrowserDebug } from '@/lib/meta/browser/diagnostics';
@@ -150,13 +151,11 @@ export function trackDeliveryMessageViewed({
         product_id: productId || undefined,
         product_slug: productSlug || undefined,
       });
-      if (canRunClientTracking() && typeof window.gtag === 'function' && (window as Window & { __mbGa4InitReady?: boolean }).__mbGa4InitReady === true) {
-        window.gtag('event', 'delivery_message_viewed', {
-          message_type: messageType,
-          product_id: productId ? productId.slice(0, 100) : undefined,
-          product_slug: productSlug ? productSlug.slice(0, 100) : undefined,
-        });
-      }
+      dispatchGa4EventOrdered('delivery_message_viewed', {
+        message_type: messageType,
+        ...(productId ? { product_id: productId.slice(0, 100) } : {}),
+        ...(productSlug ? { product_slug: productSlug.slice(0, 100) } : {}),
+      });
       if (canRunClientTracking()) {
         capturePostHogEvent('delivery_message_viewed', {
           message_type: messageType,
@@ -188,13 +187,11 @@ export function trackDeliveryMessageClicked({
         product_id: productId || undefined,
         product_slug: productSlug || undefined,
       });
-      if (canRunClientTracking() && typeof window.gtag === 'function' && (window as Window & { __mbGa4InitReady?: boolean }).__mbGa4InitReady === true) {
-        window.gtag('event', 'delivery_message_clicked', {
-          message_type: messageType,
-          product_id: productId ? productId.slice(0, 100) : undefined,
-          product_slug: productSlug ? productSlug.slice(0, 100) : undefined,
-        });
-      }
+      dispatchGa4EventOrdered('delivery_message_clicked', {
+        message_type: messageType,
+        ...(productId ? { product_id: productId.slice(0, 100) } : {}),
+        ...(productSlug ? { product_slug: productSlug.slice(0, 100) } : {}),
+      });
       if (canRunClientTracking()) {
         capturePostHogEvent('delivery_message_clicked', {
           message_type: messageType,
