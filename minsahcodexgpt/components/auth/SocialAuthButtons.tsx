@@ -75,10 +75,10 @@ export function SocialAuthButtons({
         type="button"
         disabled={disabled || busyProvider !== null}
         onClick={() => void handleOAuth('google')}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#E2DED8] bg-white px-3.5 text-xs font-bold text-[#181C1A] shadow-2xs transition hover:border-[#1c3a13]/40 hover:bg-[#FAF9F6] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        className="minsah-btn-border-draw flex h-11 min-h-11 w-full items-center justify-center gap-2 rounded-[8px] px-3.5 text-sm font-medium shadow-2xs disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:cursor-not-allowed"
       >
         {busyProvider === 'google' ? (
-          <Loader2 className="h-4 w-4 animate-spin text-[#1c3a13]" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#1c3a13]" aria-hidden="true" />
         ) : (
           <GoogleIcon />
         )}
@@ -89,10 +89,10 @@ export function SocialAuthButtons({
         type="button"
         disabled={disabled || busyProvider !== null}
         onClick={() => void handleOAuth('facebook')}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1877F2] px-3.5 text-xs font-bold text-white shadow-2xs transition hover:brightness-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex h-11 min-h-11 w-full items-center justify-center gap-2 rounded-[8px] bg-[#1877F2] px-3.5 text-sm font-medium text-white shadow-2xs transition-[filter,transform] duration-150 [@media(hover:hover)]:hover:brightness-95 active:scale-[0.98] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:cursor-not-allowed touch-manipulation"
       >
         {busyProvider === 'facebook' ? (
-          <Loader2 className="h-4 w-4 animate-spin text-white" />
+          <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
         ) : (
           <FacebookIcon />
         )}

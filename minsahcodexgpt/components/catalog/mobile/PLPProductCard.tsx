@@ -99,9 +99,9 @@ export default function PLPProductCard({
               type="button"
               onClick={handleAdd}
               aria-label={`Add ${product.title} to cart`}
-              className="px-3 py-1.5 rounded-full bg-[#1c3a13] text-[#D4F6A2] text-[11px] font-bold flex items-center gap-1 active:scale-95 transition-transform shadow-sm"
+              className="minsah-btn-slide min-h-11 h-11 px-3.5 rounded-[8px] text-xs font-semibold flex items-center gap-1.5 shadow-2xs"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <path d="M16 10a4 4 0 0 1-8 0" />
@@ -139,12 +139,13 @@ export default function PLPProductCard({
           </div>
         )}
 
-        {/* Wishlist Button */}
+        {/* Wishlist Button (44x44px Vercel touch target) */}
         <button
           type="button"
           onClick={handleWishlist}
-          aria-label="Add to wishlist"
-          className="absolute top-2 right-2 w-7 h-7 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-[#5A615D] hover:text-[#ba1a1a] transition-all active:scale-90 shadow-sm"
+          aria-pressed={isLiked}
+          aria-label={isLiked ? `Remove ${product.title} from wishlist` : `Add ${product.title} to wishlist`}
+          className="absolute top-1.5 right-1.5 w-11 h-11 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center text-[#5A615D] [@media(hover:hover)]:hover:text-[#C81E1E] transition-[color,transform] duration-150 active:scale-90 shadow-sm touch-manipulation"
         >
           <svg
             className={isLiked ? 'text-[#ba1a1a] fill-[#ba1a1a]' : 'text-[#5A615D]'}
@@ -221,9 +222,9 @@ export default function PLPProductCard({
             type="button"
             onClick={handleAdd}
             aria-label={`Add ${product.title} to cart`}
-            className="w-9 h-9 rounded-full bg-[#1c3a13] text-[#D4F6A2] hover:bg-[#062402] hover:text-white flex items-center justify-center transition-all active:scale-90 shadow-sm"
+            className="minsah-btn-slide w-11 h-11 rounded-[8px] flex items-center justify-center shadow-2xs"
           >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
               <line x1="3" y1="6" x2="21" y2="6" />
               <path d="M16 10a4 4 0 0 1-8 0" />

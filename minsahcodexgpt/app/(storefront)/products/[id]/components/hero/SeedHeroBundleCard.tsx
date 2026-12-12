@@ -497,16 +497,16 @@ export default function SeedHeroBundleCard({
             )}
 
             <div className="space-y-2">
-              {/* Primary CTA Button */}
+              {/* Primary CTA Button (Sleek 44px Vercel sizing) */}
               <button
                 type="button"
                 onClick={handleAddBaseBundle}
                 disabled={!isBaseBundleInStock}
                 data-sticky-sentinel="bundle-cta"
-                className="w-full h-12 flex items-center justify-center gap-2 rounded-xl border border-[#1c3a13]/30 bg-white hover:bg-[#1c3a13] text-[#1c3a13] hover:text-white dark:bg-zinc-800 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500 dark:hover:text-white font-semibold text-sm tracking-tight whitespace-nowrap shrink-0 shadow-2xs active:scale-[0.99] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="minsah-btn-slide w-full h-11 flex items-center justify-center gap-2 rounded-[8px] font-medium text-sm leading-none tracking-[-0.01em] tabular-nums whitespace-nowrap shrink-0 shadow-2xs cursor-pointer dark:bg-zinc-800 dark:border-emerald-500/40 dark:text-emerald-300"
               >
-                <ShoppingBag size={15} />
-                <span className="font-inter font-bold">
+                <ShoppingBag size={15} aria-hidden="true" />
+                <span className="font-inter font-medium">
                   {isBaseBundleInStock
                     ? `Add Both to Bag • ৳${Math.round(calculation.finalPayable).toLocaleString('en-US')}`
                     : 'Bundle Option Out of Stock'}
@@ -518,7 +518,7 @@ export default function SeedHeroBundleCard({
                 <button
                   type="button"
                   onClick={() => setIsDrawerOpen(true)}
-                  className="w-full py-2 px-3 flex items-center justify-between rounded-lg sm:rounded-xl bg-stone-50 hover:bg-stone-100 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 border border-stone-200/80 dark:border-white/10 text-xs text-stone-700 dark:text-stone-300 transition-colors cursor-pointer group"
+                  className="w-full min-h-11 py-2 px-3 flex items-center justify-between rounded-[8px] bg-stone-50 [@media(hover:hover)]:hover:bg-stone-100 dark:bg-zinc-800/80 border border-stone-200/80 dark:border-white/10 text-xs text-stone-700 dark:text-stone-300 transition-[background-color,border-color] duration-150 cursor-pointer group touch-manipulation"
                 >
                   <span className="flex items-center gap-1.5 font-medium truncate">
                     <Sparkles size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -546,17 +546,17 @@ export default function SeedHeroBundleCard({
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0" />
                 <span>BUILD YOUR ROUTINE</span>
               </div>
-              <h3 className="font-sans text-xl sm:text-2xl font-medium tracking-tight text-[#122A16] dark:text-white mt-1">
+              <h3 className="font-sans text-xl sm:text-2xl font-medium tracking-[-0.02em] text-balance text-[#122A16] dark:text-white mt-1">
                 Create Your Custom Bundle
               </h3>
             </div>
 
-            <span className="shrink-0 inline-flex items-center rounded-full bg-[#EAF5EC] dark:bg-emerald-950/60 border border-[#D4EBD9] dark:border-emerald-500/25 px-3 py-1 text-[#1E6839] dark:text-emerald-300 shadow-2xs font-inter text-xs font-bold">
+            <span className="shrink-0 inline-flex items-center rounded-full bg-[#EAF5EC] dark:bg-emerald-950/60 border border-[#D4EBD9] dark:border-emerald-500/25 px-3 py-1 text-[#1E6839] dark:text-emerald-300 shadow-2xs font-inter text-xs font-semibold tabular-nums">
               SAVE UP TO {tier4Percent}%
             </span>
           </div>
 
-          <p className="text-xs sm:text-[13px] text-stone-600 dark:text-stone-300 leading-relaxed">
+          <p className="text-xs sm:text-[13px] text-pretty text-stone-600 dark:text-stone-300 leading-relaxed">
             Pair this formulation with essentials from our catalog to build your personalized skincare ritual and unlock automated tiered savings:
           </p>
 
@@ -582,10 +582,10 @@ export default function SeedHeroBundleCard({
               type="button"
               onClick={() => setIsDrawerOpen(true)}
               data-sticky-sentinel="bundle-cta"
-              className="w-full h-12 flex items-center justify-center gap-2 rounded-xl border border-[#1c3a13]/30 bg-white hover:bg-[#1c3a13] text-[#1c3a13] hover:text-white dark:bg-zinc-800 dark:border-emerald-500/40 dark:text-emerald-300 dark:hover:bg-emerald-500 dark:hover:text-white font-semibold text-sm tracking-tight whitespace-nowrap shrink-0 shadow-2xs active:scale-[0.99] transition-all cursor-pointer"
+              className="minsah-btn-slide w-full h-11 flex items-center justify-center gap-2 rounded-[8px] font-medium text-sm leading-none tracking-[-0.01em] whitespace-nowrap shrink-0 shadow-2xs cursor-pointer dark:bg-zinc-800 dark:border-emerald-500/40 dark:text-emerald-300"
             >
-              <Sparkles size={15} />
-              <span className="font-inter font-bold">
+              <Sparkles size={15} aria-hidden="true" />
+              <span className="font-inter font-medium">
                 Build Custom Bundle (+ Choose Add-ons)
               </span>
             </button>

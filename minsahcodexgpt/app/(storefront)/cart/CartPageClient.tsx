@@ -8,6 +8,7 @@ import { formatPrice } from "@/utils/currency";
 import CartItemRow from "@/features/cart/CartItemRow";
 import OrderSummary from "@/features/cart/OrderSummary";
 import { Button } from "@/components/ui/Button";
+import { directionalPillHandlers } from "@/lib/ui/directional-pill";
 
 export default function CartPageClient() {
   const {
@@ -59,9 +60,9 @@ export default function CartPageClient() {
           </p>
           <Link
             href="/shop"
-            className="minsah-tap-target mt-7 inline-flex items-center justify-center rounded-2xl bg-minsah-primary px-6 py-3 text-sm font-bold text-minsah-light hover:bg-minsah-dark"
+            className="minsah-tap-target mt-7 inline-flex h-12 min-h-[48px] items-center justify-center rounded-[8px] border border-[#D4D4D4] bg-white px-6 text-base font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] transition-[border-color,color,transform] duration-150 touch-manipulation"
           >
-            Continue shopping
+            Continue Shopping
           </Link>
         </div>
       </div>
@@ -92,9 +93,9 @@ export default function CartPageClient() {
             variant="secondary"
             onClick={() => void handleClearCart()}
             disabled={isClearing || cartLoading}
-            className="rounded-2xl border-red-200 text-minsah-danger hover:bg-red-50"
+            className="rounded-[6px] border-red-200 text-[#C81E1E] [@media(hover:hover)]:hover:border-[#C81E1E] [@media(hover:hover)]:hover:bg-[#FDF0F0]"
           >
-            {isClearing ? "Clearing..." : "Clear cart"}
+            {isClearing ? "Clearing..." : "Clear Cart"}
           </Button>
         </div>
 
@@ -142,9 +143,11 @@ export default function CartPageClient() {
             action={
               <Link
                 href="/checkout"
-                className="minsah-tap-target flex w-full items-center justify-center rounded-2xl bg-minsah-primary px-4 py-3 text-sm font-black text-minsah-light hover:bg-minsah-dark"
+                data-enter="left"
+                {...directionalPillHandlers}
+                className="minsah-pill-slide flex h-12 min-h-[48px] w-full items-center justify-center px-6 text-base font-medium shadow-[0_6px_18px_rgba(28,58,19,0.22)]"
               >
-                Proceed to checkout
+                <span>Proceed to Checkout</span>
               </Link>
             }
           />

@@ -69,7 +69,7 @@ export default function SiteFooter() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="inline-flex min-h-11 items-center text-minsah-light/80 transition hover:text-white focus-visible:text-white"
+                    className="minsah-focus-inverse inline-flex min-h-11 items-center rounded-[6px] px-1 text-minsah-light/80 transition-colors duration-150 [@media(hover:hover)]:hover:text-white focus-visible:text-white touch-manipulation"
                   >
                     {item.label}
                   </Link>
@@ -87,7 +87,7 @@ export default function SiteFooter() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    className="inline-flex min-h-11 items-center text-minsah-light/80 transition hover:text-white focus-visible:text-white"
+                    className="minsah-focus-inverse inline-flex min-h-11 items-center rounded-[6px] px-1 text-minsah-light/80 transition-colors duration-150 [@media(hover:hover)]:hover:text-white focus-visible:text-white touch-manipulation"
                   >
                     {item.label}
                   </Link>
@@ -109,7 +109,7 @@ export default function SiteFooter() {
                 <li>
                   <a
                     href={business.supportPhoneHref}
-                    className="inline-flex min-h-11 items-center gap-3 transition hover:text-white focus-visible:text-white"
+                    className="minsah-focus-inverse inline-flex min-h-11 items-center gap-3 rounded-[6px] px-1 transition-colors duration-150 [@media(hover:hover)]:hover:text-white focus-visible:text-white touch-manipulation"
                   >
                     <Phone className="h-4 w-4 text-minsah-accent" aria-hidden="true" />
                     {business.supportPhone}
@@ -119,7 +119,7 @@ export default function SiteFooter() {
               <li>
                 <a
                   href={`mailto:${business.supportEmail}`}
-                  className="inline-flex min-h-11 items-center gap-3 break-all transition hover:text-white focus-visible:text-white"
+                  className="minsah-focus-inverse inline-flex min-h-11 items-center gap-3 rounded-[6px] px-1 break-all transition-colors duration-150 [@media(hover:hover)]:hover:text-white focus-visible:text-white touch-manipulation"
                 >
                   <Mail className="h-4 w-4 shrink-0 text-minsah-accent" aria-hidden="true" />
                   {business.supportEmail}
@@ -131,7 +131,7 @@ export default function SiteFooter() {
                     href={business.whatsappUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 items-center gap-3 transition hover:text-white focus-visible:text-white"
+                    className="minsah-focus-inverse inline-flex min-h-11 items-center gap-3 rounded-[6px] px-1 transition-colors duration-150 [@media(hover:hover)]:hover:text-white focus-visible:text-white touch-manipulation"
                   >
                     <MessageCircle className="h-4 w-4 text-minsah-accent" aria-hidden="true" />
                     WhatsApp support
@@ -157,7 +157,7 @@ export default function SiteFooter() {
                       target="_blank"
                       rel="noreferrer"
                       aria-label={`${identity.name} on ${social.label}`}
-                      className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition hover:bg-minsah-accent hover:text-minsah-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="minsah-focus-inverse flex h-11 w-11 items-center justify-center rounded-full bg-white/10 transition-[background-color,color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#D4F6A2] [@media(hover:hover)]:hover:text-[#062402] active:scale-95 touch-manipulation"
                     >
                       <Icon size={18} aria-hidden="true" />
                     </a>

@@ -255,62 +255,63 @@ function NagadPaymentContent() {
   };
 
   return (
-    <div className="min-h-screen bg-minsah-light">
-      <header className="bg-gradient-to-r from-orange-600 to-red-600 text-white sticky top-0 z-50 shadow-md">
-        <div className="px-4 py-4 flex items-center justify-between">
+    <div className="min-h-screen bg-[#FAF9F6]">
+      <header className="bg-[#1C3A13] text-white sticky top-0 z-50 shadow-md">
+        <div className="px-4 py-3 flex items-center justify-between">
           <Link
             href="/checkout"
-            className="p-2 hover:bg-orange-700 rounded-lg transition"
+            aria-label="Back to checkout"
+            className="minsah-focus-inverse flex h-11 w-11 items-center justify-center rounded-[8px] [@media(hover:hover)]:hover:bg-white/10 active:scale-95 transition-[background-color,transform] duration-150 touch-manipulation"
           >
-            <ArrowLeft size={24} />
+            <ArrowLeft size={22} aria-hidden="true" />
           </Link>
-          <h1 className="text-xl font-semibold">Nagad Payment</h1>
-          <div className="w-10"></div>
+          <h1 className="text-lg font-semibold">Nagad Payment</h1>
+          <div className="w-11" aria-hidden="true" />
         </div>
       </header>
 
-      <div className="px-4 py-6">
-        <div className="bg-white rounded-2xl p-6 shadow-sm mb-6 text-center">
-          <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl mx-auto mb-4 flex items-center justify-center">
-            <span className="text-white text-3xl font-bold tracking-tight">Nagad</span>
+      <div className="px-4 py-6 max-w-lg mx-auto">
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-[#E2DED8] mb-6 text-center">
+          <div className="w-24 h-24 bg-[#1C3A13] rounded-2xl mx-auto mb-4 flex items-center justify-center shadow-sm">
+            <span className="text-[#D4F6A2] text-2xl font-bold tracking-tight">Nagad</span>
           </div>
-          <h2 className="text-2xl font-bold text-minsah-dark mb-2">
+          <h2 className="text-2xl font-bold text-[#181C1A] mb-2">
             Pay with Nagad
           </h2>
-          <p className="text-minsah-secondary">Digital payment made easy</p>
+          <p className="text-[#5A615D]">Digital payment made easy</p>
         </div>
 
-        <div className="bg-gradient-to-br from-orange-50 to-red-50 rounded-2xl p-6 shadow-sm mb-6 border-2 border-orange-200">
-          <p className="text-sm text-orange-700 mb-1">Amount to Pay</p>
+        <div className="bg-[#EEF4EA] rounded-2xl p-6 shadow-xs mb-6 border border-[#1C3A13]/20">
+          <p className="text-sm text-[#1C3A13] mb-1 font-medium">Amount to Pay</p>
           {displayOrderNumber && (
-            <p className="text-xs text-orange-700 mb-2">
+            <p className="text-xs text-[#5A615D] mb-2 font-mono">
               Order #{displayOrderNumber}
             </p>
           )}
-          <p className="text-4xl font-bold text-orange-600">
+          <p className="text-4xl font-bold tabular-nums text-[#1C3A13]">
             {summaryLoading ? "Loading..." : displayAmount}
           </p>
-          <p className="mt-2 text-xs text-orange-700">
+          <p className="mt-2 text-xs text-[#5A615D]">
             Amount is loaded from the server order, not from cart data.
           </p>
         </div>
 
         {summary && (
-          <div className="bg-white rounded-2xl p-4 shadow-sm mb-6 border border-orange-100">
+          <div className="bg-white rounded-2xl p-4 shadow-xs mb-6 border border-[#E2DED8]">
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="text-minsah-secondary">Order status</span>
-              <span className="font-semibold text-minsah-dark">
+              <span className="text-[#5A615D]">Order status</span>
+              <span className="font-semibold text-[#181C1A]">
                 {summary.orderStatus}
               </span>
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-sm">
-              <span className="text-minsah-secondary">Payment status</span>
-              <span className="font-semibold text-minsah-dark">
+              <span className="text-[#5A615D]">Payment status</span>
+              <span className="font-semibold text-[#181C1A]">
                 {summary.paymentStatus}
               </span>
             </div>
             {paymentExpiresAtLabel && (
-              <p className="mt-3 text-xs text-orange-700">
+              <p className="mt-3 text-xs text-[#1C3A13]">
                 Payment window expires: {paymentExpiresAtLabel}
               </p>
             )}
@@ -349,7 +350,7 @@ function NagadPaymentContent() {
               leading={<span className="text-minsah-secondary">+88</span>}
               error={phoneValidationMessage || undefined}
               description={!phoneValidationMessage ? "Enter your 11-digit Nagad mobile number" : undefined}
-              className="rounded-xl border-2 border-minsah-accent py-4 text-lg font-semibold focus:border-transparent focus:ring-2 focus:ring-orange-500"
+              className="rounded-[8px] border border-[#D4D4D4] py-4 text-lg font-semibold focus:border-[#1C3A13]"
             />
 
             {error && (
@@ -359,29 +360,29 @@ function NagadPaymentContent() {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl p-6 shadow-sm mb-6">
-            <h3 className="font-bold text-minsah-dark mb-3">Payment Steps:</h3>
-            <ol className="space-y-3 text-sm text-minsah-secondary">
+          <div className="bg-white rounded-2xl p-6 shadow-xs border border-[#E2DED8] mb-6">
+            <h3 className="font-bold text-[#181C1A] mb-3">Payment Steps:</h3>
+            <ol className="space-y-3 text-sm text-[#5A615D]">
               <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center font-bold text-xs">
+                <span className="flex-shrink-0 w-6 h-6 bg-[#EEF4EA] text-[#1C3A13] rounded-full flex items-center justify-center font-bold text-xs">
                   1
                 </span>
                 <span>Checkout already created a valid order first</span>
               </li>
               <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center font-bold text-xs">
+                <span className="flex-shrink-0 w-6 h-6 bg-[#EEF4EA] text-[#1C3A13] rounded-full flex items-center justify-center font-bold text-xs">
                   2
                 </span>
                 <span>Enter your Nagad mobile number above</span>
               </li>
               <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center font-bold text-xs">
+                <span className="flex-shrink-0 w-6 h-6 bg-[#EEF4EA] text-[#1C3A13] rounded-full flex items-center justify-center font-bold text-xs">
                   3
                 </span>
-                <span>Click "Proceed to Pay" button</span>
+                <span>Click &quot;Proceed to Pay&quot; button</span>
               </li>
               <li className="flex gap-3">
-                <span className="flex-shrink-0 w-6 h-6 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center font-bold text-xs">
+                <span className="flex-shrink-0 w-6 h-6 bg-[#EEF4EA] text-[#1C3A13] rounded-full flex items-center justify-center font-bold text-xs">
                   4
                 </span>
                 <span>Confirm payment to complete your order</span>
@@ -391,14 +392,11 @@ function NagadPaymentContent() {
 
           <Button
             type="submit"
-            variant="primary"
+            variant="checkout-pill"
+            size="lg"
             fullWidth
             disabled={isProcessing || !canSubmit}
-            className={
-              isProcessing || !canSubmit
-                ? "bg-gray-300 py-4 text-lg text-gray-500 shadow-lg"
-                : "bg-gradient-to-r from-orange-600 to-red-600 py-4 text-lg shadow-lg hover:from-orange-700 hover:to-red-700"
-            }
+            className="text-base font-medium"
           >
             {isProcessing ? (
               <>

@@ -104,20 +104,20 @@ function OrderConfirmedContent() {
               href={trackOrderUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="minsah-control inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold text-minsah-text-inverse hover:brightness-95"
+              className="minsah-control inline-flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] px-6 text-base font-medium text-white [@media(hover:hover)]:hover:brightness-95 active:scale-[0.98] touch-manipulation"
               style={{ backgroundColor: SOCIAL_PLATFORM_COLORS.whatsapp }}
             >
-              <MessageCircle className="h-5 w-5" aria-hidden="true" />
-              Track Order
+              <MessageCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>Track Order</span>
             </a>
           ) : null}
 
           <Link
             href="/"
-            className="minsah-control inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-minsah-border-default bg-minsah-surface-panel px-5 py-3 text-base font-bold text-minsah-text-primary hover:border-minsah-border-strong hover:bg-minsah-surface-subtle"
+            className="minsah-control inline-flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] border border-[#D4D4D4] bg-white px-6 text-base font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] touch-manipulation"
           >
-            <Home className="h-5 w-5" aria-hidden="true" />
-            Continue Shopping
+            <Home className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <span>Continue Shopping</span>
           </Link>
         </div>
       </div>

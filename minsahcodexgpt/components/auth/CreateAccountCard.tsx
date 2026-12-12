@@ -201,10 +201,10 @@ export function CreateAccountCard({
             <button
               type="button"
               onClick={() => onSwitchToSignIn(suggestOtpForPhone)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#1c3a13] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#152e0f]"
+              className="minsah-btn-border-draw inline-flex min-h-11 items-center gap-1.5 rounded-[8px] px-3.5 text-xs font-medium"
             >
               <span>Sign in with Mobile OTP instead</span>
-              <ArrowRight className="h-3 w-3 text-[#D4F6A2]" />
+              <ArrowRight className="h-3.5 w-3.5 text-[#1C3A13]" aria-hidden="true" />
             </button>
           ) : null}
         </div>
@@ -260,7 +260,7 @@ export function CreateAccountCard({
           <button
             type="submit"
             disabled={!fullName.trim() || cleanPhoneDigits.length < 10 || busy}
-            className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1c3a13] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#152e0f] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#1C3A13] px-5 text-base font-medium text-white shadow-sm transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:shadow-none disabled:cursor-not-allowed touch-manipulation"
           >
             {isLoading ? (
               <>
@@ -334,9 +334,9 @@ export function CreateAccountCard({
                 type="button"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3.5 p-1 text-stone-400 transition hover:text-stone-700"
+                className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-[6px] text-stone-400 transition-colors duration-150 [@media(hover:hover)]:hover:text-stone-700 touch-manipulation"
               >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
               </button>
             </div>
           </div>
@@ -344,7 +344,7 @@ export function CreateAccountCard({
           <button
             type="submit"
             disabled={!fullName.trim() || !email.trim() || password.length < 8 || busy}
-            className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1c3a13] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#152e0f] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-1 flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#1C3A13] px-5 text-base font-medium text-white shadow-sm transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:shadow-none disabled:cursor-not-allowed touch-manipulation"
           >
             {submittingPassword ? (
               <>
@@ -366,7 +366,7 @@ export function CreateAccountCard({
         <button
           type="button"
           onClick={() => onSwitchToSignIn()}
-          className="font-bold text-[#1c3a13] hover:underline"
+          className="inline-flex min-h-11 sm:min-h-0 items-center px-1 font-semibold text-[#1C3A13] [@media(hover:hover)]:hover:underline touch-manipulation"
         >
           Sign In
         </button>

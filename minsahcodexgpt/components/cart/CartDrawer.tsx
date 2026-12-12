@@ -19,6 +19,7 @@ import { FreeDeliveryIncentiveBanner } from "@/components/cart/FreeDeliveryIncen
 import { OfferSlot } from "@/components/offer/OfferSlot";
 import { useOfferEngine } from "@/contexts/OfferEngineContext";
 import { trackViewCart } from "@/lib/tracking/ecommerce";
+import { directionalPillHandlers } from "@/lib/ui/directional-pill";
 
 
 
@@ -135,12 +136,14 @@ export default function CartDrawer({
         </p>
       </div>
 
-      {/* ── Seed-style Capsule Checkout Button (Clean "Checkout" text, no clutter) ── */}
+      {/* ── Solid #1C3A13 Capsule Checkout Button (4-Dir 260ms Slide) ── */}
       <button
         type="button"
         onClick={handleCheckout}
         disabled={cartLoading || !hasItems}
-        className="w-full h-[52px] md:h-[48px] rounded-full bg-[#1B361B] hover:bg-[#254825] active:scale-[0.99] text-white font-medium text-base md:text-[15px] transition-all duration-200 flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(27,54,27,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B361B] focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer tracking-wide"
+        data-enter="left"
+        {...directionalPillHandlers}
+        className="minsah-pill-slide w-full h-[52px] md:h-[48px] px-6 font-medium text-base md:text-[15px] flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(28,58,19,0.22)] cursor-pointer tracking-tight"
       >
         {cartLoading ? (
           <>
@@ -208,10 +211,10 @@ export default function CartDrawer({
                   <button
                     type="button"
                     onClick={removePromoCode}
-                    className="flex h-9 w-9 items-center justify-center rounded-full text-gray-400 hover:bg-emerald-100 hover:text-red-600 transition-colors cursor-pointer"
+                    className="flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-[8px] text-[#5A615D] [@media(hover:hover)]:hover:bg-[#FDF0F0] [@media(hover:hover)]:hover:text-[#C81E1E] transition-colors duration-150 cursor-pointer touch-manipulation"
                     aria-label="Remove coupon"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               ) : couponsEnabled ? (
@@ -219,13 +222,13 @@ export default function CartDrawer({
                   <button
                     type="button"
                     onClick={() => setIsPromoExpanded((prev) => !prev)}
-                    className="text-sm font-semibold text-[#1B361B] underline underline-offset-4 hover:opacity-80 transition-opacity cursor-pointer"
+                    className="inline-flex min-h-11 sm:min-h-8 items-center rounded-[6px] text-sm font-semibold text-[#1C3A13] underline underline-offset-4 [@media(hover:hover)]:hover:opacity-80 transition-opacity duration-150 cursor-pointer touch-manipulation"
                   >
                     Apply Promo Code
                   </button>
 
                   {isPromoExpanded && (
-                    <div className="rounded-xl border border-black/[0.08] bg-white p-3 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <div className="rounded-[8px] border border-[#E2DED8] bg-white p-3 space-y-2.5 animate-in fade-in slide-in-from-top-1 duration-200">
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
@@ -238,30 +241,30 @@ export default function CartDrawer({
                             }
                           }}
                           placeholder="Promo code (e.g. SAVE10)"
-                          className="w-full rounded-lg border border-stone-200 bg-white py-2 px-3 text-base md:text-xs font-semibold uppercase tracking-wider text-[#181C1A] placeholder:normal-case placeholder:font-normal placeholder:text-stone-400 focus:border-[#1B361B] focus:outline-none focus:ring-1 focus:ring-[#1B361B]"
+                          className="h-11 w-full rounded-[6px] border border-[#D4D4D4] bg-white px-3 text-base md:text-sm font-medium uppercase tracking-wider text-[#181C1A] placeholder:normal-case placeholder:font-normal placeholder:text-stone-400 focus:border-[#1C3A13] focus:outline-none"
                         />
                         <button
                           type="button"
                           disabled={!couponInput.trim() || couponLoading}
                           onClick={() => handleApplyCoupon()}
-                          className="rounded-full px-4 py-2 text-xs font-[350] bg-[#1B361B] text-white hover:bg-[#254825] transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                          className="inline-flex h-11 min-h-11 shrink-0 items-center justify-center rounded-[6px] border border-[#D4D4D4] bg-white px-4 text-sm font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] transition-[border-color,color,transform] duration-150 disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:border-[#E2DED8] disabled:shadow-none cursor-pointer touch-manipulation"
                         >
-                          {couponLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply"}
+                          {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Apply"}
                         </button>
                       </div>
 
                       {/* Quick Suggestions from Live Admin Offer Engine */}
                       {availableCoupons.length > 0 && (
-                        <div className="flex items-center gap-1.5 overflow-x-auto text-[11px] text-gray-500 pt-0.5 no-scrollbar">
-                          <span className="text-[10px] font-[400] uppercase text-gray-400 flex items-center gap-1 shrink-0">
-                            <Gift className="h-3 w-3 text-[#1B361B]" /> Offers:
+                        <div className="flex items-center gap-1.5 overflow-x-auto text-xs text-gray-500 pt-0.5 no-scrollbar">
+                          <span className="text-[11px] font-medium uppercase text-[#5A615D] flex items-center gap-1 shrink-0">
+                            <Gift className="h-3.5 w-3.5 text-[#1C3A13]" aria-hidden="true" /> Offers:
                           </span>
                           {availableCoupons.slice(0, 4).map((coupon) => (
                             <button
                               key={coupon.code}
                               type="button"
                               onClick={() => handleApplyCoupon(coupon.code)}
-                              className="rounded-full border border-dashed border-[#1B361B]/30 bg-[#F2F2EC] px-3 py-1.5 font-semibold text-[#1B361B] hover:bg-[#1B361B] hover:text-white transition-colors cursor-pointer shrink-0"
+                              className="inline-flex min-h-11 sm:min-h-8 items-center rounded-full border border-dashed border-[#1C3A13]/35 bg-[#EEF4EA] px-3.5 font-semibold text-[#1C3A13] [@media(hover:hover)]:hover:bg-[#1C3A13] [@media(hover:hover)]:hover:text-white active:scale-[0.98] transition-[background-color,color,transform] duration-150 cursor-pointer shrink-0 touch-manipulation"
                             >
                               {coupon.code}
                             </button>
@@ -278,14 +281,14 @@ export default function CartDrawer({
       ) : (
         /* ── Seed-style Minimalist Empty Cart State ── */
         <div className="flex flex-col items-center justify-center py-20 px-6 text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-[#E5E5DF] flex items-center justify-center text-[#1B361B]">
-            <ShoppingBag className="w-7 h-7 stroke-[1.5]" />
+          <div className="w-16 h-16 rounded-full bg-[#EEF4EA] flex items-center justify-center text-[#1C3A13]">
+            <ShoppingBag className="w-7 h-7 stroke-[1.5]" aria-hidden="true" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-lg font-semibold text-[#1B361B]">
+            <h3 className="text-lg font-semibold text-[#1C3A13]">
               Your cart is currently empty
             </h3>
-            <p className="text-xs text-[#667085] max-w-[260px] mx-auto leading-relaxed">
+            <p className="text-xs text-[#5A615D] max-w-[260px] mx-auto leading-relaxed">
               Explore our clinically-tested skincare formulas and curated daily routines.
             </p>
           </div>
@@ -295,7 +298,7 @@ export default function CartDrawer({
               closeDrawer();
               router.push("/shop");
             }}
-            className="rounded-full bg-[#1B361B] hover:bg-[#254825] text-white px-7 py-3 text-xs font-semibold transition-all shadow-sm cursor-pointer"
+            className="inline-flex h-12 min-h-[48px] items-center justify-center rounded-[8px] bg-[#1C3A13] [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] text-white px-6 text-sm font-medium transition-[background-color,transform] duration-150 shadow-sm cursor-pointer touch-manipulation"
           >
             Shop Best Sellers →
           </button>

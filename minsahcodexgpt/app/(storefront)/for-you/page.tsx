@@ -96,11 +96,11 @@ export default async function ForYouPage() {
       <div className="mx-auto max-w-[1440px] px-4 lg:px-8 pt-6 sm:pt-10">
         <header className="mb-8 flex flex-col gap-4 border-b border-[#E2DED8] pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1B361B]/15 bg-[#EAF7D8] px-3 py-1 text-xs font-semibold text-[#1B361B]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1C3A13]/15 bg-[#EEF4EA] px-3 py-1 text-xs font-semibold text-[#1C3A13]">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Curated Selection</span>
             </span>
-            <h1 className="mt-3 text-2xl sm:text-4xl font-semibold tracking-tight text-[#1B361B]">
+            <h1 className="mt-3 text-2xl sm:text-4xl font-semibold tracking-tight text-[#1C3A13]">
               Curated For You
             </h1>
             <p className="mt-2 text-sm text-[#5A615D] leading-relaxed">
@@ -109,7 +109,7 @@ export default async function ForYouPage() {
           </div>
           <Link
             href="/shop"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#1B361B] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#254825]"
+            className="inline-flex h-11 min-h-11 shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#1C3A13] px-5 text-sm font-medium text-white transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] touch-manipulation"
           >
             <span>Browse Full Shop</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -118,13 +118,13 @@ export default async function ForYouPage() {
 
         {products.length === 0 ? (
           <div className="rounded-3xl border border-[#E2DED8] bg-white p-10 text-center">
-            <p className="text-base font-semibold text-[#1B361B]">New authentic formulations arriving shortly</p>
+            <p className="text-base font-semibold text-[#1C3A13]">New authentic formulations arriving shortly</p>
             <p className="mt-1.5 text-sm text-[#5A615D]">
               Explore our full verified catalog for immediate nationwide delivery.
             </p>
             <Link
               href="/shop"
-              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1B361B] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#254825]"
+              className="mt-5 inline-flex h-12 min-h-[48px] items-center gap-2 rounded-[8px] bg-[#1C3A13] px-6 text-base font-medium text-white transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] touch-manipulation"
             >
               <span>Explore All Products</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -140,7 +140,7 @@ export default async function ForYouPage() {
               return (
                 <article
                   key={product.id}
-                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2DED8] bg-white transition-all hover:border-[#1B361B]/35 hover:shadow-md"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-[#E2DED8] bg-white transition-[border-color,box-shadow] duration-200 [@media(hover:hover)]:hover:border-[#1C3A13]/35 [@media(hover:hover)]:hover:shadow-md"
                 >
                   <Link
                     href={productPath(product)}
@@ -154,7 +154,7 @@ export default async function ForYouPage() {
                       className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                     {discountPct > 0 && (
-                      <span className="absolute left-2.5 top-2.5 rounded-full bg-[#1B361B] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                      <span className="absolute left-2.5 top-2.5 rounded-full bg-[#1C3A13] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
                         -{discountPct}%
                       </span>
                     )}

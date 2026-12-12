@@ -12,7 +12,7 @@ export function DesktopPriceAmount({ className = '' }: DesktopPriceAmountProps) 
 
   return (
     <span
-      className={`font-inter font-bold text-[22px] md:text-[24px] lg:text-[26px] text-[#1c3a13] dark:text-white leading-none ${className}`}
+      className={`font-inter font-semibold text-[22px] md:text-[24px] lg:text-[26px] tabular-nums tracking-[-0.02em] text-[#1c3a13] dark:text-white leading-none ${className}`}
     >
       ৳{Math.round(offer.effectivePrice).toLocaleString('en-US')}
     </span>

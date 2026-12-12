@@ -12,7 +12,7 @@ export function MobilePriceAmount({ className = '' }: MobilePriceAmountProps) {
 
   return (
     <span
-      className={`font-inter font-bold text-[22px] text-[#1c3a13] dark:text-white leading-none ${className}`}
+      className={`font-inter font-semibold text-[22px] tabular-nums tracking-[-0.02em] text-[#1c3a13] dark:text-white leading-none ${className}`}
     >
       ৳{Math.round(offer.effectivePrice).toLocaleString('en-US')}
     </span>

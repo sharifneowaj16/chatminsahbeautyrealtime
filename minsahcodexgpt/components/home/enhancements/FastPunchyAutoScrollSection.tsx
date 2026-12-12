@@ -83,12 +83,13 @@ export function FastPunchyAutoScrollSection({
               <h4 className="text-xs font-bold text-[#062402] line-clamp-1">Heartleaf 77% Toner</h4>
             </div>
             <div className="flex items-center justify-between pt-1.5 border-t border-[#E2DED8]/50 mt-2">
-              <span className="text-sm font-bold text-[#062402]">৳ 2,100</span>
+              <span className="text-sm font-bold tabular-nums text-[#062402]">৳ 2,100</span>
               <button
                 type="button"
-                className="w-7 h-7 rounded-full bg-[#062402] text-white flex items-center justify-center active:scale-90"
+                aria-label="Add Heartleaf 77% Toner to cart"
+                className="minsah-btn-slide w-11 h-11 rounded-[8px] flex items-center justify-center"
               >
-                <span className="material-symbols-outlined text-[16px]">add</span>
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
               </button>
             </div>
           </div>
@@ -116,12 +117,13 @@ export function FastPunchyAutoScrollSection({
               <h4 className="text-xs font-bold text-[#062402] line-clamp-1">Lip Sleeping Mask</h4>
             </div>
             <div className="flex items-center justify-between pt-1.5 border-t border-[#E2DED8]/50 mt-2">
-              <span className="text-sm font-bold text-[#062402]">৳ 1,720</span>
+              <span className="text-sm font-bold tabular-nums text-[#062402]">৳ 1,720</span>
               <button
                 type="button"
-                className="w-7 h-7 rounded-full bg-[#062402] text-white flex items-center justify-center active:scale-90"
+                aria-label="Add Lip Sleeping Mask to cart"
+                className="minsah-btn-slide w-11 h-11 rounded-[8px] flex items-center justify-center"
               >
-                <span className="material-symbols-outlined text-[16px]">add</span>
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
               </button>
             </div>
           </div>
@@ -149,12 +151,13 @@ export function FastPunchyAutoScrollSection({
               <h4 className="text-xs font-bold text-[#062402] line-clamp-1">Snail 96 Mucin Power</h4>
             </div>
             <div className="flex items-center justify-between pt-1.5 border-t border-[#E2DED8]/50 mt-2">
-              <span className="text-sm font-bold text-[#062402]">৳ 1,890</span>
+              <span className="text-sm font-bold tabular-nums text-[#062402]">৳ 1,890</span>
               <button
                 type="button"
-                className="w-7 h-7 rounded-full bg-[#062402] text-white flex items-center justify-center active:scale-90"
+                aria-label="Add Snail 96 Mucin Power to cart"
+                className="minsah-btn-slide w-11 h-11 rounded-[8px] flex items-center justify-center"
               >
-                <span className="material-symbols-outlined text-[16px]">add</span>
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
               </button>
             </div>
           </div>

@@ -23,17 +23,19 @@ export default function MobileClaimButton({
 }: MobileClaimButtonProps) {
   const content = (
     <div
-      className={`px-3 py-1.5 rounded-full text-white text-[11px] font-bold text-center shadow-xs transition-all duration-200 pointer-events-none flex items-center justify-center gap-1 ${
-        isSuccess
-          ? 'bg-emerald-600 text-white'
-          : 'bg-stone-900 hover:bg-black active:scale-95'
-      } ${disabled || isLoading ? 'opacity-70 cursor-not-allowed' : ''} ${className}`}
+      className={`min-h-11 px-3.5 rounded-[8px] text-xs font-medium text-center shadow-xs transition-[background-color,color,transform] duration-150 pointer-events-none flex items-center justify-center gap-1.5 ${
+        disabled || isLoading
+          ? 'bg-[#F2F2F2] text-[#8F8F8F] shadow-none'
+          : isSuccess
+            ? 'bg-[#0F2409] text-white'
+            : 'bg-[#1C3A13] text-white'
+      } ${className}`}
     >
       {isLoading ? (
-        <Loader2 className="w-3 h-3 animate-spin text-white" />
+        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
       ) : isSuccess ? (
         <>
-          <Check className="w-3 h-3 text-white" />
+          <Check className="w-3.5 h-3.5 text-white" aria-hidden="true" />
           <span>Added!</span>
         </>
       ) : (
@@ -44,7 +46,7 @@ export default function MobileClaimButton({
 
   if (href && !onClick) {
     return (
-      <Link href={href} className="shrink-0 focus:outline-none touch-manipulation">
+      <Link href={href} className="shrink-0 rounded-[8px] active:scale-[0.98] transition-transform duration-150 touch-manipulation">
         {content}
       </Link>
     );
@@ -55,7 +57,7 @@ export default function MobileClaimButton({
       type="button"
       onClick={onClick}
       disabled={disabled || isLoading}
-      className="shrink-0 focus:outline-none cursor-pointer touch-manipulation relative z-10"
+      className="shrink-0 rounded-[8px] active:scale-[0.98] transition-transform duration-150 cursor-pointer disabled:cursor-not-allowed touch-manipulation relative z-10"
     >
       {content}
     </button>

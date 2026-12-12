@@ -19,6 +19,7 @@ import {
   SavedDeliveryLocation,
   useDeliveryLocation,
 } from '@/contexts/DeliveryLocationContext';
+import { directionalPillHandlers } from '@/lib/ui/directional-pill';
 
 /* ─── Types ─────────────────────────────────────────────────────────────────── */
 type DeliveryOption = { id: number; name: string };
@@ -493,23 +494,23 @@ function FlyoutContent({
   return (
     <>
       {/* ── Header ── */}
-      <div className="flex shrink-0 items-center justify-between bg-[#FAF6F2] px-6 pt-6 pb-4 border-b border-[#EFE7DE]">
+      <div className="flex shrink-0 items-center justify-between bg-[#FAF9F6] px-6 pt-6 pb-4 border-b border-[#E2DED8]">
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF6F2] border border-[#EFE7DE] text-[#984B29]">
-            <MapPin size={18} strokeWidth={1.75} />
+          <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#EEF4EA] border border-[#1C3A13]/15 text-[#1C3A13]">
+            <MapPin size={18} strokeWidth={1.75} aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-[17px] font-[500] text-[#2D1F18] tracking-tight">Delivery Address</h2>
-            <p className="text-xs text-[#7A6E65] mt-0.5">Enter your delivery address</p>
+            <h2 className="text-[17px] font-semibold text-[#181C1A] tracking-tight">Delivery Address</h2>
+            <p className="text-xs text-[#5A615D] mt-0.5">Enter your delivery address</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close delivery flyout"
-          className="w-9 h-9 rounded-full bg-[#EFE7DE] hover:bg-[#E2D9CF] flex items-center justify-center text-[#7A6E65] transition-colors cursor-pointer shrink-0"
+          className="w-11 h-11 rounded-[8px] border border-[#D4D4D4] bg-white [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] flex items-center justify-center text-[#5A615D] active:scale-95 transition-[border-color,color,transform] duration-150 cursor-pointer shrink-0 touch-manipulation"
         >
-          <X size={16} strokeWidth={1.75} />
+          <X size={18} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
 
@@ -716,22 +717,21 @@ function FlyoutContent({
       </div>
 
       {/* ── Footer (Sticky Save Button) ── */}
-      <div className="shrink-0 bg-[#FAF6F2] border-t border-[#EFE7DE] px-6 pt-4 pb-6">
+      <div className="shrink-0 bg-[#FAF9F6] border-t border-[#E2DED8] px-6 pt-4 pb-6">
         <button
           type="button"
           onClick={handleSave}
-          className={`w-full h-[52px] rounded-full font-[500] text-sm tracking-wide transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer shadow-[0_4px_14px_rgba(27,54,27,0.18)] ${
-            saveSuccess
-              ? 'bg-emerald-600 text-white'
-              : isFormValid
-                ? 'bg-[#1B361B] hover:bg-[#254825] text-white active:scale-[0.99]'
-                : 'bg-[#1B361B]/50 text-white/70 cursor-not-allowed'
+          disabled={!isFormValid && !saveSuccess}
+          data-enter="left"
+          {...directionalPillHandlers}
+          className={`minsah-pill-slide w-full h-12 min-h-[48px] font-medium text-[15px] tracking-tight flex items-center justify-center gap-2 cursor-pointer shadow-[0_6px_18px_rgba(28,58,19,0.22)] ${
+            saveSuccess ? '!bg-[#0F2409]' : ''
           }`}
         >
           {saveSuccess ? (
-            <><Check size={16} /> Address Saved!</>
+            <><Check size={16} aria-hidden="true" /> <span>Address Saved!</span></>
           ) : (
-            <><MapPin size={15} /> Save Delivery Address</>
+            <><MapPin size={15} aria-hidden="true" /> <span>Save Delivery Address</span></>
           )}
         </button>
       </div>
@@ -779,16 +779,17 @@ function DropdownPopup({
           <p className="py-4 text-center text-[#7A6E65]">{emptyMsg}</p>
         ) : (
           items.map(item => (
-            <div
+            <button
+              type="button"
               key={item.id}
               onClick={() => onSelect(String(item.id))}
-              className={`flex items-center justify-between rounded-xl px-3 py-2 cursor-pointer transition ${
-                selectedId === item.id ? 'bg-[#FAF6F2] font-bold text-[#984B29]' : 'hover:bg-gray-50 text-[#2D1F18]'
+              className={`w-full min-h-11 sm:min-h-9 flex items-center justify-between rounded-[6px] px-3 py-2 text-left cursor-pointer transition-colors duration-150 touch-manipulation ${
+                selectedId === item.id ? 'bg-[#EEF4EA] font-semibold text-[#1C3A13]' : '[@media(hover:hover)]:hover:bg-[#F4F3EF] text-[#181C1A]'
               }`}
             >
               <span>{item.name}</span>
-              {selectedId === item.id && <Check size={13} />}
-            </div>
+              {selectedId === item.id && <Check size={13} className="text-[#1C3A13]" aria-hidden="true" />}
+            </button>
           ))
         )}
       </div>
@@ -831,23 +832,24 @@ function AreaDropdownPopup({
           <p className="py-4 text-center text-[#7A6E65]">No area found</p>
         ) : (
           areas.map(area => (
-            <div
+            <button
+              type="button"
               key={area.id}
               onClick={() => onSelect(String(area.id))}
-              className={`flex items-center justify-between rounded-xl px-3 py-2 cursor-pointer transition ${
-                selectedId === area.id ? 'bg-[#FAF6F2] font-bold text-[#984B29]' : 'hover:bg-gray-50 text-[#2D1F18]'
+              className={`w-full min-h-11 sm:min-h-9 flex items-center justify-between rounded-[6px] px-3 py-2 text-left cursor-pointer transition-colors duration-150 touch-manipulation ${
+                selectedId === area.id ? 'bg-[#EEF4EA] font-semibold text-[#1C3A13]' : '[@media(hover:hover)]:hover:bg-[#F4F3EF] text-[#181C1A]'
               }`}
             >
               <span className="truncate">{area.name}</span>
               <div className="flex items-center gap-1.5 shrink-0 ml-2">
                 {!area.homeDeliveryAvailable && (
-                  <span className="text-[10px] text-amber-600 bg-amber-50 rounded-full px-1.5 py-0.5 border border-amber-200 whitespace-nowrap">
+                  <span className="text-[10px] text-amber-700 bg-amber-50 rounded-full px-1.5 py-0.5 border border-amber-200 whitespace-nowrap">
                     Pickup only
                   </span>
                 )}
-                {selectedId === area.id && <Check size={13} className="text-[#984B29]" />}
+                {selectedId === area.id && <Check size={13} className="text-[#1C3A13]" aria-hidden="true" />}
               </div>
-            </div>
+            </button>
           ))
         )}
       </div>

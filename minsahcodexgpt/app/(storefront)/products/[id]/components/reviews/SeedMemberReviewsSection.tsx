@@ -311,9 +311,9 @@ export function SeedMemberReviewsSection({
             <button
               type="button"
               onClick={() => setIsWriteModalOpen(true)}
-              className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-[#1c3a13]/30 bg-white hover:bg-[#1c3a13] text-[#1c3a13] hover:text-white px-5 text-sm font-semibold shadow-2xs transition-all"
+              className="minsah-btn-slide inline-flex h-11 min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-[8px] px-5 text-sm font-medium shadow-2xs cursor-pointer"
             >
-              Write the First Review
+              <span>Write the First Review</span>
             </button>
           </div>
         ) : (

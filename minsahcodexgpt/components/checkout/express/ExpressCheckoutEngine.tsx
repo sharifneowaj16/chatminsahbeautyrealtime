@@ -25,6 +25,7 @@ import {
   trackAddShippingInfo,
   trackInitiateCheckout,
 } from '@/lib/tracking/ecommerce';
+import { directionalPillHandlers } from '@/lib/ui/directional-pill';
 import {
   capturePostHogException,
   getPostHogBrowserIdentity,
@@ -1475,7 +1476,7 @@ export default function ExpressCheckoutEngine({
                   setValidatedCouponRule(null);
                   setCouponError(null);
                 }}
-                className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-[#8B261D] hover:bg-rose-50"
+                className="min-h-11 sm:min-h-8 shrink-0 whitespace-nowrap rounded-[6px] px-2.5 text-xs font-semibold text-[#C81E1E] [@media(hover:hover)]:hover:bg-[#FDF0F0] transition-colors duration-150 touch-manipulation"
               >
                 {t.promoRemove}
               </button>
@@ -1497,13 +1498,13 @@ export default function ExpressCheckoutEngine({
                     }
                   }}
                   placeholder={t.promoPlaceholder}
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-[#E2DED8] bg-[#fcfcf7] px-3.5 text-base font-semibold uppercase tracking-wide text-[#062402] outline-none transition focus:border-[#1c3a13] focus:bg-white"
+                  className="h-11 min-w-0 flex-1 rounded-[6px] border border-[#D4D4D4] bg-white px-3.5 text-base font-medium uppercase tracking-wide text-[#062402] outline-none transition-[border-color] duration-150 focus:border-[#1c3a13]"
                 />
                 <button
                   type="button"
                   onClick={() => void handleApplyExpressCoupon()}
                   disabled={!couponInput.trim() || couponValidating}
-                  className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-xl border border-[#1c3a13] bg-white px-4 text-sm font-semibold text-[#1c3a13] transition-colors hover:bg-[#1c3a13] hover:text-white disabled:opacity-40"
+                  className="inline-flex h-11 min-h-11 shrink-0 whitespace-nowrap items-center justify-center rounded-[6px] border border-[#D4D4D4] bg-white px-4 text-sm font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[border-color,color,transform] duration-150 [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:border-[#E2DED8] disabled:shadow-none touch-manipulation"
                 >
                   {couponValidating ? '...' : t.promoApply}
                 </button>
@@ -1515,7 +1516,7 @@ export default function ExpressCheckoutEngine({
                       key={c.code}
                       type="button"
                       onClick={() => handleApplyExpressCoupon(c.code)}
-                      className="inline-flex h-8 shrink-0 whitespace-nowrap items-center rounded-full border border-dashed border-[#1c3a13]/35 bg-[#F2F6F0] px-3 text-xs font-semibold text-[#1c3a13] hover:bg-[#1c3a13] hover:text-white transition-colors"
+                      className="inline-flex min-h-11 sm:min-h-8 shrink-0 whitespace-nowrap items-center rounded-full border border-dashed border-[#1c3a13]/35 bg-[#EEF4EA] px-3.5 text-xs font-semibold text-[#1c3a13] [@media(hover:hover)]:hover:bg-[#1c3a13] [@media(hover:hover)]:hover:text-white active:scale-[0.98] transition-[background-color,color,transform] duration-150 touch-manipulation"
                     >
                       {c.code}
                     </button>
@@ -1571,12 +1572,14 @@ export default function ExpressCheckoutEngine({
         </div>
       )}
 
-      {/* Primary Submit CTA */}
+      {/* Primary Submit CTA (Solid #1C3A13 Pill + 4-Dir 260ms Slide) */}
       <button
         type="button"
         disabled={submitting || itemsInvalid}
         onClick={() => void submitExpressOrder()}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-3.5 sm:px-5 py-2.5 text-[14px] sm:text-[15px] font-semibold leading-tight text-center text-white shadow-[0_6px_20px_rgba(28,58,19,0.20)] transition-all hover:bg-[#122A16] active:scale-[0.99] touch-manipulation disabled:cursor-not-allowed disabled:opacity-50"
+        data-enter="left"
+        {...directionalPillHandlers}
+        className="minsah-pill-slide flex min-h-12 w-full items-center justify-center gap-2 px-5 py-2.5 text-[15px] font-medium leading-tight text-center shadow-[0_6px_20px_rgba(28,58,19,0.22)]"
       >
         {submitting ? (
           <>

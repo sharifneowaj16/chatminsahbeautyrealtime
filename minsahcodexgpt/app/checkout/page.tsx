@@ -1305,7 +1305,7 @@ function CheckoutContent() {
     return (
       <div className="min-h-screen bg-[#FAF6F2] px-4 py-12 text-[#2D1F18]">
         <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center rounded-3xl bg-white p-8 text-center shadow-sm border border-[#EFE7DE]">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#FAF6F2] text-[#984B29]">
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#EEF4EA] text-[#1C3A13]">
             <ShoppingBag size={36} aria-hidden="true" />
           </div>
           <h1 className="mt-6 text-2xl font-bold text-[#2D1F18]">Your Cart is Empty</h1>
@@ -1314,7 +1314,7 @@ function CheckoutContent() {
           </p>
           <Link
             href="/shop"
-            className="mt-6 inline-flex w-full items-center justify-center rounded-2xl bg-[#984B29] px-6 py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#7E3D20] transition-colors"
+            className="mt-6 inline-flex h-12 min-h-[48px] w-full items-center justify-center rounded-[8px] border border-[#D4D4D4] bg-white px-6 text-base font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[border-color,color,background-color,transform] duration-150 [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] touch-manipulation"
           >
             Continue Shopping
           </Link>
@@ -1332,7 +1332,7 @@ function CheckoutContent() {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <Link
             href="/shop"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-[#7A6E65] hover:text-[#984B29] transition-colors"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[6px] px-2 text-sm font-medium text-[#5A615D] [@media(hover:hover)]:hover:text-[#1C3A13] transition-colors duration-150 touch-manipulation"
           >
             <ArrowLeft size={18} aria-hidden="true" />
             <span className="hidden sm:inline">Continue Shopping</span>
@@ -1944,7 +1944,7 @@ function CheckoutContent() {
               className="rounded-3xl border border-[#EFE7DE] bg-white p-6 shadow-sm sm:p-8"
             >
               <div className="flex items-center gap-3 border-b border-[#F4EFEA] pb-4">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAF6F2] text-[#984B29] font-bold text-sm">
+                <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#EEF4EA] text-[#1C3A13] font-bold text-sm">
                   2
                 </div>
                 <div>
@@ -1965,7 +1965,8 @@ function CheckoutContent() {
                 {paymentMethods.map((method) => {
                   const isSelected = selectedPaymentMethod?.id === method.id;
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={method.id}
                       role="radio"
                       aria-checked={isSelected}
@@ -1974,26 +1975,26 @@ function CheckoutContent() {
                         setSelectedPaymentMethod(method);
                         trackPaymentInfoOnce(method);
                       }}
-                      className={`cursor-pointer rounded-2xl border p-4 transition-all duration-250 ease-[cubic-bezier(0.4,0,0.2,1)] ${
+                      className={`w-full min-h-[52px] text-left cursor-pointer rounded-[8px] border-[1.5px] p-4 transition-[border-color,background-color,box-shadow,transform] duration-150 active:scale-[0.99] touch-manipulation ${
                         isSelected
-                          ? "border-[#984B29] bg-[#FAF6F2]"
-                          : "border-[#E2D9CF] bg-white hover:border-[#984B29]/50 hover:bg-[#FDFBF9]"
+                          ? "border-[#1C3A13] bg-[#EEF4EA]"
+                          : "border-[#D4D4D4] bg-white [@media(hover:hover)]:hover:border-[#1C3A13]/60 [@media(hover:hover)]:hover:bg-[#FAF9F6]"
                       }`}
                     >
                       <div className="flex items-start gap-3">
                         <div
-                          className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-all duration-200 ${
+                          className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border transition-[border-color,background-color] duration-150 ${
                             isSelected
-                              ? "border-[#984B29] bg-[#984B29] text-white"
+                              ? "border-[#1C3A13] bg-[#1C3A13] text-white"
                               : "border-[#B0A59A] bg-white"
                           }`}
                         >
-                          {isSelected && <Check size={12} strokeWidth={3} />}
+                          {isSelected && <Check size={12} strokeWidth={3} aria-hidden="true" />}
                         </div>
 
                         <div className="flex-1">
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-sm text-[#2D1F18]">
+                            <span className="font-semibold text-sm text-[#181C1A]">
                               {method.name}
                             </span>
                             {method.icon?.startsWith("/") ? (
@@ -2006,14 +2007,14 @@ function CheckoutContent() {
                               />
                             ) : null}
                           </div>
-                          <p className="mt-1 text-xs text-[#7A6E65]">
+                          <p className="mt-1 text-xs text-[#5A615D]">
                             {method.type === "cod"
                               ? "Cash on Delivery (Pay when you receive)"
                               : `Instant online payment with ${method.name}`}
                           </p>
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -2070,41 +2071,41 @@ function CheckoutContent() {
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between pt-1">
-                        {/* Quantity adjuster */}
-                        <div className="flex items-center rounded-lg border border-[#E8E0D5] bg-[#FDFBF9]">
+                      <div className="flex items-center justify-between pt-1.5">
+                        {/* Quantity adjuster (44x44px Vercel touch target) */}
+                        <div className="flex items-center overflow-hidden rounded-[8px] border border-[#D4D4D4] bg-white">
                           <button
                             type="button"
                             onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
-                            className="flex h-9 w-9 items-center justify-center text-[#7A6E65] hover:text-[#2D1F18] active:scale-95 transition-transform cursor-pointer"
-                            aria-label="Decrease quantity"
+                            className="flex h-11 w-11 items-center justify-center text-[#181C1A] [@media(hover:hover)]:hover:bg-[#1C3A13]/[0.06] active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer touch-manipulation"
+                            aria-label={`Decrease quantity for ${item.name}`}
                           >
-                            <Minus size={11} />
+                            <Minus size={14} aria-hidden="true" />
                           </button>
-                          <span className="px-2 font-bold text-xs text-[#2D1F18]">
+                          <span className="min-w-[32px] text-center font-semibold text-sm tabular-nums text-[#181C1A]">
                             {item.quantity}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
-                            className="flex h-9 w-9 items-center justify-center text-[#7A6E65] hover:text-[#2D1F18] active:scale-95 transition-transform cursor-pointer"
-                            aria-label="Increase quantity"
+                            className="flex h-11 w-11 items-center justify-center text-[#181C1A] [@media(hover:hover)]:hover:bg-[#1C3A13]/[0.06] active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer touch-manipulation"
+                            aria-label={`Increase quantity for ${item.name}`}
                           >
-                            <Plus size={11} />
+                            <Plus size={14} aria-hidden="true" />
                           </button>
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-xs text-[#984B29] font-price">
+                          <span className="font-bold text-xs tabular-nums text-[#1C3A13] font-price">
                             {formatPrice(item.price * item.quantity)}
                           </span>
                           <button
                             type="button"
                             onClick={() => removeItem(item.id)}
-                            className="flex h-9 w-9 items-center justify-center rounded-lg text-[#A3978C] hover:bg-rose-50 hover:text-[#8B261D] transition-colors cursor-pointer"
-                            aria-label="Remove item"
+                            className="flex h-11 w-11 items-center justify-center rounded-[8px] border border-[#D4D4D4] bg-white text-[#5A615D] [@media(hover:hover)]:hover:border-[#C81E1E] [@media(hover:hover)]:hover:bg-[#FDF0F0] [@media(hover:hover)]:hover:text-[#C81E1E] active:scale-95 transition-[border-color,background-color,color,transform] duration-150 cursor-pointer touch-manipulation"
+                            aria-label={`Remove ${item.name} from cart`}
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={16} aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -2138,7 +2139,7 @@ function CheckoutContent() {
                           removePromoCode();
                           setPromoInput("");
                         }}
-                        className="text-[11px] font-bold text-[#8B261D] hover:underline"
+                        className="inline-flex min-h-11 sm:min-h-8 items-center rounded-[6px] px-2 text-xs font-semibold text-[#C81E1E] [@media(hover:hover)]:hover:bg-[#FDF0F0] transition-colors duration-150 touch-manipulation"
                       >
                         Remove
                       </button>
@@ -2150,14 +2151,15 @@ function CheckoutContent() {
                         value={promoInput}
                         onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                         placeholder="Promo / coupon code"
-                        className="flex-1 rounded-xl border border-[#E2D9CF] bg-[#FDFBF9] px-3 py-2 text-base sm:text-xs font-medium uppercase tracking-wide text-[#2D1F18] outline-none focus:border-[#984B29]"
+                        className="h-11 flex-1 rounded-[6px] border border-[#D4D4D4] bg-white px-3 text-base sm:text-sm font-medium uppercase tracking-wide text-[#181C1A] outline-none focus:border-[#1C3A13]"
                       />
                       <button
                         type="button"
+                        disabled={!promoInput.trim()}
                         onClick={() => {
                           if (promoInput.trim()) applyPromoCode(promoInput.trim());
                         }}
-                        className="rounded-xl border border-[#984B29] px-3.5 py-2 text-xs font-bold text-[#984B29] hover:bg-[#984B29] hover:text-white transition-colors"
+                        className="inline-flex h-11 min-h-11 shrink-0 items-center justify-center rounded-[6px] border border-[#D4D4D4] bg-white px-4 text-sm font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[border-color,color,background-color,transform] duration-150 [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:border-[#E2DED8] disabled:shadow-none touch-manipulation"
                       >
                         Apply
                       </button>
@@ -2213,9 +2215,9 @@ function CheckoutContent() {
                   </p>
                 ) : null}
 
-                <div className="flex justify-between border-t border-[#F4EFEA] pt-3 text-sm font-bold text-[#2D1F18]">
+                <div className="flex justify-between border-t border-[#F4EFEA] pt-3 text-sm font-bold text-[#181C1A]">
                   <span>Total</span>
-                  <span className="text-base text-[#984B29] font-price font-bold">{formatPrice(finalTotal)}</span>
+                  <span className="text-base text-[#1C3A13] font-price font-bold tabular-nums">{formatPrice(finalTotal)}</span>
                 </div>
               </div>
 
@@ -2226,15 +2228,16 @@ function CheckoutContent() {
                 </div>
               )}
 
-              {/* Desktop Place Order Button */}
+              {/* Desktop Place Order Button (Solid #1C3A13 Pill + 4-Dir 260ms Slide) */}
               <div className="mt-5 hidden lg:block">
                 <Button
                   type="button"
-                  variant="primary"
+                  variant="checkout-pill"
+                  size="lg"
                   fullWidth
                   onClick={handlePlaceOrder}
                   disabled={placeOrderDisabled}
-                  className="rounded-2xl bg-[#984B29] py-4 text-sm font-bold text-white shadow-md hover:bg-[#7E3D20] disabled:opacity-50 transition-all"
+                  className="text-base font-medium"
                 >
                   {isPlacingOrder ? (
                     <span className="flex items-center justify-center gap-2">
@@ -2243,14 +2246,14 @@ function CheckoutContent() {
                     </span>
                   ) : (
                     <span className="flex items-center justify-center gap-2">
-                      <Lock size={15} />
+                      <Lock size={15} aria-hidden="true" />
                       {orderButtonLabel}
                     </span>
                   )}
                 </Button>
 
-                <p className="mt-3 text-center text-[11px] text-[#A3978C] flex items-center justify-center gap-1.5">
-                  <ShieldCheck size={14} className="text-[#15803D]" /> 100% Authentic Korean Beauty Products
+                <p className="mt-3 text-center text-[11px] text-[#5A615D] flex items-center justify-center gap-1.5">
+                  <ShieldCheck size={14} className="text-[#1C3A13]" aria-hidden="true" /> 100% Authentic Korean Beauty Products
                 </p>
               </div>
             </aside>
@@ -2259,19 +2262,20 @@ function CheckoutContent() {
       </main>
 
       {/* Mobile Slim Sticky Bottom Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#EFE7DE] bg-white/95 backdrop-blur-md p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden">
+      <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-[#E2DED8] bg-white/95 backdrop-blur-md p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold text-[#7A6E65] uppercase tracking-wider">Total</p>
-            <p className="text-lg font-black text-[#984B29]">{formatPrice(finalTotal)}</p>
+            <p className="text-[11px] font-semibold text-[#5A615D] uppercase tracking-wider">Total</p>
+            <p className="text-lg font-black tabular-nums text-[#1C3A13]">{formatPrice(finalTotal)}</p>
           </div>
 
           <Button
             type="button"
-            variant="primary"
+            variant="checkout-pill"
+            size="lg"
             onClick={handlePlaceOrder}
             disabled={placeOrderDisabled}
-            className="flex-1 min-w-0 rounded-2xl bg-[#984B29] px-3 py-3.5 text-xs sm:text-sm font-bold leading-tight text-white shadow-md hover:bg-[#7E3D20] touch-manipulation disabled:opacity-50"
+            className="flex-1 min-w-0 px-4 text-sm font-medium leading-tight"
           >
             {isPlacingOrder ? (
               <span className="flex items-center justify-center gap-2">
@@ -2280,7 +2284,7 @@ function CheckoutContent() {
               </span>
             ) : (
               <span className="flex items-center justify-center gap-1.5">
-                {orderButtonLabel} <ChevronRight size={16} />
+                {orderButtonLabel} <ChevronRight size={16} aria-hidden="true" />
               </span>
             )}
           </Button>

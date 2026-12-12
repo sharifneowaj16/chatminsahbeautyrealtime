@@ -66,14 +66,14 @@ export function PromoInputBar({ onApply, disabled }: PromoInputBarProps) {
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="Enter promo code"
             disabled={disabled}
-            className="h-11 w-full min-w-0 pl-10 pr-20 rounded-xl bg-[#faf9f6] text-[#062402] placeholder:text-[#5A615D]/60 text-base font-semibold uppercase tracking-wider border border-[#E2DED8] focus:outline-none focus:border-[#1c3a13] focus:ring-2 focus:ring-[#1c3a13]/15 transition-all"
+            className="h-11 w-full min-w-0 pl-10 pr-20 rounded-[6px] bg-white text-[#181C1A] placeholder:text-[#5A615D]/60 text-base font-medium uppercase tracking-wider border border-[#D4D4D4] focus:outline-none focus:border-[#1c3a13] transition-[border-color] duration-150"
           />
           <button
             type="button"
             onClick={handlePaste}
-            className="absolute right-1.5 inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[#EAF7D8] px-2.5 text-xs font-semibold text-[#1c3a13] hover:bg-[#ccee9b] active:scale-95 transition-all"
+            className="absolute right-1.5 inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1 rounded-[6px] bg-[#EEF4EA] px-2.5 text-xs font-medium text-[#1c3a13] [@media(hover:hover)]:hover:bg-[#d8e8d0] active:scale-95 transition-[background-color,transform] duration-150 touch-manipulation"
           >
-            <Clipboard className="w-3 h-3" />
+            <Clipboard className="w-3 h-3" aria-hidden="true" />
             <span>Paste</span>
           </button>
         </div>
@@ -81,10 +81,10 @@ export function PromoInputBar({ onApply, disabled }: PromoInputBarProps) {
         <button
           type="submit"
           disabled={disabled || !code.trim()}
-          className="inline-flex h-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#1c3a13] px-4 text-sm font-semibold text-[#faf9f6] hover:bg-[#122A16] disabled:opacity-50 active:scale-95 shadow-sm transition-all"
+          className="inline-flex h-11 min-h-11 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-[6px] border border-[#D4D4D4] bg-white px-4 text-sm font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:border-[#E2DED8] disabled:shadow-none active:scale-[0.98] transition-[border-color,color,transform] duration-150 touch-manipulation"
         >
           <span>Apply</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
     </form>

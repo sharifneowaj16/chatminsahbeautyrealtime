@@ -248,7 +248,7 @@ export default function SiteHeader() {
               <Link
                 href="/"
                 data-mobile-hidden={!mobileHeader.showLogo ? 'true' : undefined}
-                className={`brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#062402] rounded-lg ${!mobileHeader.showLogo ? 'hidden md:inline-flex' : ''}`}
+                className={`brand minsah-focus-inverse rounded-lg touch-manipulation ${!mobileHeader.showLogo ? 'hidden md:inline-flex' : ''}`}
                 aria-label="Minsah Beauty home"
                 onClick={closeMenu}
               >
@@ -280,7 +280,7 @@ export default function SiteHeader() {
               <button
                 ref={deliveryBtnRef}
                 data-mobile-hidden={!mobileHeader.showDeliverTo ? 'true' : undefined}
-                className={`mobile-deliver-chip focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#062402] ${!mobileHeader.showDeliverTo ? 'hidden md:inline-flex' : ''}`}
+                className={`mobile-deliver-chip minsah-focus-inverse touch-manipulation ${!mobileHeader.showDeliverTo ? 'hidden md:inline-flex' : ''}`}
                 type="button"
                 aria-label={`Deliver to ${deliveryDisplayCity}, change location`}
                 aria-expanded={deliveryOpen}
@@ -333,7 +333,7 @@ export default function SiteHeader() {
                   <button
                     type="button"
                     onClick={() => setMobileSearchOpen(true)}
-                    className="mobile-search-trigger-btn w-full !h-[38px] !min-h-[38px] !px-3 !py-0"
+                    className="mobile-search-trigger-btn minsah-focus-inverse w-full !h-11 !min-h-[44px] !px-3 !py-0 touch-manipulation"
                     aria-label="Search 100% genuine products"
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -370,7 +370,7 @@ export default function SiteHeader() {
               {/* Wishlist Link (Desktop & Tablet, plus mobile if toggled) */}
               <Link
                 data-mobile-hidden={!mobileHeader.showWishlist ? 'true' : undefined}
-                className={`header-control icon-control wishlist relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#062402] ${
+                className={`header-control icon-control wishlist minsah-focus-inverse relative touch-manipulation ${
                   mobileHeader.showWishlist ? 'inline-flex' : 'hidden md:inline-flex'
                 }`}
                 href="/wishlist"
@@ -378,7 +378,7 @@ export default function SiteHeader() {
               >
                 <HeartLineIcon size={19} className="text-[#EAF7D8]" />
                 {wishlistCount > 0 && (
-                  <span className="wishlist-badge">
+                  <span className="wishlist-badge tabular-nums">
                     {wishlistCount > 99 ? '99+' : wishlistCount}
                   </span>
                 )}
@@ -387,7 +387,7 @@ export default function SiteHeader() {
               {/* Cart Drawer Trigger Button */}
               <button
                 data-mobile-hidden={!mobileHeader.showCart ? 'true' : undefined}
-                className={`header-control cart relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#062402] ${
+                className={`header-control cart minsah-focus-inverse relative touch-manipulation ${
                   !mobileHeader.showCart ? 'hidden md:inline-flex' : ''
                 }`}
                 type="button"
@@ -396,7 +396,7 @@ export default function SiteHeader() {
               >
                 <ShoppingBag4LineIcon size={19} className="accent-icon text-[#D4F6A2]" />
                 {itemCount > 0 && (
-                  <span className="cart-badge">
+                  <span className="cart-badge tabular-nums">
                     {itemCount > 99 ? '99+' : itemCount}
                   </span>
                 )}
@@ -406,7 +406,7 @@ export default function SiteHeader() {
               {!loading && user ? (
                 <Link
                   data-mobile-hidden={!mobileHeader.showAccount ? 'true' : undefined}
-                  className={`header-control vip-profile-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#062402] ${
+                  className={`header-control vip-profile-pill minsah-focus-inverse touch-manipulation ${
                     mobileHeader.showAccount ? 'inline-flex' : 'hidden sm:inline-flex'
                   } max-sm:w-11 max-sm:h-11 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:p-0 max-sm:justify-center items-center gap-1.5`}
                   href="/account"
@@ -422,7 +422,7 @@ export default function SiteHeader() {
                   type="button"
                   data-mobile-hidden={!mobileHeader.showAccount ? 'true' : undefined}
                   onClick={() => openGlobalAuthModal({ mode: 'signin' })}
-                  className={`header-control signin focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] focus-visible:ring-offset-2 focus-visible:ring-offset-[#062402] ${
+                  className={`header-control signin minsah-focus-inverse touch-manipulation ${
                     mobileHeader.showAccount ? 'inline-flex' : 'hidden sm:inline-flex'
                   } max-sm:w-11 max-sm:h-11 max-sm:min-w-[44px] max-sm:min-h-[44px] max-sm:p-0 max-sm:justify-center items-center gap-1.5`}
                   aria-label="Sign in to your account with Phone OTP"
@@ -435,7 +435,7 @@ export default function SiteHeader() {
               {/* Mobile / Tablet Nav Drawer Trigger */}
               <button
                 data-mobile-hidden={!mobileHeader.showMenu ? 'true' : undefined}
-                className={`header-control icon-control menu-btn ${
+                className={`header-control icon-control menu-btn minsah-focus-inverse touch-manipulation ${
                   !mobileHeader.showMenu ? 'hidden' : ''
                 }`}
                 type="button"
@@ -470,7 +470,7 @@ export default function SiteHeader() {
                 <button
                   type="button"
                   onClick={() => setMobileSearchOpen(true)}
-                  className="mobile-search-trigger-btn w-full"
+                  className="mobile-search-trigger-btn minsah-focus-inverse w-full !min-h-[44px] touch-manipulation"
                   aria-label="Search 100% genuine products"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">

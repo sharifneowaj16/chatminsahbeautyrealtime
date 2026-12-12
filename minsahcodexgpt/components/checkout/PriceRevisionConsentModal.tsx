@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ShoppingBag, X } from "lucide-react";
 import { formatPrice } from "@/utils/currency";
+import { directionalPillHandlers } from "@/lib/ui/directional-pill";
 
 export interface PriceChangeItem {
   productId: string;
@@ -186,13 +187,15 @@ export function PriceRevisionConsentModal({
             type="button"
             disabled={isSubmitting}
             onClick={() => onAccept(priceQuoteToken)}
-            className="w-full bg-[#1B361B] hover:bg-[#142814] active:scale-[0.99] text-white py-3.5 px-4 rounded-xl font-bold text-[14px] flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all touch-manipulation disabled:opacity-50"
+            data-enter="left"
+            {...directionalPillHandlers}
+            className="minsah-pill-slide w-full h-12 min-h-[48px] px-5 font-medium text-[15px] flex items-center justify-center gap-2 shadow-[0_6px_18px_rgba(28,58,19,0.22)] cursor-pointer"
           >
             {isSubmitting ? (
               <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
               <>
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>সংশোধিত মূল্যে অর্ডার নিশ্চিত করুন</span>
               </>
             )}
@@ -202,9 +205,9 @@ export function PriceRevisionConsentModal({
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
-            className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-3 px-4 rounded-xl font-semibold text-[14px] flex items-center justify-center gap-2 transition-colors touch-manipulation disabled:opacity-50"
+            className="w-full h-11 min-h-11 rounded-[8px] border border-[#D4D4D4] bg-white [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] text-[#171717] px-4 font-medium text-sm flex items-center justify-center gap-2 shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:scale-[0.98] transition-[border-color,color,transform] duration-150 touch-manipulation disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:shadow-none cursor-pointer"
           >
-            <ShoppingBag className="w-4 h-4" />
+            <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>কার্টে ফিরে গিয়ে রিভিউ করুন</span>
           </button>
         </div>

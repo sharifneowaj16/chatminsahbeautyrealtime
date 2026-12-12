@@ -199,7 +199,7 @@ function TrackPageContent() {
           </Link>
           <Link
             href="/shop"
-            className="text-sm text-minsah-action-primary hover:text-minsah-action-primary font-medium"
+            className="inline-flex min-h-11 items-center rounded-[6px] px-2 text-sm text-[#1C3A13] [@media(hover:hover)]:hover:underline font-medium touch-manipulation"
           >
             Continue Shopping →
           </Link>
@@ -209,8 +209,8 @@ function TrackPageContent() {
       <div className="max-w-2xl mx-auto px-4 py-12">
         {/* Hero */}
         <div className="text-center mb-10">
-          <div className="w-16 h-16 bg-minsah-action-primary rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-xl shadow-orange-950/10">
-            <Truck className="w-8 h-8 text-white" />
+          <div className="w-16 h-16 bg-[#1C3A13] rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-[#1C3A13]/15">
+            <Truck className="w-8 h-8 text-white" aria-hidden="true" />
           </div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Track Your Order</h1>
           <p className="text-gray-500">
@@ -220,16 +220,16 @@ function TrackPageContent() {
 
         {/* Search card */}
         <div className="bg-white rounded-2xl shadow-lg shadow-gray-100 border border-gray-100 p-6 mb-6">
-          {/* Mode toggle */}
-          <div className="flex rounded-xl bg-gray-100 p-1 mb-5">
+          {/* Mode toggle (Concentric r8 > r6, 44px touch target) */}
+          <div className="flex rounded-[8px] bg-[#F2F2F2] p-1 mb-5">
             <Button
               type="button"
               variant="ghost"
               onClick={() => { setMode('order'); setResult(null); setError(null); }}
-              className={`flex-1 rounded-lg py-2 text-sm ${
+              className={`flex-1 rounded-[6px] text-sm ${
                 mode === 'order'
-                  ? 'bg-white text-minsah-action-primary shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-white text-[#1C3A13] shadow-2xs font-semibold'
+                  : 'text-[#5A615D]'
               }`}
             >
               Order Number
@@ -238,10 +238,10 @@ function TrackPageContent() {
               type="button"
               variant="ghost"
               onClick={() => { setMode('code'); setResult(null); setError(null); }}
-              className={`flex-1 rounded-lg py-2 text-sm ${
+              className={`flex-1 rounded-[6px] text-sm ${
                 mode === 'code'
-                  ? 'bg-white text-minsah-action-primary shadow-sm'
-                  : 'text-gray-500 hover:text-gray-700'
+                  ? 'bg-white text-[#1C3A13] shadow-2xs font-semibold'
+                  : 'text-[#5A615D]'
               }`}
             >
               Tracking Code
@@ -292,10 +292,11 @@ function TrackPageContent() {
           <Button
             type="button"
             variant="primary"
+            size="lg"
             fullWidth
             onClick={doTrack}
             disabled={loading}
-            className="mt-5 bg-minsah-action-primary py-3.5 shadow-lg shadow-orange-950/10 hover:bg-minsah-action-primary-hover"
+            className="mt-5 shadow-md shadow-[#1C3A13]/15"
           >
             {loading ? (
               <>

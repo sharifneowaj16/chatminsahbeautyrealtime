@@ -267,32 +267,32 @@ export default async function FlashSalePage({ searchParams }: FlashSalePageProps
   return (
     <>
       <div className="min-h-screen bg-minsah-light pb-24">
-        <section className="relative overflow-hidden bg-gradient-to-br from-orange-50 via-amber-50 to-white px-4 py-10">
+        <section className="relative overflow-hidden bg-gradient-to-br from-[#EEF4EA] via-[#F5F9F2] to-white px-4 py-10">
           <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-[1.1fr,0.9fr] md:items-center">
             <div>
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-orange-700 shadow-sm">
-                <Flame size={15} /> Active flash sale
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white border border-[#1C3A13]/15 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-[#1C3A13] shadow-2xs">
+                <Flame size={15} aria-hidden="true" /> Active flash sale
               </div>
-              <h1 className="max-w-2xl text-3xl font-black leading-tight text-minsah-dark sm:text-4xl lg:text-5xl">
+              <h1 className="max-w-2xl text-3xl font-black leading-tight text-[#181C1A] sm:text-4xl lg:text-5xl">
                 Limited-time beauty deals that are actually active now.
               </h1>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-minsah-secondary sm:text-base">
+              <p className="mt-4 max-w-xl text-sm leading-6 text-[#5A615D] sm:text-base">
                 Only products with real flash sale eligibility and valid offer dates appear here. Expired deals are hidden automatically.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="#deals" className="inline-flex items-center gap-2 rounded-full bg-minsah-primary px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-minsah-dark">
-                  Shop deals <ChevronRight size={17} />
+                <Link href="#deals" className="inline-flex h-12 min-h-[48px] items-center gap-2 rounded-[8px] bg-[#1C3A13] px-6 text-base font-medium text-white shadow-sm transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] touch-manipulation">
+                  <span>Shop Deals</span> <ChevronRight size={17} aria-hidden="true" />
                 </Link>
-                <Link href="/shop" className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-minsah-dark shadow-sm ring-1 ring-stone-200 transition hover:ring-minsah-primary">
-                  Browse all products
+                <Link href="/shop" className="inline-flex h-12 min-h-[48px] items-center gap-2 rounded-[8px] border border-[#D4D4D4] bg-white px-6 text-base font-medium text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-[border-color,color,transform] duration-150 [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13] active:scale-[0.98] touch-manipulation">
+                  Browse All Products
                 </Link>
               </div>
             </div>
 
-            <div className="rounded-[2rem] border border-white/70 bg-white/85 p-5 shadow-xl shadow-orange-200/30 backdrop-blur">
-              <div className="flex items-center gap-3 text-minsah-dark">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
-                  <TimerReset size={24} />
+            <div className="rounded-[2rem] border border-[#E2DED8] bg-white/90 p-5 shadow-lg shadow-[#1C3A13]/8 backdrop-blur">
+              <div className="flex items-center gap-3 text-[#181C1A]">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF4EA] text-[#1C3A13]">
+                  <TimerReset size={24} aria-hidden="true" />
                 </span>
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wide text-minsah-secondary">Nearest offer ends</p>
@@ -349,7 +349,7 @@ export default async function FlashSalePage({ searchParams }: FlashSalePageProps
           <div className="mb-6 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
             <Link
               href={buildHref({ category: 'all', q: searchQuery })}
-              className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition ${selectedCategory === 'all' ? 'bg-minsah-primary text-white shadow-sm' : 'bg-white text-minsah-dark ring-1 ring-stone-200 hover:ring-minsah-primary'}`}
+              className={`inline-flex min-h-11 sm:min-h-10 items-center shrink-0 rounded-full px-4 text-sm font-medium tabular-nums transition-[background-color,border-color,color] duration-150 touch-manipulation ${selectedCategory === 'all' ? 'bg-[#1C3A13] text-white shadow-2xs' : 'border border-[#D4D4D4] bg-white text-[#181C1A] [@media(hover:hover)]:hover:border-[#1C3A13]'}`}
             >
               All ({activeProducts.length})
             </Link>
@@ -357,7 +357,7 @@ export default async function FlashSalePage({ searchParams }: FlashSalePageProps
               <Link
                 key={category.slug}
                 href={buildHref({ category: category.slug, q: searchQuery })}
-                className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold transition ${selectedCategory === category.slug ? 'bg-minsah-primary text-white shadow-sm' : 'bg-white text-minsah-dark ring-1 ring-stone-200 hover:ring-minsah-primary'}`}
+                className={`inline-flex min-h-11 sm:min-h-10 items-center shrink-0 rounded-full px-4 text-sm font-medium tabular-nums transition-[background-color,border-color,color] duration-150 touch-manipulation ${selectedCategory === category.slug ? 'bg-[#1C3A13] text-white shadow-2xs' : 'border border-[#D4D4D4] bg-white text-[#181C1A] [@media(hover:hover)]:hover:border-[#1C3A13]'}`}
               >
                 {category.name} ({category.count})
               </Link>
@@ -371,16 +371,16 @@ export default async function FlashSalePage({ searchParams }: FlashSalePageProps
               ))}
             </div>
           ) : (
-            <div className="rounded-[2rem] border border-dashed border-stone-200 bg-white px-6 py-12 text-center shadow-sm">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
-                <Sparkles size={26} />
+            <div className="rounded-[2rem] border border-dashed border-[#D4D4D4] bg-white px-6 py-12 text-center shadow-2xs">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF4EA] text-[#1C3A13]">
+                <Sparkles size={26} aria-hidden="true" />
               </div>
-              <h3 className="text-xl font-black text-minsah-dark">No active flash sale right now</h3>
-              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-minsah-secondary">
+              <h3 className="text-xl font-bold text-[#181C1A]">No active flash sale right now</h3>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#5A615D]">
                 Flash sale products must be marked eligible and be inside their offer start/end date window before they appear here.
               </p>
-              <Link href="/shop" className="mt-5 inline-flex rounded-full bg-minsah-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-minsah-dark">
-                Shop regular products
+              <Link href="/shop" className="mt-5 inline-flex h-12 min-h-[48px] items-center justify-center rounded-[8px] bg-[#1C3A13] px-6 text-base font-medium text-white transition-[background-color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#2A521D] active:scale-[0.98] touch-manipulation">
+                Shop Regular Products
               </Link>
             </div>
           )}

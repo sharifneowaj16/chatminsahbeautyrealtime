@@ -23,15 +23,15 @@ export const SegmentedDockNav: React.FC<SegmentedDockNavProps> = ({ buttons }) =
 
             const innerContent = (
               <div
-                className={`relative flex min-h-11 w-full flex-col items-center justify-center py-1 transition-colors ${
+                className={`relative flex min-h-11 w-full flex-col items-center justify-center py-1 transition-colors duration-150 ${
                   btn.isActive
-                    ? 'bg-white dark:bg-[#1a1c1e] text-minsah-primary dark:text-emerald-400 font-bold shadow-inner'
-                    : 'text-stone-500 dark:text-slate-400 hover:text-stone-900 dark:hover:text-white font-medium'
+                    ? 'bg-white dark:bg-[#1a1c1e] text-[#1C3A13] dark:text-[#D4F6A2] font-bold shadow-inner'
+                    : 'text-[#5A615D] dark:text-stone-400 [@media(hover:hover)]:hover:text-[#181C1A] dark:[@media(hover:hover)]:hover:text-white font-medium'
                 }`}
               >
                 <div className="relative">
                   {isCenterCart ? (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-minsah-primary dark:bg-emerald-600 text-white shadow-xs">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-[6px] bg-[#1C3A13] text-white shadow-xs">
                       <SafeSvgRenderer
                         buttonKey={btn.iconKey}
                         iconType={btn.iconType}
@@ -51,7 +51,7 @@ export const SegmentedDockNav: React.FC<SegmentedDockNavProps> = ({ buttons }) =
                   )}
 
                   {typeof btn.badgeCount === 'number' && btn.badgeCount > 0 && (
-                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-black leading-none text-white shadow-xs">
+                    <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C81E1E] px-1 text-[9px] font-bold tabular-nums leading-none text-white shadow-xs">
                       {btn.badgeCount > 99 ? '99+' : btn.badgeCount}
                     </span>
                   )}
@@ -69,7 +69,7 @@ export const SegmentedDockNav: React.FC<SegmentedDockNavProps> = ({ buttons }) =
                   key={`${btn.key}-${index}`}
                   type="button"
                   onClick={btn.onClick}
-                  className="flex items-center justify-center min-h-11 w-full outline-none focus-visible:ring-2 focus-visible:ring-minsah-primary rounded-lg"
+                  className="flex items-center justify-center min-h-11 w-full rounded-[6px] touch-manipulation"
                   aria-label={btn.label}
                 >
                   {innerContent}
@@ -81,7 +81,7 @@ export const SegmentedDockNav: React.FC<SegmentedDockNavProps> = ({ buttons }) =
               <Link
                 key={`${btn.key}-${index}`}
                 href={btn.href || '/'}
-                className="flex items-center justify-center min-h-11 w-full outline-none focus-visible:ring-2 focus-visible:ring-minsah-primary rounded-lg"
+                className="flex items-center justify-center min-h-11 w-full rounded-[6px] touch-manipulation"
                 aria-label={btn.label}
               >
                 {innerContent}

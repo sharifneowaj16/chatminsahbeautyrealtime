@@ -406,9 +406,9 @@ export default function SeedMorphingStickyBar({
         pointerEvents: 'none',
         bottom: bottomPos,
         transform: isDesktop ? 'translate3d(0, 32px, 0) scale(0.95)' : 'translate3d(-50%, 32px, 0) scale(0.95)',
-        width: isDesktop ? '480px' : 'calc(100vw - 40px)',
-        maxWidth: isDesktop ? '480px' : '440px',
-        height: isDesktop ? '64px' : '56px',
+        width: isDesktop ? '456px' : 'calc(100vw - 40px)',
+        maxWidth: isDesktop ? '456px' : '420px',
+        height: isDesktop ? '56px' : '52px',
         right: isDesktop ? 'max(32px, calc((100vw - 1440px) / 2 + 32px))' : 'auto',
         left: isDesktop ? 'auto' : '50%',
         transition: 'transform 280ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms ease',
@@ -423,9 +423,9 @@ export default function SeedMorphingStickyBar({
         pointerEvents: 'auto',
         bottom: bottomPos,
         transform: isDesktop ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(-50%, 0, 0) scale(1)',
-        width: isDesktop ? '64px' : '56px',
-        height: isDesktop ? '64px' : '56px',
-        maxWidth: isDesktop ? '64px' : '56px',
+        width: isDesktop ? '56px' : '52px',
+        height: isDesktop ? '56px' : '52px',
+        maxWidth: isDesktop ? '56px' : '52px',
         right: isDesktop ? 'max(32px, calc((100vw - 1440px) / 2 + 32px))' : 'auto',
         left: isDesktop ? 'auto' : '50%',
         transition:
@@ -433,36 +433,36 @@ export default function SeedMorphingStickyBar({
       };
     }
 
-    // Phase 2, 3: Full expanded capsule
+    // Phase 2, 3: Full expanded sleek capsule (56px desktop / 52px mobile)
     if (isDesktop) {
       return {
         ...gpuProps,
         opacity: 1,
         pointerEvents: 'auto',
-        bottom: '38px',
+        bottom: '34px',
         transform: 'translate3d(0, 0, 0) scale(1)',
         right: 'max(32px, calc((100vw - 1440px) / 2 + 32px))',
         left: 'auto',
-        width: '480px',
-        maxWidth: '480px',
-        height: '64px',
+        width: '456px',
+        maxWidth: '456px',
+        height: '56px',
         transition:
           'width 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
       };
     }
 
-    // Mobile: Centered with increased left, right and bottom margins
+    // Mobile: Centered sleek capsule
     return {
       ...gpuProps,
       opacity: 1,
       pointerEvents: 'auto',
-      bottom: 'calc(28px + env(safe-area-inset-bottom, 0px))',
+      bottom: 'calc(24px + env(safe-area-inset-bottom, 0px))',
       left: '50%',
       right: 'auto',
       transform: 'translate3d(-50%, 0, 0) scale(1)',
       width: 'calc(100vw - 40px)',
-      maxWidth: '440px',
-      height: '56px',
+      maxWidth: '420px',
+      height: '52px',
       transition:
         'width 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease',
     };
@@ -496,17 +496,17 @@ export default function SeedMorphingStickyBar({
       className={`fixed z-50 ${className}`}
     >
       <div
-        className="relative h-full w-full overflow-hidden rounded-full bg-[rgba(20,26,18,0.78)] dark:bg-[rgba(10,14,10,0.85)] backdrop-blur-2xl saturate-190 border border-white/25 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.5),inset_0_1px_1px_0_rgba(255,255,255,0.32),inset_0_-1px_1px_0_rgba(0,0,0,0.25)] p-1.5 md:p-2"
+        className="relative h-full w-full overflow-hidden rounded-full bg-[rgba(20,26,18,0.78)] dark:bg-[rgba(10,14,10,0.85)] backdrop-blur-2xl saturate-190 border border-white/25 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.5),inset_0_1px_1px_0_rgba(255,255,255,0.32),inset_0_-1px_1px_0_rgba(0,0,0,0.25)] p-1.5"
       >
         {/* Dynamic Inner Row */}
-        <div className="h-full w-full flex items-center justify-between gap-2.5 md:gap-3">
-          {/* Left: Product Thumbnail Image */}
-          <div className="relative h-10 w-10 md:h-12 md:w-12 rounded-full overflow-hidden bg-white/20 p-0.5 border border-white/25 shrink-0 aspect-square">
+        <div className="h-full w-full flex items-center justify-between gap-2 md:gap-2.5">
+          {/* Left: Product Thumbnail Image (Short Pill — 40px mobile / 44px desktop) */}
+          <div className="relative h-10 w-10 md:h-11 md:w-11 rounded-full overflow-hidden bg-white/20 p-0.5 border border-white/25 shrink-0 aspect-square">
             <Image
               src={safeImageUrl(resolvedImage)}
               alt={productName}
               fill
-              sizes="48px"
+              sizes="44px"
               className="object-contain rounded-full"
             />
           </div>
@@ -514,7 +514,7 @@ export default function SeedMorphingStickyBar({
           {/* Middle: Product Name */}
           <div
             className={`
-              flex-1 min-w-0 px-1.5 md:px-2.5 overflow-hidden transition-all duration-300 cubic-bezier(0.22, 1, 0.36, 1)
+              flex-1 min-w-0 px-1.5 md:px-2 overflow-hidden transition-[opacity,transform] duration-300 ease-out
               ${animStage >= 3
                 ? 'opacity-100 translate-x-0'
                 : 'opacity-0 -translate-x-1.5 pointer-events-none'
@@ -527,16 +527,16 @@ export default function SeedMorphingStickyBar({
                 fontWeight: 500,
                 color: '#fcfcf7',
               }}
-              className="block text-xs md:text-sm lg:text-base text-[#fcfcf7] tracking-tight leading-snug truncate"
+              className="block text-[13px] md:text-sm text-[#fcfcf7] tracking-[-0.01em] leading-snug truncate"
             >
               {cleanProductName(productName)}
             </span>
           </div>
 
-          {/* Right: Solid White High-Contrast CTA Button (No Layout Thrash) */}
+          {/* Right: Solid White High-Contrast Mid Pill CTA (40px visual + 44px hit target mobile / 44px desktop) */}
           <div
             className={`
-              shrink-0 flex-none transition-all duration-350 cubic-bezier(0.22, 1, 0.36, 1)
+              shrink-0 flex-none transition-[opacity,transform] duration-300 ease-out
               ${animStage >= 3
                 ? 'opacity-100 scale-100 translate-x-0 pointer-events-auto'
                 : 'opacity-0 scale-90 translate-x-2 pointer-events-none'
@@ -549,9 +549,8 @@ export default function SeedMorphingStickyBar({
               disabled={isCtaDisabled}
               style={{
                 fontFamily: 'var(--font-seed-sans), "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                fontWeight: 650,
               }}
-              className="group flex items-center justify-center gap-1.5 px-3.5 md:px-5 min-w-[96px] md:min-w-[120px] h-[40px] md:h-[48px] rounded-full bg-white hover:bg-stone-100 text-[#1c3a13] font-bold text-xs md:text-sm tracking-tight shadow-[0_2px_10px_rgba(0,0,0,0.25)] transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+              className="group relative minsah-focus-inverse flex items-center justify-center gap-1.5 px-3.5 md:px-4 min-w-[96px] md:min-w-[116px] h-10 md:h-11 rounded-full bg-white [@media(hover:hover)]:hover:bg-[#f0f3ee] text-[#1c3a13] font-medium text-[13px] md:text-[13.5px] tracking-[-0.01em] leading-none tabular-nums shadow-[0_2px_10px_rgba(0,0,0,0.25)] transition-[background-color,transform,box-shadow] duration-150 active:scale-[0.97] disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] disabled:cursor-not-allowed cursor-pointer whitespace-nowrap touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:-inset-x-0.5"
               aria-label={ctaAriaLabel}
             >
               {isAdding ? (

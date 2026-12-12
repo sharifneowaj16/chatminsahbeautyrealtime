@@ -72,11 +72,11 @@ export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPr
       <div className="flex flex-col">
         <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">Total</span>
         <div className="flex items-baseline gap-1.5">
-          <span className="font-inter font-bold text-lg text-[#1c3a13] dark:text-white leading-tight">
+          <span className="font-inter font-semibold text-[17px] tabular-nums tracking-[-0.02em] text-[#1c3a13] dark:text-white leading-tight">
             ৳{totalPrice.toLocaleString('en-US')}
           </span>
           {offer.compareAtPrice && offer.compareAtPrice > offer.effectivePrice && (
-            <span className="text-xs text-stone-400 line-through">
+            <span className="text-xs tabular-nums text-stone-400 line-through">
               ৳{Math.round(offer.compareAtPrice * quantity).toLocaleString('en-US')}
             </span>
           )}
@@ -87,10 +87,10 @@ export function MobileStickyPriceBar({ product, className = '' }: MobileStickyPr
         type="button"
         onClick={handleAddToCart}
         disabled={!needsVariant && !offer.canPurchase}
-        className={`flex-1 max-w-[200px] h-11 rounded-xl px-4 text-sm font-semibold tracking-tight whitespace-nowrap shrink-0 transition-all flex items-center justify-center gap-1.5 shadow-sm ${
+        className={`relative flex-1 max-w-[188px] h-10 rounded-[8px] px-4 text-[13.5px] font-medium leading-none tracking-[-0.01em] tabular-nums whitespace-nowrap shrink-0 transition-[background-color,transform,box-shadow] duration-150 flex items-center justify-center gap-1.5 shadow-sm touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0 ${
           needsVariant || offer.canPurchase
-            ? 'bg-[#1c3a13] hover:bg-[#122A16] text-white active:scale-95 dark:bg-emerald-600'
-            : 'bg-stone-200 text-stone-500 cursor-not-allowed dark:bg-zinc-700 dark:text-stone-400'
+            ? 'bg-[#1c3a13] [@media(hover:hover)]:hover:bg-[#2a521d] text-white active:scale-[0.98] dark:bg-emerald-600'
+            : 'bg-[#F2F2F2] text-[#8F8F8F] cursor-not-allowed shadow-none dark:bg-zinc-700 dark:text-stone-400'
         }`}
       >
         <ShoppingBag size={16} className="shrink-0" />

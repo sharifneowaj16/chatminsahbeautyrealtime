@@ -68,16 +68,20 @@ export function OfferSlot({
             <button
               type="button"
               onClick={(e) => handleCopy(offer.code, e)}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-white/80 px-3 py-1.5 text-[11px] cursor-pointer font-bold uppercase tracking-wider text-emerald-800 shadow-xs hover:bg-white active:scale-95 transition-all"
+              className={`inline-flex min-h-11 sm:min-h-9 shrink-0 items-center gap-1.5 rounded-[6px] border px-3 text-xs cursor-pointer font-medium tracking-tight shadow-2xs active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 touch-manipulation ${
+                copiedCode === offer.code
+                  ? 'border-[#1C3A13] bg-[#1C3A13] text-white'
+                  : 'border-[#D4D4D4] bg-white text-[#1C3A13] [@media(hover:hover)]:hover:border-[#1C3A13]'
+              }`}
             >
               {copiedCode === offer.code ? (
                 <>
-                  <Check size={11} className="text-emerald-600" />
+                  <Check size={12} aria-hidden="true" />
                   <span>Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy size={11} className="text-emerald-600" />
+                  <Copy size={12} aria-hidden="true" />
                   <span>Copy</span>
                 </>
               )}
@@ -93,29 +97,29 @@ export function OfferSlot({
       {offers.map((offer) => (
         <div
           key={offer.code}
-          className="relative overflow-hidden rounded-2xl border border-[#EADFD5] bg-[#FAF6F2] p-3.5 shadow-sm sm:p-4"
+          className="relative overflow-hidden rounded-[12px] border border-[#E2DED8] bg-[#F4F7F2] p-3.5 shadow-2xs sm:p-4"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#984B29] shadow-xs">
-                <Tag size={16} />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-white text-[#1C3A13] shadow-2xs border border-[#E2DED8]">
+                <Tag size={15} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-xs font-black tracking-wider text-[#2D1F18]">
+                  <span className="font-mono text-xs font-bold tracking-wider text-[#181C1A]">
                     {offer.code}
                   </span>
                   {offer.badgeText && (
-                    <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                    <span className="rounded-[4px] bg-[#EEF4EA] border border-[#1C3A13]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#1C3A13]">
                       {offer.badgeText}
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-[#7A6E65] leading-relaxed line-clamp-2">
+                <p className="mt-1 text-xs text-[#5A615D] leading-relaxed line-clamp-2">
                   {offer.description || offer.bannerText}
                 </p>
                 {offer.minSubtotal ? (
-                  <p className="mt-1 text-[11px] font-medium text-[#984B29]">
+                  <p className="mt-1 text-[11px] font-medium tabular-nums text-[#1C3A13]">
                     Minimum order: ৳{offer.minSubtotal}
                   </p>
                 ) : null}
@@ -125,16 +129,20 @@ export function OfferSlot({
             <button
               type="button"
               onClick={(e) => handleCopy(offer.code, e)}
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[#D5C6BA] bg-white px-3.5 py-2 text-xs cursor-pointer font-bold text-[#2D1F18] shadow-xs hover:border-[#984B29] hover:text-[#984B29] active:scale-95 transition-all"
+              className={`inline-flex min-h-11 sm:min-h-10 shrink-0 items-center gap-1.5 rounded-[6px] border px-3.5 text-xs cursor-pointer font-medium shadow-[0_1px_2px_rgba(0,0,0,0.06)] active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 touch-manipulation ${
+                copiedCode === offer.code
+                  ? 'border-[#1C3A13] bg-[#1C3A13] text-white'
+                  : 'border-[#D4D4D4] bg-white text-[#171717] [@media(hover:hover)]:hover:border-[#1C3A13] [@media(hover:hover)]:hover:text-[#1C3A13]'
+              }`}
             >
               {copiedCode === offer.code ? (
                 <>
-                  <Check size={13} className="text-emerald-600" />
+                  <Check size={13} aria-hidden="true" />
                   <span>{onApplyCoupon ? 'Applied' : 'Copied'}</span>
                 </>
               ) : (
                 <>
-                  <Copy size={13} className="text-[#7A6E65]" />
+                  <Copy size={13} aria-hidden="true" />
                   <span>{onApplyCoupon ? 'Apply' : 'Copy Code'}</span>
                 </>
               )}

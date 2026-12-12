@@ -79,7 +79,9 @@ export default function ProductStickyHeader({
       : `৳${Math.round(price)}`;
 
   const navTextColor = isScrolled ? 'text-[#fcfcf7]' : 'text-[#1c3a13]';
-  const navHoverBg = isScrolled ? 'hover:bg-[#fcfcf726]' : 'hover:bg-[#1c3a1310]';
+  const navHoverBg = isScrolled
+    ? '[@media(hover:hover)]:hover:bg-[#fcfcf726]'
+    : '[@media(hover:hover)]:hover:bg-[#1c3a1310]';
   const activeBtnClass = isScrolled
     ? 'bg-[#fcfcf730] text-[#fcfcf7]'
     : 'bg-[#1c3a1315] text-[#1c3a13]';
@@ -87,32 +89,32 @@ export default function ProductStickyHeader({
 
   return (
     <>
-      <header className="sticky top-2 sm:top-3 z-40 w-full pointer-events-none transition-all duration-300">
+      <header className="sticky top-2 sm:top-3 z-40 w-full pointer-events-none">
         <div className="flex w-full max-w-[1440px] mx-auto items-center justify-between gap-3 px-4 lg:px-8 pointer-events-auto">
 
-          {/* ================= SEED.COM PIXEL-PERFECT LEFT FLOATING PILL ================= */}
+          {/* ================= SEED.COM PIXEL-PERFECT LEFT FLOATING PILL (LARGE PILL) ================= */}
           <div
-            className={`relative flex items-center gap-3 sm:gap-4 rounded-full transition-all duration-300 ${
+            className={`relative flex items-center gap-3 sm:gap-4 rounded-full transition-[background-color,border-color,box-shadow] duration-200 ease-out ${
               isScrolled
                 ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-lg shadow-black/15 py-1.5 px-3.5 sm:px-4'
                 : 'bg-transparent border border-transparent shadow-none py-1.5 px-0'
             }`}
           >
 
-            {/* Brand Logo - Seed.com Standard */}
+            {/* Brand Logo - Seed.com Standard (Sleek 32px visual + 44px mobile touch hit area) */}
             <Link
               href="/"
-              className={`flex h-7 items-center text-[18px] sm:text-[19px] font-semibold tracking-[-0.02em] hover:opacity-80 transition-opacity ${navTextColor}`}
+              className={`relative flex h-8 items-center rounded-full px-1 text-[17px] sm:text-[18px] font-semibold tracking-[-0.025em] [@media(hover:hover)]:hover:opacity-80 transition-opacity duration-150 touch-manipulation before:content-[''] before:absolute before:-inset-y-1.5 before:-inset-x-1 ${navTextColor} ${isScrolled ? 'minsah-focus-inverse' : ''}`}
               style={{ fontFamily: 'var(--font-seed-sans), "Hind Siliguri", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}
               aria-label="Minsah Beauty Home"
             >
               <span>Minsah</span>
             </Link>
 
-            {/* Desktop Navigation Tabs (Hidden on mobile) */}
+            {/* Desktop Navigation Tabs (Hidden on mobile) — MID PILLS INSIDE LARGE PILL */}
             <nav className="hidden md:flex items-center gap-1 sm:gap-1.5" aria-label="Product Page Navigation">
 
-              {/* 1. Shop Tab (Option 1: slim 22px button pill) */}
+              {/* 1. Shop Tab (Mid Pill inside Large Pill) */}
               <div
                 className="relative"
                 onMouseEnter={() => handleMouseEnter('shop')}
@@ -122,7 +124,9 @@ export default function ProductStickyHeader({
                   type="button"
                   onClick={() => toggleFlyout('shop')}
                   aria-expanded={activeFlyout === 'shop'}
-                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-3 text-[13px] font-medium leading-none transition-all ${
+                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] leading-none transition-[background-color,color,transform] duration-150 active:scale-[0.98] touch-manipulation ${
+                    isScrolled ? 'minsah-focus-inverse' : ''
+                  } ${
                     activeFlyout === 'shop' ? activeBtnClass : inactiveBtnClass
                   }`}
                 >
@@ -137,7 +141,7 @@ export default function ProductStickyHeader({
                 />
               </div>
 
-              {/* 2. Categories Tab */}
+              {/* 2. Categories Tab (Mid Pill inside Large Pill) */}
               <div
                 className="relative"
                 onMouseEnter={() => handleMouseEnter('categories')}
@@ -147,7 +151,9 @@ export default function ProductStickyHeader({
                   type="button"
                   onClick={() => toggleFlyout('categories')}
                   aria-expanded={activeFlyout === 'categories'}
-                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-3 text-[13px] font-medium leading-none transition-all ${
+                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] leading-none transition-[background-color,color,transform] duration-150 active:scale-[0.98] touch-manipulation ${
+                    isScrolled ? 'minsah-focus-inverse' : ''
+                  } ${
                     activeFlyout === 'categories' ? activeBtnClass : inactiveBtnClass
                   }`}
                 >
@@ -162,7 +168,7 @@ export default function ProductStickyHeader({
                 />
               </div>
 
-              {/* 3. Offers Tab */}
+              {/* 3. Offers Tab (Mid Pill inside Large Pill) */}
               <div
                 className="relative"
                 onMouseEnter={() => handleMouseEnter('offers')}
@@ -172,7 +178,9 @@ export default function ProductStickyHeader({
                   type="button"
                   onClick={() => toggleFlyout('offers')}
                   aria-expanded={activeFlyout === 'offers'}
-                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-lg px-3 text-[13px] font-medium leading-none transition-all ${
+                  className={`flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] leading-none transition-[background-color,color,transform] duration-150 active:scale-[0.98] touch-manipulation ${
+                    isScrolled ? 'minsah-focus-inverse' : ''
+                  } ${
                     activeFlyout === 'offers' ? activeBtnClass : inactiveBtnClass
                   }`}
                 >
@@ -189,86 +197,88 @@ export default function ProductStickyHeader({
             </nav>
           </div>
 
-          {/* ================= DESKTOP SEED.COM RIGHT DUAL-PILL (Hidden on Mobile) ================= */}
+          {/* ================= DESKTOP SEED.COM RIGHT DUAL-PILL (LARGE > MID + SHORT PILLS) ================= */}
           <div
-            className={`hidden md:flex items-center gap-1 sm:gap-1.5 rounded-full transition-all duration-300 ${
+            className={`hidden md:flex items-center gap-1 rounded-full transition-[background-color,border-color,box-shadow] duration-200 ease-out ${
               isScrolled
-                ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-lg shadow-black/15 py-1 pl-2.5 pr-1'
+                ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-lg shadow-black/15 py-1 pl-1.5 pr-1'
                 : 'bg-transparent border border-transparent shadow-none py-1 px-0'
             }`}
           >
-            {/* Search Trigger */}
+            {/* Search Trigger (Short Pill / Circle — 32px visual) */}
             <Link
               href="/search"
               aria-label="Search catalog"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${navTextColor} ${navHoverBg}`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,color,transform] duration-150 active:scale-95 touch-manipulation ${
+                isScrolled ? 'minsah-focus-inverse' : ''
+              } ${navTextColor} ${navHoverBg}`}
             >
-              <Search size={16} />
+              <Search size={15} aria-hidden="true" />
             </Link>
 
-            {/* Seed.com Desktop Cart Button */}
+            {/* Seed.com Desktop Cart Button (Mid Pill — sleek 32px) */}
             <button
               type="button"
               onClick={openCartDrawer}
               aria-label={`Open shopping cart${cartCount > 0 ? `, ${cartCount} items` : ''}`}
-              className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-xl px-4 text-[13px] font-semibold tracking-tight leading-none transition-all active:scale-95 shadow-xs ${
+              className={`inline-flex h-8 shrink-0 whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] leading-none tabular-nums transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[0.97] shadow-xs touch-manipulation ${
                 isScrolled
-                  ? 'bg-[#fcfcf7] text-[#1c3a13] hover:bg-[#f0f0eb]'
-                  : 'bg-[#1c3a13] text-[#fcfcf7] hover:bg-[#122A16]'
+                  ? 'bg-[#fcfcf7] text-[#1c3a13] [@media(hover:hover)]:hover:bg-[#f0f0eb] minsah-focus-inverse'
+                  : 'bg-[#1c3a13] text-[#fcfcf7] [@media(hover:hover)]:hover:bg-[#2a521d]'
               }`}
             >
               <span>Cart</span>
               {cartCount > 0 && (
-                <sup className="ml-0.5 text-[10px] sm:text-[10.5px] font-medium leading-none align-super">
+                <sup className="ml-0.5 text-[10px] font-medium leading-none align-super tabular-nums">
                   &nbsp;{cartCount > 99 ? '99+' : cartCount}
                 </sup>
               )}
             </button>
           </div>
 
-          {/* ================= MOBILE SEED.COM STANDALONE FLOATING ELEMENTS (Visible on < 768px) ================= */}
+          {/* ================= MOBILE SEED.COM FLOATING PILLS (Sleek 36px visual + 44px Vercel hit area) ================= */}
           <div className="flex md:hidden items-center gap-2">
-            {/* Mobile Search Button */}
+            {/* Mobile Search Pill (Short Pill — 36px visual, 44px hit target) */}
             <Link
               href="/search"
               aria-label="Search catalog"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
+              className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,border-color,transform] duration-180 active:scale-95 touch-manipulation before:content-[''] before:absolute before:-inset-1 ${
                 isScrolled
-                  ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-sm text-[#fcfcf7] hover:bg-[#fcfcf730]'
-                  : 'bg-transparent border border-transparent text-[#1c3a13] hover:bg-[#1c3a1310]'
+                  ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-sm text-[#fcfcf7] minsah-focus-inverse'
+                  : 'bg-transparent border border-transparent text-[#1c3a13]'
               }`}
             >
-              <Search size={15} />
+              <Search size={16} aria-hidden="true" />
             </Link>
 
-            {/* Mobile Standalone Cart Pill (Seed.com mobile pattern) */}
+            {/* Mobile Standalone Cart Pill (Mid Pill — 36px visual, 44px hit target) */}
             <button
               type="button"
               onClick={openCartDrawer}
               aria-label={`Open shopping cart${cartCount > 0 ? `, ${cartCount} items` : ''}`}
-              className={`inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-xl px-3.5 text-[13px] font-semibold tracking-tight leading-none transition-all duration-300 active:scale-95 shadow-xs ${
+              className={`relative inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center rounded-full px-3.5 text-[13px] font-medium tracking-[-0.01em] leading-none tabular-nums transition-[background-color,border-color,transform,box-shadow] duration-180 active:scale-[0.97] shadow-xs touch-manipulation minsah-focus-inverse before:content-[''] before:absolute before:-inset-1 ${
                 isScrolled
-                  ? 'bg-[#1c3a13] text-[#fcfcf7] border border-white/12 shadow-md hover:bg-[#122A16]'
-                  : 'bg-[#1c3a13] text-[#fcfcf7] hover:bg-[#122A16]'
+                  ? 'bg-[#1c3a13] text-[#fcfcf7] border border-white/15 shadow-md'
+                  : 'bg-[#1c3a13] text-[#fcfcf7]'
               }`}
             >
               <span>Cart</span>
               {cartCount > 0 && (
-                <sup className="ml-0.5 text-[10px] font-medium leading-none align-super">
+                <sup className="ml-0.5 text-[10px] font-medium leading-none align-super tabular-nums">
                   &nbsp;{cartCount > 99 ? '99+' : cartCount}
                 </sup>
               )}
             </button>
 
-            {/* Mobile Standalone Hamburger Menu Circle (Seed.com mobile pattern) */}
+            {/* Mobile Standalone Hamburger Menu Pill (Short Pill — 36px visual, 44px hit target) */}
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(true)}
               aria-label="Open mobile navigation menu"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all duration-300 ${
+              className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-[background-color,color,border-color,transform] duration-180 active:scale-95 touch-manipulation before:content-[''] before:absolute before:-inset-1 ${
                 isScrolled
-                  ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-sm text-[#fcfcf7] hover:bg-[#fcfcf730]'
-                  : 'bg-transparent border border-transparent text-[#1c3a13] hover:bg-[#1c3a1310]'
+                  ? 'bg-[#575e5559] backdrop-blur-md border border-white/12 shadow-sm text-[#fcfcf7] minsah-focus-inverse'
+                  : 'bg-transparent border border-transparent text-[#1c3a13]'
               }`}
             >
               <svg
@@ -280,6 +290,7 @@ export default function ProductStickyHeader({
                 strokeWidth="1.8"
                 strokeLinecap="round"
                 className="shrink-0"
+                aria-hidden="true"
               >
                 <line x1="2.5" y1="5.5" x2="13.5" y2="5.5" />
                 <line x1="2.5" y1="10.5" x2="13.5" y2="10.5" />

@@ -452,15 +452,15 @@ export default function CartItemRow({
               ) : null}
             </div>
 
-            {onRemove && !isSummary && !isCompact && (
+            {onRemove && !isSummary && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 onClick={onRemove}
                 disabled={busy}
-                className="text-minsah-danger hover:bg-red-50"
-                aria-label={`Remove ${item.name}`}
+                className={`border border-[#D4D4D4] bg-white text-[#5A615D] [@media(hover:hover)]:hover:border-[#C81E1E] [@media(hover:hover)]:hover:bg-[#FDF0F0] [@media(hover:hover)]:hover:text-[#C81E1E] ${isCompact ? "h-11 w-11 md:h-9 md:w-9 rounded-[8px]" : "h-11 w-11 rounded-[8px]"}`}
+                aria-label={`Remove ${item.name} from cart`}
               >
                 {busy ? (
                   <Loader2 size={16} className="animate-spin" aria-hidden="true" />
@@ -500,7 +500,7 @@ export default function CartItemRow({
               {onQuantityChange && (
                 isCompact ? (
                   <div
-                    className="grid grid-cols-3 items-center h-[38px] md:h-[28px] w-[102px] md:w-[78px] rounded-full border border-[#D0D5DD] bg-white shadow-xs overflow-hidden select-none"
+                    className="grid grid-cols-3 items-center h-11 md:h-9 w-[124px] md:w-[104px] rounded-[8px] border border-[#D4D4D4] bg-white shadow-2xs overflow-hidden select-none"
                   >
                     <button
                       type="button"
@@ -512,24 +512,22 @@ export default function CartItemRow({
                         }
                       }}
                       disabled={busy}
-                      style={{ minBlockSize: 0, minHeight: 0 }}
-                      className="h-full w-full p-0 m-0 flex items-center justify-center text-[#181C1A] hover:bg-black/5 active:scale-90 transition-transform cursor-pointer disabled:opacity-40 focus:outline-none"
-                      aria-label={`Decrease ${item.name}`}
+                      className="h-full w-full p-0 m-0 flex items-center justify-center text-[#181C1A] [@media(hover:hover)]:hover:bg-[#1C3A13]/[0.06] active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] touch-manipulation"
+                      aria-label={`Decrease quantity for ${item.name}`}
                     >
-                      <Minus size={11} strokeWidth={2} aria-hidden="true" className="md:scale-90" />
+                      <Minus size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                     <div
-                      style={{ minBlockSize: 0, minHeight: 0 }}
                       className="h-full w-full p-0 m-0 flex items-center justify-center overflow-hidden"
                     >
                       <span
                         key={item.quantity}
-                        className="text-xs md:text-[11px] font-semibold leading-none text-[#181C1A] text-center inline-flex items-center justify-center animate-counter-pop select-none"
+                        className="text-sm md:text-xs font-semibold tabular-nums leading-none text-[#181C1A] text-center inline-flex items-center justify-center animate-counter-pop select-none"
                         aria-live="polite"
                         aria-atomic="true"
                       >
                         {busy ? (
-                          <Loader2 size={11} className="mx-auto animate-spin" />
+                          <Loader2 size={12} className="mx-auto animate-spin" aria-hidden="true" />
                         ) : (
                           item.quantity
                         )}
@@ -539,20 +537,19 @@ export default function CartItemRow({
                       type="button"
                       onClick={() => onQuantityChange(item.quantity + 1)}
                       disabled={busy || isAtMaxQuantity}
-                      style={{ minBlockSize: 0, minHeight: 0 }}
-                      className="h-full w-full p-0 m-0 flex items-center justify-center text-[#181C1A] hover:bg-black/5 active:scale-90 transition-transform cursor-pointer disabled:opacity-40 focus:outline-none"
+                      className="h-full w-full p-0 m-0 flex items-center justify-center text-[#181C1A] [@media(hover:hover)]:hover:bg-[#1C3A13]/[0.06] active:scale-90 transition-[background-color,transform] duration-150 cursor-pointer disabled:bg-[#F2F2F2] disabled:text-[#8F8F8F] touch-manipulation"
                       aria-label={
                         isAtMaxQuantity
                           ? `${item.name} maximum quantity reached`
-                          : `Increase ${item.name}`
+                          : `Increase quantity for ${item.name}`
                       }
                     >
-                      <Plus size={11} strokeWidth={2} aria-hidden="true" className="md:scale-90" />
+                      <Plus size={14} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 ) : (
                   <div
-                    className="flex items-center overflow-hidden rounded-full h-11 border border-minsah-border-soft bg-white"
+                    className="flex items-center overflow-hidden rounded-[8px] h-11 border border-[#D4D4D4] bg-white"
                   >
                     <Button
                       type="button"
@@ -566,18 +563,18 @@ export default function CartItemRow({
                         }
                       }}
                       disabled={busy}
-                      className="h-full w-11 rounded-none text-minsah-primary hover:bg-minsah-light"
-                      aria-label={`Decrease ${item.name}`}
+                      className="h-full w-11 rounded-none text-[#1C3A13] [@media(hover:hover)]:hover:bg-[#EEF4EA]"
+                      aria-label={`Decrease quantity for ${item.name}`}
                     >
                       <Minus size={14} aria-hidden="true" />
                     </Button>
                     <span
-                      className="min-w-10 text-sm font-black text-minsah-text text-center"
+                      className="min-w-10 text-sm font-semibold tabular-nums text-[#181C1A] text-center"
                       aria-live="polite"
                       aria-atomic="true"
                     >
                       {busy ? (
-                        <Loader2 size={14} className="mx-auto animate-spin" />
+                        <Loader2 size={14} className="mx-auto animate-spin" aria-hidden="true" />
                       ) : (
                         item.quantity
                       )}
@@ -588,11 +585,11 @@ export default function CartItemRow({
                       size="icon"
                       onClick={() => onQuantityChange(item.quantity + 1)}
                       disabled={busy || isAtMaxQuantity}
-                      className="h-full w-11 rounded-none text-minsah-primary hover:bg-minsah-light"
+                      className="h-full w-11 rounded-none text-[#1C3A13] [@media(hover:hover)]:hover:bg-[#EEF4EA]"
                       aria-label={
                         isAtMaxQuantity
                           ? `${item.name} maximum quantity reached`
-                          : `Increase ${item.name}`
+                          : `Increase quantity for ${item.name}`
                       }
                     >
                       <Plus size={14} aria-hidden="true" />

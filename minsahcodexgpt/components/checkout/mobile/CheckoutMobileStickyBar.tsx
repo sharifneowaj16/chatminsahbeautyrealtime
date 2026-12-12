@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { PaymentMethodType } from './types';
+import { directionalPillHandlers } from '@/lib/ui/directional-pill';
 
 interface CheckoutMobileStickyBarProps {
   total: number;
@@ -60,7 +61,9 @@ export default function CheckoutMobileStickyBar({
             type="button"
             disabled={isSubmitting}
             onClick={onPlaceOrder}
-            className="flex-1 min-w-0 h-12 px-5 rounded-xl bg-[#1c3a13] hover:bg-[#122A16] disabled:opacity-60 text-white text-sm font-semibold whitespace-nowrap flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(28,58,19,0.18)] active:scale-[0.98] transition-all"
+            data-enter="left"
+            {...directionalPillHandlers}
+            className="minsah-pill-slide flex-1 min-w-0 h-12 min-h-[48px] px-5 text-sm font-medium whitespace-nowrap flex items-center justify-center gap-2 shadow-[0_4px_14px_rgba(28,58,19,0.22)]"
           >
             {isSubmitting ? (
               <svg className="animate-spin h-5 w-5 text-white" viewBox="0 0 24 24" fill="none">

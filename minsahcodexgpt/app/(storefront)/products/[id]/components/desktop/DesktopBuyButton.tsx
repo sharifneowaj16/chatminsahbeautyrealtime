@@ -37,23 +37,23 @@ export function DesktopBuyButton({ onAddToCart, className = '' }: DesktopBuyButt
       className={`flex items-center gap-2.5 mb-3 ${className}`}
     >
       {offer.canPurchase && (
-        <div className="flex h-[52px] shrink-0 items-center rounded-xl border border-[#1c3a13]/20 dark:border-white/20 bg-white dark:bg-zinc-800 px-1.5">
+        <div className="flex h-11 shrink-0 items-center rounded-[8px] border border-[#1c3a13]/20 dark:border-white/20 bg-white dark:bg-zinc-800 overflow-hidden">
           <button
             type="button"
             onClick={decrease}
             aria-label="Decrease quantity"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-semibold text-[#1c3a13] dark:text-white hover:bg-[#F2F6F0] active:scale-95 transition"
+            className="flex h-11 w-10 shrink-0 items-center justify-center text-base font-medium text-[#1c3a13] dark:text-white [@media(hover:hover)]:hover:bg-[#F2F6F0] active:scale-95 transition-[background-color,transform] duration-150"
           >
             −
           </button>
-          <span className="w-8 text-center font-price text-sm font-bold text-[#1c3a13] dark:text-white">
+          <span className="min-w-[34px] text-center font-price text-sm font-medium tabular-nums text-[#1c3a13] dark:text-white">
             {quantity}
           </span>
           <button
             type="button"
             onClick={increase}
             aria-label="Increase quantity"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-base font-semibold text-[#1c3a13] dark:text-white hover:bg-[#F2F6F0] active:scale-95 transition"
+            className="flex h-11 w-10 shrink-0 items-center justify-center text-base font-medium text-[#1c3a13] dark:text-white [@media(hover:hover)]:hover:bg-[#F2F6F0] active:scale-95 transition-[background-color,transform] duration-150"
           >
             +
           </button>
@@ -64,12 +64,12 @@ export function DesktopBuyButton({ onAddToCart, className = '' }: DesktopBuyButt
         type="button"
         onClick={handleAction}
         disabled={!needsVariant && !offer.canPurchase}
-        className={`flex-1 min-w-0 h-[52px] rounded-xl px-5 text-[15px] font-semibold tracking-tight whitespace-nowrap transition-all flex items-center justify-center gap-2 ${
+        className={`flex-1 min-w-0 h-11 rounded-[8px] px-5 text-sm font-medium leading-none tracking-[-0.01em] tabular-nums whitespace-nowrap flex items-center justify-center gap-2 touch-manipulation ${
           needsVariant || offer.canPurchase
             ? isPrimaryCta
-              ? 'bg-[#1c3a13] hover:bg-[#122A16] text-white shadow-sm active:scale-[0.99] dark:bg-emerald-600 dark:hover:bg-emerald-500'
-              : 'bg-white text-[#1c3a13] border border-[#1c3a13]/30 hover:bg-[#F2F6F0] shadow-2xs active:scale-[0.99] dark:bg-zinc-800 dark:text-white dark:border-white/20'
-            : 'bg-stone-200 text-stone-500 cursor-not-allowed dark:bg-zinc-700 dark:text-stone-400'
+              ? 'bg-[#1c3a13] [@media(hover:hover)]:hover:bg-[#2a521d] text-white shadow-sm active:scale-[0.98] transition-[background-color,transform,box-shadow] duration-150 dark:bg-emerald-600 dark:hover:bg-emerald-500'
+              : 'minsah-btn-slide shadow-2xs dark:bg-zinc-800 dark:text-white dark:border-white/20'
+            : 'bg-[#F2F2F2] text-[#8F8F8F] cursor-not-allowed shadow-none dark:bg-zinc-700 dark:text-stone-400'
         }`}
       >
         <ShoppingBag size={18} className="shrink-0" />

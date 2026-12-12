@@ -57,7 +57,7 @@ export default function SocialFloatingButtons() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Contact ${identity.name} on Telegram`}
-          className="minsah-control flex h-12 w-12 items-center justify-center rounded-full bg-[#1c3a13] text-white shadow-lg hover:bg-[#062402] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] active:scale-95 transition-transform"
+          className="minsah-control minsah-focus-inverse flex h-12 w-12 items-center justify-center rounded-full bg-[#1C3A13] text-white shadow-lg [@media(hover:hover)]:hover:bg-[#0F2409] active:scale-95 transition-[background-color,transform] duration-150 touch-manipulation"
         >
           <Send size={20} aria-hidden="true" />
         </a>
@@ -69,7 +69,7 @@ export default function SocialFloatingButtons() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`Chat directly on WhatsApp with ${identity.name}`}
-          className="minsah-control flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4F6A2] active:scale-95 transition-transform relative"
+          className="minsah-control minsah-focus-inverse flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg [@media(hover:hover)]:hover:brightness-105 active:scale-95 transition-[filter,transform] duration-150 touch-manipulation relative"
         >
           <WhatsappLineIcon size={24} aria-hidden="true" />
         </a>

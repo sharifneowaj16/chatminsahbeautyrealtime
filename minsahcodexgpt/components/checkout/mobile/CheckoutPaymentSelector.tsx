@@ -37,14 +37,17 @@ export default function CheckoutPaymentSelector({
       </div>
 
       {/* Payment Options Stack */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Payment Method">
         {/* Option 1: bKash */}
-        <label
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selectedMethod === 'bkash'}
           onClick={() => onSelectMethod('bkash')}
-          className={`cursor-pointer flex flex-col p-3.5 rounded-2xl transition-all duration-150 border ${
+          className={`w-full min-h-[52px] text-left cursor-pointer flex flex-col p-3.5 rounded-[8px] transition-[border-color,background-color,box-shadow,transform] duration-150 active:scale-[0.99] border-[1.5px] touch-manipulation ${
             selectedMethod === 'bkash'
-              ? 'bg-[#F2F6F0] border-[#062402] shadow-sm'
-              : 'bg-[#F8FAF7] border-[#E2DED8]/60 hover:bg-[#F2F6F0]'
+              ? 'bg-[#EEF4EA] border-[#1C3A13] shadow-sm'
+              : 'bg-white border-[#D4D4D4] [@media(hover:hover)]:hover:border-[#1C3A13]/60'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -74,15 +77,18 @@ export default function CheckoutPaymentSelector({
               )}
             </div>
           </div>
-        </label>
+        </button>
 
         {/* Option 2: Nagad */}
-        <label
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selectedMethod === 'nagad'}
           onClick={() => onSelectMethod('nagad')}
-          className={`cursor-pointer flex flex-col p-3.5 rounded-2xl transition-all duration-150 border ${
+          className={`w-full min-h-[52px] text-left cursor-pointer flex flex-col p-3.5 rounded-[8px] transition-[border-color,background-color,box-shadow,transform] duration-150 active:scale-[0.99] border-[1.5px] touch-manipulation ${
             selectedMethod === 'nagad'
-              ? 'bg-[#F2F6F0] border-[#062402] shadow-sm'
-              : 'bg-[#F8FAF7] border-[#E2DED8]/60 hover:bg-[#F2F6F0]'
+              ? 'bg-[#EEF4EA] border-[#1C3A13] shadow-sm'
+              : 'bg-white border-[#D4D4D4] [@media(hover:hover)]:hover:border-[#1C3A13]/60'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -109,15 +115,18 @@ export default function CheckoutPaymentSelector({
               )}
             </div>
           </div>
-        </label>
+        </button>
 
         {/* Option 3: Card via SSLCommerz */}
-        <label
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selectedMethod === 'card'}
           onClick={() => onSelectMethod('card')}
-          className={`cursor-pointer flex flex-col p-3.5 rounded-2xl transition-all duration-150 border ${
+          className={`w-full min-h-[52px] text-left cursor-pointer flex flex-col p-3.5 rounded-[8px] transition-[border-color,background-color,box-shadow,transform] duration-150 active:scale-[0.99] border-[1.5px] touch-manipulation ${
             selectedMethod === 'card'
-              ? 'bg-[#F2F6F0] border-[#062402] shadow-sm'
-              : 'bg-[#F8FAF7] border-[#E2DED8]/60 hover:bg-[#F2F6F0]'
+              ? 'bg-[#EEF4EA] border-[#1C3A13] shadow-sm'
+              : 'bg-white border-[#D4D4D4] [@media(hover:hover)]:hover:border-[#1C3A13]/60'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -145,15 +154,18 @@ export default function CheckoutPaymentSelector({
               )}
             </div>
           </div>
-        </label>
+        </button>
 
         {/* Option 4: Cash on Delivery */}
-        <label
+        <button
+          type="button"
+          role="radio"
+          aria-checked={selectedMethod === 'cod'}
           onClick={() => onSelectMethod('cod')}
-          className={`cursor-pointer flex flex-col p-3.5 rounded-2xl transition-all duration-150 border ${
+          className={`w-full min-h-[52px] text-left cursor-pointer flex flex-col p-3.5 rounded-[8px] transition-[border-color,background-color,box-shadow,transform] duration-150 active:scale-[0.99] border-[1.5px] touch-manipulation ${
             selectedMethod === 'cod'
-              ? 'bg-[#F2F6F0] border-[#062402] shadow-sm'
-              : 'bg-[#F8FAF7] border-[#E2DED8]/60 hover:bg-[#F2F6F0]'
+              ? 'bg-[#EEF4EA] border-[#1C3A13] shadow-sm'
+              : 'bg-white border-[#D4D4D4] [@media(hover:hover)]:hover:border-[#1C3A13]/60'
           }`}
         >
           <div className="flex items-center justify-between">
@@ -182,7 +194,7 @@ export default function CheckoutPaymentSelector({
               )}
             </div>
           </div>
-        </label>
+        </button>
       </div>
     </div>
   );

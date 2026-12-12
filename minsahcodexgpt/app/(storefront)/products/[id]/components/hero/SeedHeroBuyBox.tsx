@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { MessageCircle, Zap } from 'lucide-react';
+import { directionalPillHandlers } from '@/lib/ui/directional-pill';
 import { buildProductWhatsAppUrl } from '@/lib/whatsapp';
 import { trackContactEvent } from '@/lib/tracking/events';
 import { isAnyCommerceDebugEnabled, recordCommerceDebugEntry, updateCommerceDebugSnapshot } from '@/lib/tracking/commerce-debug-store';
@@ -300,14 +301,14 @@ export default function SeedHeroBuyBox({
         </div>
       )}
 
-      {/* 2. PRODUCT TITLE H1 */}
-      <h1 className="text-[26px] md:text-[28px] lg:text-[32px] font-medium leading-[1.15] tracking-tight text-[#1c3a13] dark:text-white mb-2.5">
+      {/* 2. PRODUCT TITLE H1 (Vercel typography: text-balance + tight tracking) */}
+      <h1 className="text-[24px] md:text-[27px] lg:text-[30px] font-medium leading-[1.15] tracking-[-0.025em] text-balance text-[#1c3a13] dark:text-white mb-2.5">
         {cleanProductName(name)}
       </h1>
 
-      {/* 3. VALUE PITCH */}
+      {/* 3. VALUE PITCH (Vercel typography: text-pretty) */}
       {shortDescription && (
-        <p className="text-sm md:text-[15px] lg:text-base leading-[1.45] text-[#1c3a13]/85 dark:text-stone-300 mb-4 lg:mb-5">
+        <p className="text-sm md:text-[15px] leading-[1.5] text-pretty text-[#1c3a13]/85 dark:text-stone-300 mb-4 lg:mb-5">
           {shortDescription}
         </p>
       )}
@@ -334,21 +335,23 @@ export default function SeedHeroBuyBox({
         <MobilePriceBlock onAddToCart={handleAddToCart} />
       </div>
 
-      {/* 6. FUNNEL 2: BUY NOW BOTTOM-SHEET MODAL TRIGGER (PostHog flag / ?funnel=buy_now_modal) */}
+      {/* 6. FUNNEL 2: BUY NOW BOTTOM-SHEET MODAL TRIGGER (Sleek 44px Pill + 4-Dir 260ms Slide) */}
       {funnelMode === 'buy_now_modal' && canExpressOrder && (
         <div className="mb-3">
           <button
             type="button"
             onClick={handleOpenBuyNow}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1c3a13] px-3 sm:px-5 py-2.5 text-[13.5px] sm:text-[15px] font-semibold leading-tight tracking-tight text-center text-white shadow-[0_6px_18px_rgba(28,58,19,0.18)] transition-all hover:bg-[#122A16] active:scale-[0.99] touch-manipulation lg:min-h-[52px]"
+            data-enter="left"
+            {...directionalPillHandlers}
+            className="minsah-pill-slide flex h-11 min-h-11 w-full items-center justify-center gap-2 px-5 text-sm font-medium leading-none tracking-[-0.01em] text-center shadow-[0_6px_18px_rgba(28,58,19,0.20)]"
           >
-            <Zap size={17} className="shrink-0" aria-hidden="true" />
+            <Zap size={15} className="shrink-0" aria-hidden="true" />
             <span>এখনই অর্ডার করুন (ক্যাশ অন ডেলিভারি)</span>
           </button>
         </div>
       )}
 
-      {/* 6.5 DIRECT 1-CLICK WHATSAPP ORDER / INQUIRY (Env-configured only, zero popup) */}
+      {/* 6.5 DIRECT 1-CLICK WHATSAPP ORDER / INQUIRY (Sleek 40px visual + 44px hit area) */}
       {directWhatsAppUrl && (
         <div className="mb-4">
           <a
@@ -361,9 +364,9 @@ export default function SeedHeroBuyBox({
                 label: cleanProductName(name),
               })
             }
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#25D366]/35 bg-[#25D366]/8 px-3 sm:px-4 py-2 text-[13px] sm:text-sm font-semibold leading-tight text-center text-[#0F5132] transition-all hover:bg-[#25D366] hover:text-white active:scale-[0.99] touch-manipulation"
+            className="relative flex h-10 min-h-10 w-full items-center justify-center gap-2 rounded-[8px] border border-[#25D366]/35 bg-[#25D366]/8 px-4 text-[13px] font-medium leading-none tracking-[-0.01em] text-center text-[#0F5132] transition-[background-color,color,transform] duration-150 [@media(hover:hover)]:hover:bg-[#25D366] [@media(hover:hover)]:hover:text-white active:scale-[0.98] touch-manipulation before:content-[''] before:absolute before:-inset-y-1 before:inset-x-0"
           >
-            <MessageCircle size={16} className="shrink-0" aria-hidden="true" />
+            <MessageCircle size={15} className="shrink-0" aria-hidden="true" />
             <span>WhatsApp-এ সরাসরি অর্ডার / প্রশ্ন করুন</span>
           </a>
         </div>
